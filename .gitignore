@@ -12,6 +12,7 @@ build/
 __pycache__/
 *.py[cod]
 .DS_Store
+/local
 # Game content, signing assets and build products
 *.nca
 *.nsp
