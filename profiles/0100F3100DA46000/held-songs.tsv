@@ -1,0 +1,39 @@
+pack	pv	reason	evidence
+EdenBeginnerPack	1312	Extreme 和 Hard 中有带目标的时间回退，分别早 21.65 和 39.67 毫秒。另有两行长歌词	PROJECT/charts/history/CONTROL.md / controls/report.json
+EdenCatchyPopPack	1007	Hard 和 Normal 在负时间发出首批目标。源表连续两行分别声明 BPM 160 和 128	PROJECT/charts/history/CONTROL.md / mod_pv_db.txt 278–279
+EdenCatchyPopPack	1289	Extreme 第二版在 32100 后退到 24377，回退段包含飞行时间和目标，不能按空段处理	PROJECT/charts/history/CONTROL.md / Extreme +0xc4
+EdenClubMixPack	1144	Extreme 有五段非空时间回退，涉及歌词、飞行时间和按键，最大时间差 54.76 毫秒	PROJECT/charts/history/CONTROL.md / +0x16d8 +0x3624 +0x3e78 +0x6240 +0x7028
+EdenClubMixPack	1298	两谱最后一条非零引用为 125，主表没有日文原文，不能用清屏事件代替	PROJECT/lyrics/history/LYRIC_GAPS.md / lyric-gaps/report.json
+EdenClubMixPack	1500	声明 pv_500_alpha.ogg，同包只有 pv_1500_alpha.ogg。候选音轨五段仅三段通过，身份仍待核实	PROJECT/audio/history/ECHO_ALIGNMENT.md / echo-alignment/report.json
+EdenCutePack	1208	四张谱都引用了缺少的日文 001–008 和 047。原曲表第 904 行的 047 还缺少等号	PROJECT/lyrics/history/LYRIC_GAPS.md / lyric-gaps/report.json
+EdenEditPVPack	1127	Hard、Extreme 都是 0x12020220 文件头。两谱还实际调用 9 个缺本地实体的 AET	pv_1127_extreme.dsc +0x0 / edit-review/evidence.json songs.1127.unresolved
+EdenEditPVPack	1158	Normal 含模式指令 26。三谱还调用缺少对应实物的 059、062 等六组效果，须保留模式和声音	scenes/report.json songs[pv=1158].charts[pv_1158_normal.dsc].issues / edit-review/evidence.json songs.1158.unresolved
+EdenEditPVPack	1213	常规三谱各有 179 段场景。Extreme 版次 1 另有电影命令，声明 MP4 实际只找到 USM	mod_pv_db.txt pv_1213.difficulty / pv_1213_extreme_1.dsc +0x114/+0x11c
+EdenEditPVPack	1217	两张谱使用 9 个缺少对应实物 AET，含 042、044。同包 SEKAI 另唱仍需按原谱核对	edit-review/evidence.json songs.1217.unresolved / pv_1217_extreme.dsc +0x2204/+0x27c0 / scenes/report.json songs[pv=1217].issues
+EdenEditPVPack	1224	Normal、Hard、Extreme 都有 TIME 回退至 234375。同号日文 005 另有 88 字节长行	pv_1224_normal.dsc +0x6d0 / pv_1224_hard.dsc +0x720 / pv_1224_extreme.dsc +0x798 / edit-review/evidence.json songs.1224.long_lyrics
+EdenEditPVPack	1228	四谱均有 32 条效果指令，调用的 013、042、062、066 缺少对应实物，音频层未验	edit-review/evidence.json songs.1228.charts.*.fx / unresolved
+EdenEditPVPack	1245	含两个 Extreme 版次的四谱各有 121 条效果指令。013、044、050、062 缺少对应实物	edit-review/evidence.json songs.1245.charts.*.fx / unresolved
+EdenEditPVPack	1250	外置的 20 条同号歌词均与内联不同，须定加载优先级。另缺实际调用的效果 007、008	EdenEditPVPack/rom/{lyrics.txt,mod_pv_db.txt} pv_1250.lyric.001–020 / edit-review/evidence.json songs.1250.unresolved
+EdenEditPVPack	1257	Hard、Extreme 在第一条 TIME 前即发 TARGET。还缺已引用的 028、055 等五组效果	pv_1257_{hard,extreme}.dsc +0xc / edit-review/evidence.json songs.1257.unresolved
+EdenEditPVPack	1552	两条另唱都指向 pv_552，实物是 pv_1552，须核对轨道。两谱调用的 028、042、071 缺少对应实物	mod_pv_db.txt pv_1552.another_song.1/2.song_file_name / edit-review/evidence.json songs.1552.unresolved
+EdenEditPVPack	1556	三谱各有 101 条效果指令。044、054、055、062、064 缺少对应实物，另有四条英文长行	edit-review/evidence.json songs.1556.charts.*.fx / unresolved / long_lyrics
+EdenF2ndPack	701	日版 701 已有四张谱。分支音效与影片多次切换，包内程序的职责仍需核实	PROJECT/media/history/F2ND.md / scenes/f2nd.json
+EdenF2ndPack	719	已在 Core 找到另唱，五段中三段通过。谱面有独立分支音效和两次 PSE，原执行关系未知	PROJECT/media/history/F2ND.md / scenes/f2nd.json
+EdenF2ndPack	721	主音轨解码报告时间戳异常。每谱有两条分支音效，需核实实际执行及包内程序职责	PROJECT/media/history/F2ND.md / scenes/f2nd.json
+EdenHighOctanePack	1194	Hard 和 Extreme 在 PV_END 后各有 12 条目标指令。需核实原始结束位置，不能删掉尾段	PROJECT/charts/history/GEOMETRY.md / Hard +0x9970 / Extreme +0xc700
+EdenHighOctanePack	1220	两谱首条歌词引用为 046，三个语言字段均缺少该行，下一条为清屏	PROJECT/lyrics/history/LYRIC_GAPS.md / lyric-gaps/report.json
+EdenMasochistEditPack	1114	原谱实际引用歌词 150–153，超过现有索引上界 149。Extreme 另有 TARGET 几何诊断	scenes/report.json songs[pv=1114].charts*.info.lyric_ids / issues
+EdenMasochistEditPack	1122	Hard、Extreme 首条 TIME 均为 −23999。Normal 另含模式指令 26，不能靠删谱通过	pv_1122_{hard,extreme}.dsc +0x4 / scenes/report.json songs[pv=1122].charts[pv_1122_normal.dsc].issues
+EdenMasochistEditPack	1171	四张谱均用 0x12020220 文件头，仍需按原头验证。日文歌词 016 为 78 字节，另缺八组效果	edit-review/evidence.json songs.1171.charts.*.issues / long_lyrics / unresolved
+EdenMasochistEditPack	1202	Hard 的 TIME 在 0x1e4 回退到 1。Extreme 也调用缺少对应实物的 000、024 等七组效果	pv_1202_hard.dsc +0x1e4 / edit-review/evidence.json songs.1202.unresolved
+EdenMasochistEditPack	1204	Hard 和两个 Extreme 版次各有 119 条效果指令，七组实际调用的 AET 缺少对应实物	edit-review/evidence.json songs.1204.charts.*.fx / unresolved
+EdenMasochistEditPack	1206	Hard、Extreme 首条 TIME 都是 −4500，须验证负起点及拍点。027、042、071 缺少对应实物	pv_1206_{hard,extreme}.dsc +0x4 / edit-review/evidence.json songs.1206.unresolved
+EdenMasochistEditPack	1255	Hard 到 END 仍未满足 TIME、MUSIC_PLAY 与 PV_END 的有效序列，旧版另唱也须保留	pv_1255_hard.dsc +0xee04 / scenes/report.json songs[pv=1255].issues
+EdenMasochistEditPack	1268	Extreme 版次 1 含 MOVIE_PLAY/DISP，却无电影声明及同号本地影片。另两谱有几何异常	pv_1268_extreme_1.dsc +0x45c/+0x464 / mod_pv_db.txt pv_1268.* / edit-review/evidence.json songs.1268.charts.*.issues
+EdenMasochistEditPack	1375	Hard、Extreme 都读到文件尾却找不到 END。另有重制版音轨和外置歌词，须保留来源	pv_1375_hard.dsc +0x13ffc / pv_1375_extreme.dsc +0x12ad4 / scenes/report.json songs[pv=1375].issues
+EdenMasochistEditPack	1518	Hard 的 TIME 回退到 1，其余三谱是 0x12020220 文件头。实际调用的八组效果缺少对应实物	pv_1518_hard.dsc +0x1e0 / edit-review/evidence.json songs.1518.charts.*.issues / unresolved
+EdenMasochistEditPack	1521	三谱无效果指令 43，加载仍能逐槽预调用。前五组已登记效果缺 AET 实体，还要核对三人及长词	edit-review/pv1521.json ordered_slots / states / edit-review/PV1521.md main+0x199fd4..0x19a030
+EdenMasochistPack	1215	三谱各有三次引用日文 001。仅英文和罗马字字段存在，未找到日文原文	PROJECT/lyrics/history/LYRIC_GAPS.md / lyric-gaps/report.json
+EdenMasochistPack	1299	未找到声明的另唱 pv_1299_sekai.ogg。保留编号 861，等待同源音轨	PROJECT/catalog/history/ELIGIBILITY.md / EdenMasochistPack/rom/sound/song
+EdenVibesPack	1212	四谱在刻度 136372 和 12136372 处均引用缺失的日文歌词 040，需要原始日文数据	PROJECT/lyrics/history/LYRIC_GAPS.md / lyric-gaps/report.json
+EdenVibesPack	1222	两谱在刻度 607301 的清屏间引用 062，三份语言字段均无该编号，不能推断为空	PROJECT/lyrics/history/LYRIC_GAPS.md / lyric-gaps/report.json

@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="zh-Hans"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';img-src 'self' file:;media-src 'self' file:;style-src 'unsafe-inline';script-src 'unsafe-inline';base-uri 'none';form-action 'none'">
+<title>本地试听 · PJDIOS</title>
+<style>
+*{box-sizing:border-box}
+:root{font:15px/1.55 'Segoe UI','Microsoft YaHei',sans-serif;color:#142e3e;background:#f0f4f5;color-scheme:light;--green:#046e61}
+body{margin:0}main{max-width:1120px;padding:28px;margin:auto}
+nav,header,.space{display:flex;align-items:center;justify-content:space-between;gap:1rem}
+nav{font-size:14px;color:#496172;margin-bottom:22px}a{color:var(--green);text-decoration:none;font-weight:600}a:hover{text-decoration:underline}
+select,button{font:inherit;border:1px solid #cdd9df;border-radius:8px;background:white;color:#183547;padding:9px 12px;min-width:0}
+select{width:100%;text-overflow:ellipsis}button{cursor:pointer}button:hover{border-color:var(--green);color:var(--green)}
+button:disabled{opacity:.4;cursor:default}header{margin-bottom:16px}header select{font-size:17px;font-weight:600}
+article,.card{background:white;border:1px solid #dbe4e8;border-radius:14px;overflow:hidden}
+article{display:grid;grid-template-columns:1.05fr 1fr}.left{display:flex;flex-direction:column;justify-content:center;background:#102b39}
+figure{margin:0;background:#000;display:flex;align-items:center;justify-content:center;aspect-ratio:16/9}
+img{width:100%;max-height:100%;object-fit:contain}
+#text{color:#fff;font-weight:500;min-height:97px;display:flex;align-items:center;justify-content:center;text-align:center;padding:15px 22px;font-size:19px;white-space:pre-wrap;overflow-wrap:anywhere}
+.details,.card{padding:22px 24px}h1{font-size:24px;line-height:1.35;margin:8px 0 4px;overflow-wrap:anywhere}
+h2{font-size:17px;margin:0}.tag{background:#e4f5f1;color:#07695a;border-radius:6px;padding:4px 9px;font-size:13px;display:inline-block}
+.muted,label,footer{color:#546b79;font-size:13px}label{display:block;margin:13px 0 5px}
+audio{width:100%;display:block;margin:16px 0 0;height:42px}#error{font-size:13px;color:#9a4400}
+.card{margin-top:16px}.figures{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:18px 0}
+.figures div{padding-left:14px;border-left:2px solid #dce9e8}.figures span{color:#5d717f;font-size:13px}
+b{display:block;font:600 22px/1.4 'Segoe UI',sans-serif;font-variant-numeric:tabular-nums}
+#plot{position:relative;width:100%;height:108px;background:#f0f6f7;border-radius:7px;overflow:hidden}
+canvas{width:100%;height:100%;display:block}
+#seek{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;margin:0}
+#plot:focus-within{outline:2px solid var(--green)}
+#cursor{position:absolute;top:0;height:100%;width:2px;background:#df6718;pointer-events:none}
+#timing{font-variant-numeric:tabular-nums;color:#315267;margin:6px 0 10px;font-size:13px}
+footer{margin:18px 2px}details{font-size:13px;color:#4d6573;overflow-wrap:anywhere}summary{cursor:pointer}
+@media(max-width:760px){main{padding:16px}article{grid-template-columns:1fr}.details,.card{padding:16px}#text{min-height:78px;font-size:17px}.figures{grid-template-columns:1fr 1fr}.space{flex-wrap:wrap;gap:5px}header{gap:6px}button{padding:9px}nav{font-size:13px}}
+</style>
+<main>
+<nav><a href="index.html">← 返回曲目核对</a><span>PJDIOS　/　Windows 本地试听</span></nav>
+<header><button id="prev" aria-label="上一首">←</button><select id="song" aria-label="选择测试歌曲"></select><button id="next" aria-label="下一首">→</button></header>
+<article>
+<div class="left"><figure><img id="image" alt="歌曲自带封面"></figure><div id="text" lang="ja"></div></div>
+<div class="details">
+<div id="id" class="tag"></div><h1 id="title"></h1><div class="muted" id="origin"></div>
+<label for="chart">普通模式谱面</label><select id="chart"></select>
+<label for="track">音轨</label><select id="track"></select>
+<audio id="sound" controls preload="metadata"></audio>
+<div role="status" id="error"></div><div class="muted" id="sync"></div>
+</div>
+</article>
+<section class="card">
+<div class="space"><h2>每秒 TARGET 指令数</h2><span id="read" class="muted"></span></div>
+<div class="figures"><div><span>TARGET 总数</span><b id="hits"></b></div><div><span>每秒峰值</span><b id="peak"></b></div><div><span>音乐指令</span><b id="cue"></b></div><div><span>谱面结束</span><b id="end"></b></div></div>
+<div id="plot"><canvas id="bars" height="220" width="2200" aria-label="每秒目标命令分布"></canvas><i id="cursor"></i><input id="seek" type="range" min="0" max="1000" step="1" value="0" aria-label="按谱面时间跳转试听"></div>
+<div id="timing" class="space"><span id="time"></span><span id="detail"></span></div>
+<details><summary>检查依据与谱面摘要</summary><p id="notes"></p><p id="sha"></p></details>
+</section>
+<footer>使用本地封面与 OGG，点击播放后可拖动图表定位。歌词来自 JP 路径的内嵌文本。时间由音乐启动指令和音频位置推算，图中包含滑条各段。这里只核对文件与时序，未模拟判定、输出延迟或游戏内显示。</footer>
+</main>
+<script id="data" type="application/json">@TRIAL_DATA@</script>
+<script>
+"use strict";
+const el=id=>document.getElementById(id), audio=el("sound"), song=el("song"),chart=el("chart"),track=el("track");
+const songs=JSON.parse(el("data").textContent), keys=Object.keys(songs);
+let row, current, stage=0, playing=false;
+function show(id,value){el(id).textContent=value}
+function options(select,entries){
+ select.replaceChildren();
+ for(const [name,val] of entries){const o=document.createElement("option");o.value=val;o.textContent=name;select.append(o)}
+}
+function stamp(tick){
+ const t=Math.max(0,Math.round(tick/100));
+ return Math.floor(t/60000)+":"+String(Math.floor(t/1000)%60).padStart(2,"0")+"."+String(t%1000).padStart(3,"0");
+}
+function lyricAt(list,t){
+ let i=0,j=list.length;
+ while(i<j){const m=(i+j)>>>1;if(list[m][0]<=t)i=m+1;else j=m}
+ return i ? list[i-1][1] : -1;
+}
+function sync(){
+ if(!current)return;
+ const t=Math.floor((audio.currentTime||0)*100000)+current.cue;
+ const frac=Math.min(1,t/current.end);
+ el("cursor").style.left=(frac*100)+"%";
+ el("seek").value=String(Math.round(frac*1000));
+ show("time","谱面 "+stamp(t)+"  /  "+stamp(current.end));
+ const n=lyricAt(current.lyrics,t),line=n>=0&&t<current.end ? row.lines[n]||"" : "";
+ show("text",line.replaceAll("\\n","\n"));
+ show("detail",line?"歌词 "+String(n).padStart(3,"0")+"　"+new TextEncoder().encode(line).length+" 字节":"当前无歌词");
+}
+function draw(){
+ current=row.charts[Number(chart.value)];
+ const {counts,targets,cue,movie,end,first,last,sha}=current;
+ const peak=Math.max(...counts), c=el("bars"),pen=c.getContext("2d");
+ show("hits",targets.toLocaleString("zh-CN"));show("peak",peak);show("cue",stamp(cue));show("end",stamp(end));
+ show("read","画面指令 "+stamp(movie)+"　/　"+current.lyrics.length+" 次歌词指令");
+ show("notes",row.note+"。首末 TARGET 指令分别在 "+stamp(first)+" 与 "+stamp(last)+"。");
+ show("sha","DSC SHA-256  "+sha);
+ pen.clearRect(0,0,c.width,c.height);
+ const width=c.width/counts.length;
+ counts.forEach((n,i)=>{pen.fillStyle=n===peak?"#097466":"#439995";const h=n/peak*(c.height-10);pen.fillRect(i*width,c.height-h,Math.max(1,width-1.5),h)});
+ sync();comparison();
+}
+function comparison(){
+ if(!current)return;
+ const tr=row.audio[Number(track.value)],s=tr.signal;
+ const tail=current.margins[tr.name].afterLastTargetMs/1000;
+ const match=s ? (s.aligned===undefined?"无法比对节奏。":"五段节奏对照 "+s.aligned+"/5，时长差 "+s.deltaMs+" ms。") : "";
+ show("sync",match+"最后一条 TARGET 指令后还有 "+tail.toFixed(2)+" 秒音频。");
+}
+function loadTrack(){
+ audio.pause();
+ show("error","");
+ audio.src=row.audio[Number(track.value)].file;
+ audio.load();sync();comparison();
+}
+function render(){
+ const k=location.hash.slice(1);
+ stage=Math.max(0,keys.indexOf(k));
+ const key=keys[stage];song.value=key;row=songs[key];current=null;
+ el("prev").disabled=stage===0;el("next").disabled=stage===keys.length-1;
+ show("title",row.title);show("id","PV "+row.pv+"　→　"+key);
+ show("origin",row.pack);el("image").src=row.image;
+ options(chart,row.charts.map((v,i)=>[v.label,i]));
+ options(track,row.audio.map((v,i)=>[v.label,i]));
+ loadTrack();draw();
+}
+function frame(){if(playing){sync();requestAnimationFrame(frame)}}
+options(song,keys.map(k=>[k+"　"+songs[k].title,k]));
+el("seek").oninput=()=>{
+ if(Number.isFinite(audio.duration))audio.currentTime=Math.max(0,Math.min(audio.duration,(current.end*Number(el("seek").value)/1000-current.cue)/100000));
+ sync();
+};
+audio.onerror=()=>show("error","本机浏览器无法读取这条 OGG。请检查文件路径或浏览器的 Vorbis 支持。");
+audio.onloadedmetadata=audio.ontimeupdate=audio.onseeked=sync;
+audio.onplay=()=>{if(!playing){playing=true;frame()}};
+audio.onpause=audio.onended=()=>{playing=false;sync()};
+track.onchange=loadTrack;chart.onchange=draw;song.onchange=()=>{location.hash=song.value};
+el("prev").onclick=()=>{if(stage>0)location.hash=keys[stage-1]};
+el("next").onclick=()=>{if(stage+1<keys.length)location.hash=keys[stage+1]};
+window.addEventListener("hashchange",render);
+render();
+</script></html>

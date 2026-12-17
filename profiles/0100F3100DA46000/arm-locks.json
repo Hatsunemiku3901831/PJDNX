@@ -1,0 +1,41 @@
+{
+  "clang": "Apple clang version 21.0.0 (clang-2100.5.3.3)",
+  "reference": {
+    "baseline": {
+      "object": "a66fbed6996c8bf22b346b3e45a6e32950bdd6b0b59796e91e6b138662b17d44",
+      "main": "46632f4dabdae11b9507f0341a20053e353e86021dca71b047b519d1085133b1"
+    },
+    "scores": {
+      "object": "75befa8179ed2de7b585e5259ded4ea62c37e5f766d513f0dd1b8eb37702205f",
+      "main": "a789a79e885b1fdfb3e59d1d5496c142592a6c6cecdfcbdb965501b0361b6f78"
+    },
+    "combined": {
+      "object": "9ebba5da83c40adc300b416d9c94eaa746cbbd8a2de8938264997c6c84ac89a3",
+      "main": "bdf414b1175d0ae014e10d4a558ba40400b05dfb4f59bfeb0434e4b02299e35d"
+    }
+  },
+  "combinations": {
+    "468da0aaa32f8a3af3699b6485f409dcab6951033a58ad77aed5c5bc465c3ca8": {
+      "main": "9e8ee1021da11419dff30f34024e23019ab36b896635c33cd9d1391d80a2f5bb",
+      "object": "bc8617408053a2525c30a40bd608a0aa44bf04a6be682a6ee73882d9fbc42e20"
+    },
+    "026470bc40105571e9007222c1e3700ef95c90266d3aae641f53cec62dc7e8a6": {
+      "main": "e6463c39127d3b9dea603a7678ac3cf55a0671bf15c21dca1529f59bd719488e",
+      "object": "b144b0193e430e984837683b3831f611f3eb8dd67551d349243badbe5e11a3bd"
+    },
+    "745152dbf49d92003bde5af8485df027fc0176905d17e298951256851f961bc8": {
+      "main": "fe30064c6a269dcddab33181b164d16813c1c69662f5d8f4fbe73d9742833627",
+      "object": "a2400104e575c17873de0c0257ad44a4221fbd787e351021e1534cb6ef0118d7"
+    },
+    "bc7983feb146771d717393e413e9c145ef5ea4c9957980215300a5a98c62d11a": {
+      "main": "a3984f3ee4302e79592c0aadac90dc204d92439502bf3e4adda9c2a33ea5b213",
+      "object": "8d111f992781f33c3cfc8f28358aa92fbfbcb93465ff2ffc34f1aee45ce9833e"
+    }
+  },
+  "roles": {
+    "sdk": "1e3f44abfab1b257accdeaff2743f80bcda85a54e06da5f69ab60bcf0837db19",
+    "subsdk0": "dd13ef7740c17ed202d245fc121bca115482b0c2215362eb245cc35c339fc0d9",
+    "subsdk1": "34bb89db2e499109ce74fcb2bd98998734b8bad2f53247a990bb905e4674bbde",
+    "subsdk2": "1e3f44abfab1b257accdeaff2743f80bcda85a54e06da5f69ab60bcf0837db19"
+  }
+}

@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="zh-Hans"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';media-src 'self' file:;style-src 'unsafe-inline';script-src 'unsafe-inline';base-uri 'none';form-action 'none'">
+<title>PJDIOS · Eden 曲目核对</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6f8;color:#162937;font:15px/1.55 "Segoe UI","Microsoft YaHei",sans-serif}main{max-width:1320px;margin:auto;padding:34px 34px 60px}header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin:0 0 18px}h1{letter-spacing:-1px;font-size:29px;margin:0}audio{display:block;width:min(100%,260px);height:34px;margin-top:6px}.listen{display:inline-block;font-size:13px;color:#046c60;margin-top:5px;text-underline-offset:3px}small,.meta{font-size:13px;color:#546876;display:block}.meta{font:13px Consolas,monospace}section{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:#355666;border-radius:14px;overflow:hidden}section div{padding:18px 24px;color:#cae2e8;background:#123442;font-size:14px}strong{display:block;color:white;font-size:31px;font-weight:600;letter-spacing:-.5px}section div:first-child strong{color:#8cebdc}p{color:#435868;margin:16px 0 22px}nav{display:flex;align-items:center;flex-wrap:wrap;gap:10px;position:sticky;top:0;padding:14px 0;background:#f4f6f8;z-index:1}input,select,button{font:inherit;padding:9px 12px;border-radius:7px;border:1px solid #cbd6dc;background:white;color:inherit}input{flex:auto;min-width:224px}button{cursor:pointer}button:hover{border-color:#076d63}output{font-size:14px;color:#536876;min-width:80px;text-align:right}.scroll{overflow:auto;border:1px solid #dae3e7;border-radius:11px}table{width:100%;border-spacing:0;background:white;font-variant-numeric:tabular-nums;text-align:left;min-width:890px}td,th{padding:13px 14px;border-bottom:1px solid #e8eef1}th{font-size:14px;color:#465d69;font-weight:600;background:#e6edf1}td{font-size:14px}td:first-child,td:nth-child(2),td:nth-child(3){white-space:nowrap;width:80px}td:nth-child(4){width:31%}td:nth-child(5){width:15%}td:last-child{color:#485d69;overflow-wrap:anywhere}td b{font-size:15px;font-weight:600}td span{display:inline-block;padding:2px 9px;border-radius:6px;background:#fff2de;color:#86510a;font-size:13px}.ok{background:#ddf5ed;color:#096253}summary{cursor:pointer}details[open] summary{color:#172c37;margin-bottom:6px}tr:hover td{background:#f7fbfc}footer{font-size:13px;margin-top:16px;color:#57707d}#empty{padding:24px;text-align:center}
+@media(max-width:800px){main{padding:20px 14px}section{grid-template-columns:1fr 1fr}section div{padding:12px 14px}input{width:100%}nav{position:relative}h1{font-size:24px}}
+.actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.listen-now{display:inline-flex;align-items:center;gap:8px;background:#075d55;color:white;text-decoration:none;border-radius:8px;padding:9px 15px;font-weight:600;font-size:14px}.listen-now:hover{background:#01463f}.download{color:#046c60;text-underline-offset:3px}
+@media(max-width:680px){
+  .actions{width:100%;justify-content:space-between}.meta{font-size:12px}header{margin-bottom:14px}
+  main{padding:16px 12px 32px}section div{padding:12px 10px}strong{font-size:23px}
+  p{font-size:14px;line-height:1.65;margin:12px 0}nav{gap:7px;padding:8px 0 12px}input,select,button{font-size:14px}
+  select{width:calc(50% - 4px);min-width:0}nav output{margin-left:auto}
+  .scroll{background:white}table,tbody{display:block;min-width:0}thead{display:none}
+  tr:not([hidden]){display:grid;grid-template-columns:auto auto 1fr;gap:5px 12px;padding:14px;border-bottom:1px solid #e0e7eb;align-items:center}
+  td,td:first-child,td:nth-child(2),td:nth-child(3),td:nth-child(4),td:nth-child(5){width:auto;padding:0;border:0;font-size:13px}
+  td:nth-child(2)::before{content:"原 PV "}td:nth-child(3)::before{content:"测试号 "}
+  td:nth-child(n+4){grid-column:1/-1;overflow-wrap:anywhere}td:nth-child(5)::before{content:"难度  ";color:#566c77}
+  td b{font-size:16px}.listen{margin:6px 0;font-size:14px}td small{font-size:12px}
+}
+</style>
+<main>
+<header><div><h1>Eden 曲目核对</h1><small>PJDIOS · JP 1.0.8 · 20 DLC · Windows 本地结果</small></div><div class="actions"><div class="meta" title="组合清单 SHA-256 前 16 位">@HASH@</div><a class="listen-now" href="listen.html#900">▶ 试听与谱面时序</a></div></header>
+<section><div>静态封面测试<strong>@SONGS@ 首</strong></div><div>普通模式谱面<strong>@CHARTS@ 张</strong></div><div>新增曲目另唱<strong>@ALTS@ 条</strong></div><div>选曲表记录<strong>@ORIGINAL@ → @AFTER@</strong></div></section>
+<p>14 个 Eden 曲包共有 @ALLNEW@ 首新曲，@SONGS@ 首已纳入静态封面测试，<a class="download" href="remaining.tsv">@HOLD@ 首待处理（下载清单）</a>。Core 为 @CORE@ 首原曲增加 @VOICES@ 条另唱，可以单独筛选试听。下表含 @PACKS@ 个包的 @COUNT@ 条声明，包括原曲修改与同号记录。点击说明可查看来源诊断。实际菜单与游戏内演奏尚未验证。</p>
+<nav><input type="search" id="q" aria-label="搜索" placeholder="搜索曲名、原编号、测试编号或问题"><select id="group" aria-label="选择包"><option value="">全部包</option>@OPTIONS@</select><select id="filter" aria-label="筛选状态"><option value="">全部状态</option><option value="active">全部新增曲 · @SONGS@</option><option value="hold">待处理新曲 · @HOLD@</option><option value="1">常规封面 · @MAIN@</option><option value="3">包含额外适配 · @MORE@</option><option value="2">Core 另唱测试</option><option value="0">所有待处理声明</option></select><button id="clear">清除</button><output id="count" aria-live="polite">@COUNT@ 条</output></nav>
+<div class="scroll"><table><thead><tr><th>状态</th><th>原 PV</th><th>测试号</th><th>曲名 / 来源</th><th>声明难度</th><th>处理结果</th></tr></thead><tbody>@ROWS@</tbody></table><div id="empty" hidden>没有匹配的记录</div></div>
+<footer>E / N / H / EX 对应 Easy、Normal、Hard、Extreme。乘数为声明的版次数。此报告只读，筛选不会修改测试组合。</footer>
+</main>
+<script>
+const el=id=>document.getElementById(id), q=el('q'),g=el('group'),s=el('filter');
+const rows=Array.from(document.querySelectorAll('tbody tr'),row=>({row,text:(row.textContent+" "+row.dataset.alias).normalize('NFKC').toLowerCase()}));
+function update(){
+ const words=q.value.trim().normalize('NFKC').toLowerCase().split(/\s+/);let shown=0;
+ for(const {row,text} of rows){
+  row.hidden=Boolean((g.value&&g.value!==row.dataset.pack)||(s.value==="hold"?!(row.dataset.state==="0"&&row.dataset.pack.endsWith("Pack")):s.value==="active"?!["1","3"].includes(row.dataset.state):s.value&&s.value!==row.dataset.state)||!words.every(w=>text.includes(w)));
+  if(!row.hidden)shown++;
+ }
+ el('count').textContent=shown+' 条';el('empty').hidden=shown!==0;
+}
+for(const element of [q,g,s])element.addEventListener('input',update);
+el('clear').addEventListener('click',()=>{q.value=g.value=s.value='';update();q.focus()});
+update();
+</script></html>

@@ -1,0 +1,12 @@
+numpy==2.4.6
+pillow==12.2.0
+texture2ddecoder==1.0.6
+# NXNative offline JP rewrite, shared fonts and Apple builds, Python 3.12.
+capstone==5.0.9
+fonttools==4.68.0
+lz4==4.4.5
+zbic==1.0.1.post1
+backports.zstd==1.9.0; python_version < "3.14"
+zstandard==0.25.0
+# Only the isolated ARM64 observation replay imports Unicorn.
+unicorn==2.1.4

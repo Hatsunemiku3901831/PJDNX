@@ -1,0 +1,33 @@
+# Local sources, evidence, products and documentation (including A1)
+/private/
+/MODS/
+/PROJECT/
+/PLAN.md
+/HANDOFF.md
+/HANDOFF2.md
+/docs/handoffbackup/
+# Development
+.venv/
+build/
+__pycache__/
+*.py[cod]
+.DS_Store
+# Game content, signing assets and build products
+*.nca
+*.nsp
+*.xci
+*.keys
+*.p12
+*.mobileprovision
+*.ipa
+*.app/
+*.img
+*.bin
+*.farc
+*.dsc
+*.usm
+*.ogg
+*.mp4
+*.dll
+*.sqlite*
+*.db

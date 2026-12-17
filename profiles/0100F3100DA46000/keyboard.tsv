@@ -1,0 +1,26 @@
+key	function	note
+KeyW	Up	W，↑
+KeyA	Left	A，←
+KeyS	Down	S，↓
+KeyD	Right	D，→
+KeyO	Triangle	O，△
+KeyK	Square	K，□
+KeyL	Cross	L，×
+Semicolon	Circle	;，○
+KeyQ	LStickLeft	Q，左摇杆向左
+KeyE	LStickRight	E，左摇杆向右
+KeyI	RStickLeft	I，右摇杆向左
+KeyP	RStickRight	P，右摇杆向右
+LeftShift	L1	左 Shift
+Spacebar	R1	空格
+ReturnOrEnter	Circle	Enter，确认
+Escape	Plus	ESC，暂停
+KeyZ	L2	沿用上游
+KeyC	R2	沿用上游
+KeyF	L3	沿用上游
+KeyG	R3	沿用上游
+Tab	Minus	沿用上游
+UpArrow	Up	沿用上游
+LeftArrow	Left	沿用上游
+DownArrow	Down	沿用上游
+RightArrow	Right	沿用上游

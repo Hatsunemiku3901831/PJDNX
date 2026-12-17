@@ -1,0 +1,59 @@
+{
+  "id": "high-frame-rate",
+  "name": "High Frame Rate",
+  "kind": "function",
+  "version": "1.4.7",
+  "target": {
+    "title": "0100F3100DA46000",
+    "version": "1.0.8",
+    "builds": {
+      "main": "e2c90615267660a5a9d164454fdc99ca",
+      "subsdk0": "26da039bf496ec900d20b7a05f0ee7f9",
+      "subsdk1": "721b196b95fde7248f270bdbcad7ac53",
+      "subsdk2": "0444aea83c4abc8f12a7ac7ba5c0dd3a",
+      "sdk": "0444aea83c4abc8f12a7ac7ba5c0dd3a",
+      "rtld": "b3a9ec8c848106ca724f7893825e387d"
+    }
+  },
+  "provides": {
+    "High Frame Rate": "1.4.7"
+  },
+  "replaces": [
+    "High Frame Rate",
+    "HighFrameRate",
+    "HighFrameRateMod"
+  ],
+  "requires": [],
+  "conflicts": [],
+  "params": {
+    "vsync": [
+      true
+    ],
+    "framerate": [
+      60,
+      120
+    ]
+  },
+  "sources": {},
+  "gates": [],
+  "env": {
+    "DM_PRESENT_LINK": {
+      "param": "framerate",
+      "values": {
+        "60": 1,
+        "120": 2
+      }
+    },
+    "DM_PRESENT_HZ": {
+      "param": "framerate",
+      "values": {
+        "60": 60,
+        "120": 120
+      }
+    },
+    "DM_PRESENT_INTERVAL": "display",
+    "DM_PRESENT_FIFO": 1,
+    "DM_FPS_TARGET": 0,
+    "DM_FRAMEGEN": 0
+  }
+}
