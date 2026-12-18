@@ -94,11 +94,12 @@ def provisioning(app, identifier, device):
             signed["application-identifier"].partition(".")[2] == identifier and
             signed["com.apple.developer.team-identifier"] in profile["TeamIdentifier"],
             "development profile does not match the signed app")
-    for entitlement in ("get-task-allow", "com.apple.developer.kernel.increased-memory-limit"):
-        require(signed.get(entitlement) is True and allowed.get(entitlement) is True,
-                f"missing development entitlement: {entitlement}")
+    require(signed.get("get-task-allow") is True and allowed.get("get-task-allow") is True,
+            "missing development entitlement: get-task-allow")
+    require("com.apple.developer.kernel.increased-memory-limit" not in signed,
+            "signed app must omit increased-memory-limit to use the default memory limit")
     return dict(expires=expiry.isoformat(), registered=len(registered),
-                deviceChecked=bool(device), increasedMemory=True)
+                deviceChecked=bool(device), increasedMemory=False)
 
 
 def inputs(work, variant, *, expansion=None):
@@ -162,7 +163,7 @@ def environment(work, arm, variant, identifier, team):
     env.update(GAME=TITLE, W=str(work), DM_GAMES_DIR=str(work / "src/dm/games"), GFXAPI="nvn",
                DM_PYTHON=sys.executable, PATCHED=str(arm), MSL_IOS=str(GRAPHICS / "ios"),
                ROMFS=str(work / "data" / ROM), AOC=str(work / "data/aoc"),
-               DM_XCODE_DERIVED_DATA=str(work / "derived"), DM_APP_VERSION=VERSION,
+               DM_XCODE_DERIVED_DATA=str(work / "derived"), DM_APP_VERSION=VERSION, DM_ENTITLEMENTS="",
                DM_DISPLAY_NAME=PRODUCTS[variant][0], DM_BUNDLE_ID=identifier, DM_LANG=LANGUAGE,
                DM_LAUNCHER="0", DM_NETWORK="off", DM_SAVED_CHOICES="0", DM_PSO_GPUS="none",
                PJD_RUNTIME_ID=runtime_id(), PJD_BUILD_NUMBER=ios_pad.BUILD_NUMBER if variant == "ensemble" else VERSION,

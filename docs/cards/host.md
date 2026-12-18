@@ -6,6 +6,8 @@
 
 - **EDAN 108.5** [原生画面最高 120 FPS](../../PROJECT/host/MAC_IOS.md#1085-真机升级和启动)，禁用插帧。已原位安装并核对三份存档。iPad 启动采样约 120 FPS，Mac 隔离版已到达判定和结算。真机[四首演奏采样](../../PROJECT/host/MAC_IOS.md#1085-真机演奏采样)中三首零掉帧，音符、判定和输入读取按 120 Hz 渲染帧执行，角色动作任务为 60 Hz 整步。[计时](../../PROJECT/host/MAC_ARM.md#1085-原生渲染与逻辑时钟) · [预检](../../PROJECT/host/MAC_RUN.md#1085-的-255-首隔离实跑)
 
+- **大内存授权对照** 2026-12-18 用 108.5 原包去掉 `increased-memory-limit`，以 selected 标识另装对照版。真机单进程上限从 8 GiB 降到 5 GiB，游戏内存仍在匿名内存中。启动余量 4.99 GB，只比磁盘文件切换线高 0.18 GB，栈区回到 0.25 GB。《Yellow》极限整首零掉帧，余量最少 2.37 GB。现行构建已不再请求该授权。[对照](../../PROJECT/host/MAC_IOS.md#1085-无大内存授权对照)
+
 - **EDAN 108.4** [四项功能 MOD](../../PROJECT/host/MAC_IOS.md#edan-1084)已接入 JP 自选和 Eden 预设。[255 首整合版](../../PROJECT/host/MAC_IOS.md#1084-整合版交付)已通过编译、设备签名核验和 ZIP64 回读。[真机采样](../../PROJECT/host/MAC_IOS.md#1084-真机动画加速)显示约 240 帧提交、120 帧呈现。后续改用 [108.5 原生渲染](../../PROJECT/host/MAC_IOS.md#edan-1085)。
 
 - **输入与镜像** 13,088 项明文的 SHA-256 与固定 JP 索引一致，共 20,596,666,257 B。Python 从 21 个输出镜像按索引重算本体 10,025 个、DLC 3,056 个资源的 SHA。NXNative 原生 C 另行读遍 21 个镜像、13,081 个文件、20,564,374,599 字节。迁移到 Mac 后，21 个镜像在临时目录重打包，与现有镜像和原回读清单三方哈希一致。级别：真实输入检查。[BASELINE](../../PROJECT/host/history/BASELINE.md) · [VFS](../../PROJECT/host/history/VFS.md) · [MACOS](../../PROJECT/workspace/MACOS.md)
@@ -54,6 +56,7 @@
 - 规则：早期套件和 `private/unpacked/apple-nxnative` 只对应原版与双曲实验，两套上游源码都不得直接当作当前 144 首宿主。[MACOS](../../PROJECT/workspace/MACOS.md)
 - 规则：应用内只挂载固定内容，不导入 PC 文件。Xcode 资源阶段在签名前拷贝 MOD。三个目标用不同 bundle ID 后缀和独立容器，测试时保持同一前缀，不覆盖其他版本的安装或用户存档。[APPLE](../../PROJECT/host/history/APPLE.md)
 - 开发签名使用自己的团队和与应用标识匹配的描述文件。具体选项见 [Apple 构建](../../PROJECT/host/MAC_IOS.md)。Xcode 直装只计诊断结果。
+- 规则：构建不请求 `increased-memory-limit`，签名核验拒绝带该授权的应用。描述文件可以保留这项能力。这台 iPad 的单进程上限为 5 GiB，启动余量只比 4.81 GB 的切换线高 0.18 GB。若系统下调默认上限，使启动余量低于切换线，游戏内存将改用磁盘文件。这条路径在 DIVA 上尚未经过真机验证。
 - 真机按原版、双曲、整合版的顺序测试。Documents/log.txt 中 PJDIOS open 记录实际读取，PJDIOS: attached 只说明注册了观察点。
 - 规则：原生 300 槽已满的旧档不支持，禁止迁入。不要把测试组合当成完整 Eden 或可分发版本。[APPLE](../../PROJECT/host/history/APPLE.md)
 
@@ -64,7 +67,7 @@
 - [ ] 由用户按[键盘清单](../../PROJECT/host/KEYBOARD.md#ipad-真机核对清单)核对 iPad 接入提示、按键、双滑和输入释放。（M5）
 - [ ] 真机确认当前上游的应用池上限和 SDK 小 alias 分配。对照 Mac 默认与 iOS 近似内存布局。[复核](../../PROJECT/host/MAC_BASELINE.md)（M3）
 - [ ] 历史 NCA 报告 50 项中 5 项固定签名失败，均在 packages/base，未重验。原始 `verification.json` 未随迁，来源完整性风险未关闭 [BASELINE](../../PROJECT/host/history/BASELINE.md) · [MACOS](../../PROJECT/workspace/MACOS.md)（M2）
-- [ ] 开发描述文件纳入目标设备后复核签名和大内存授权。链接、通用签名和设备执行见 [MAC_IOS](../../PROJECT/host/MAC_IOS.md)（M3）
+- [ ] 去掉大内存授权后重新签名、装机。核对启动日志中 `room to the memory limit` 约为 5 GB，游戏内存为 `anonymous`，栈区为 0.25 GB。演奏一首歌，核对最低内存余量。见 [MAC_IOS](../../PROJECT/host/MAC_IOS.md)（M3）
 - [ ] 原版断网启动：核对标题、原选曲数、20 份 DLC、手柄和触控、原歌 3D PV 与一首 DLC，观察内存压力、音频断流、暂停重试、结算及重启复读 [APPLE](../../PROJECT/host/history/APPLE.md)（M3）
 - [ ] 内存分区仍是上游静态推断，内存压力须在真机上测。SDK 8 的 NVN 对象大小、解码器和画面归 [graphics](graphics.md) [BASELINE](../../PROJECT/host/history/BASELINE.md)（M3）
 - [x] 24.31 GB ZIP64 单 IPA 已在指定 iPad 上完成 [108.3 至 108.4 原位升级](../../PROJECT/host/MAC_IOS.md#ipad-原位升级)，存档文件摘要一致。（M7）
@@ -86,7 +89,7 @@
 | 运行层 | [native/runtime](../../native/runtime) · [来源清单](../../native/runtime/ORIGIN.json) |
 | 原生 | [apple/](../../native/apple) |
 | EDAN 键盘 | [ios_keys.py](../../pjdios/ios_keys.py) · [PJDKeyboard.h](../../features/keyboard/native/PJDKeyboard.h) · [keyboard.tsv](../../profiles/0100F3100DA46000/keyboard.tsv) · [test_ios_keys.py](../../tests/test_ios_keys.py) · [keyboard/](../../tests/keyboard) |
-| 测试 | [test_mac_run.py](../../tests/test_mac_run.py) · [test_ios_zh.py](../../tests/test_ios_zh.py) · [test_hlefs.py](../../tests/test_hlefs.py) · [hlefs/](../../tests/hlefs) · [vfs/](../../tests/vfs) |
+| 测试 | [test_ios_signing.py](../../tests/test_ios_signing.py) · [test_mac_run.py](../../tests/test_mac_run.py) · [test_ios_zh.py](../../tests/test_ios_zh.py) · [test_hlefs.py](../../tests/test_hlefs.py) · [hlefs/](../../tests/hlefs) · [vfs/](../../tests/vfs) |
 | 配置 | [game.tsv](../../profiles/0100F3100DA46000/game.tsv) |
 | 工具 | [mac_build.py](../../tools/mac_build.py) · [compare_builds.py](../../tools/compare_builds.py) · [survey_wsl.py](../../tools/survey_wsl.py) |
 | 证据 | [private/nx](../../private/nx) · [private/arm64](../../private/arm64) · [private/vfs](../../private/vfs) · [private/apple](../../private/apple) · [private/mac/ios](../../private/mac/ios) |

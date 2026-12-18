@@ -36,7 +36,7 @@ Apple Silicon 上使用 Xcode、iPhoneOS SDK、Metal Toolchain（最低 32023.92
 
 ## 已定结论与规则
 
-- 签名用自己的付费开发团队，描述文件需包含目标设备和 increased-memory-limit 权限。设置 `PJD_TEAM` 及 `PJD_BUNDLE_PREFIX` 或用 `--team` 和 `--bundle-prefix`。默认前缀为 `local.pjdios.jp108`，jp 自动追加 `.jpmods`，Eden 追加 `.ensemble`。免费账户未验证。
+- 签名用自己的付费开发团队，描述文件需包含目标设备。现行构建不再请求 `increased-memory-limit`。设置 `PJD_TEAM` 及 `PJD_BUNDLE_PREFIX` 或用 `--team` 和 `--bundle-prefix`。默认前缀为 `local.pjdios.jp108`，jp 自动追加 `.jpmods`，Eden 追加 `.ensemble`。免费账户未验证。
 - [common.py](../../pjdios/common.py) 解析本机挂载。可用 `PJD_CLANG` 指定编译器。历史研究使用的 `PJD_MODS` 指向原始 Steam 包，日常导入歌曲使用 `MODS/` 或 `--mods`。
 - 历史研究仍可能需要旧目录和独立报告。例如 `nx verify` 需要 `private/inputs/NSPJDRE/verification.json`，旧 Module 探针读取该树的展开件。它们与 Apple 构建分开验收。
 - [文档检查](../../tools/check_index.py) 在公开克隆中核对入口卡、仓内链接和代码归属。本机另核对 PLAN、交接、A1、全部专题与证据。迁移后的标准库复验、离线核对页和历史工作流见下方本机专题。
