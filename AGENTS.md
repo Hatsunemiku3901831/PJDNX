@@ -24,5 +24,3 @@
 # 交接流程（每次进行交接的时候按照以下工作流）
 根目录 HANDOFF、HANDOFF2 与 docs/handoffbackup/ 均只在本机保留，Git 忽略。先备份原HANDOFF2.md，然后覆盖HANDOFF2.md写入详细的交接文档（如果没有就生成），内容包括每次接手或压缩后必读文档清单（最小必读文档清单），当前状态，已完成内容，未完成内容，当前阻塞，走的弯路和如何避坑，重要判断，下一步计划动作，以及一些你认为必须要提的东西（上面没提到的）。然后HANDOFF.md写入简略交接和HANDOFF2.md的引导。HANDOFF.md持续维护，如果没有特殊情况和要求，HANDOFF.md只增加写入不删减，原HANDOFF2.md的备份都放在docs/handoffbackup目录内
 
-# GIT
-禁止自动提交commit
