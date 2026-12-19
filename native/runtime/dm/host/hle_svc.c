@@ -327,7 +327,7 @@ static int guest_file_decide(void) {
     int want = guest_file_wanted(e, DM_GAME_APP_POOL, guest_host_margin(DM_GAME_APP_POOL), 0);   // no limit known: only the switch
 #endif
     const char *cold = want ? NULL : getenv("DM_GUEST_FILE_COLD");
-    g_gf_cold = cold && !strcmp(cold, "1");
+    g_gf_cold = !want && (!cold || !strcmp(cold, "1"));
     if (want || g_gf_cold) {
         g_gf_min_free = mf && *mf ? env_size("DM_GUEST_FILE_MIN_FREE", 0, 0x100000) : (uint64_t)2 << 30;
         g_gf_chunk_pref = env_size("DM_GUEST_FILE_CHUNK", (size_t)64 << 20, 0x100000);

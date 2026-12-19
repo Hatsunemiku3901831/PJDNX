@@ -551,7 +551,7 @@ static void res_q_put(id<MTLAllocation> r, int add) {   // Caller holds g_res_mu
     g_res_q[g_res_qn++] = (res_op){CFBridgingRetain(r), add};
 }
 int dm_guest_file_active(void);   // 1 when DM_GUEST_FILE is active (hle_svc.c; weak stub in t_host_stubs.c)
-static uintptr_t init_lo, init_hi;
+static uintptr_t init_lo, init_hi, shared_lo;
 static unsigned long long init_skipped, init_skipped_snapshot;
 static void c2_res_event(id<MTLAllocation> obj, unsigned op) {
     if (![obj conformsToProtocol:@protocol(MTLBuffer)]) return;
@@ -1445,7 +1445,7 @@ static void mtl_init_once(void) {
     g_dm_present_link = link ? atoi(link) : 1; if (g_dm_present_link < 0 || g_dm_present_link > 2) g_dm_present_link = 1; g_present_link_env = link != NULL;   // Default 1 (real-device same-process alternation: when load exceeds one display-link period, long frames 15% → 0 and frame intervals even out; no difference from 0 at a steady 60); DM_PRESENT_LINK=0 turns it off   // 1 = present on every tick of a 60 Hz display link; 2 = 120 Hz display link, the game presents a frame every other display-link tick (when behind, it can present on the next 8.33 ms display-link tick)
     const char *latency = getenv("DM_PRESENT_LATENCY");
     if (latency && atoi(latency) > 0) g_present_latency = atoi(latency);
-    g_res_check_on = getenv("DM_RES_CHECK") != NULL; const char *no_slack = getenv("DM_NVN_RT_NO_SLACK"); if (no_slack && !strcmp(no_slack, "1")) { g_rh_slack = 0; MLOG("DM_NVN_RT_NO_SLACK=1 ordinary recycled texture heaps request only the required size"); }
+    g_res_check_on = getenv("DM_RES_CHECK") != NULL; const char *no_slack = getenv("DM_NVN_RT_NO_SLACK"); if (!no_slack || !strcmp(no_slack, "1")) { g_rh_slack = 0; MLOG("DM_NVN_RT_NO_SLACK=1 ordinary recycled texture heaps request only the required size"); }
     g_dev = MTLCreateSystemDefaultDevice();
     if (!g_dev) MDIE("no Metal device");
     if (!g_dev.hasUnifiedMemory) MDIE("needs a unified-memory device (zero-copy memory pools)");
@@ -1530,8 +1530,18 @@ static void mtl_init_once(void) {
     dm_res_report_register(mtl_res_counts);
     if (!g_nvn_deswz_gpu) MLOG("[RED] GPU deswizzle init failed; swizzled textures fall back to the CPU");
     MLOG("Metal device %s", g_dev.name.UTF8String);
+    const char *chunks = getenv("DM_NVN_SHARED_CHUNKS");
+    if ((!chunks || !strcmp(chunks, "1")) && (!dm_guest_file_active() || dm_guest_cold_anon_lo)) {
+        for (int i = 0; i < g_nmod; i++) {
+            const module_t *m = &g_mod[i];
+            if (m->nro || strcmp(m->name, "main") || m->patch_off >= 0 || strcmp(m->build_id, "e2c90615267660a5a9d164454fdc99ca")) continue;
+            if (m->file_image_len == 0xcd8000 && m->key_page_off == 0xbe9f8000)
+                shared_lo = (uintptr_t)m->base + m->file_image_len + 0x9cba0000;
+            break;
+        }
+    }
     const char *skip = getenv("DM_NVN_INIT_SCAN_SKIP");
-    if (skip && !strcmp(skip, "1") && (!dm_guest_file_active() || dm_guest_cold_anon_lo)) {
+    if ((!skip || !strcmp(skip, "1")) && (!dm_guest_file_active() || dm_guest_cold_anon_lo)) {
         for (int i = 0; i < g_nmod; i++) {
             module_t *m = &g_mod[i];
             if (strcmp(m->name, "main") || m->patch_off >= 0) continue;
@@ -2155,6 +2165,9 @@ static int pool_res_note(id<MTLBuffer> buf, char *out, size_t n) {
 // first and make the buffer on demand, since the next map can replace it before a GPU lookup.
 typedef struct { const void *mem; uint64_t size; uintptr_t lo, hi, a, b; __strong id<MTLBuffer> buf; int sparse_run; uint32_t flags; } pool_new;
 static int pool_chunks(void) { static int c = -1; if (c < 0) { const char *e = getenv("DM_NVN_POOL_CHUNKS"); c = !e || atoi(e); } return c; }
+static int pool_chunk_candidate(const pool_new *n) {
+    return n->size >= BIG_MIN || (shared_lo && n->lo == shared_lo && n->size == (224u << 20) && n->flags == 0x22 && !n->sparse_run);
+}
 static id<MTLBuffer> pool_buf_made(const void *mem, uint64_t size, uintptr_t a, uintptr_t b) {
     id<MTLBuffer> buf = pool_buf(a, b);
     // Pokémon Legends: Z-A: twice on the Mac a small pool's buffer was refused although its pages were one read-write VM region, both times while another heavy job (a shader compile,
@@ -2195,14 +2208,19 @@ static void pool_new_prep(pool_new *n, const void *mem, uint64_t size, int spars
     uintptr_t pg = (uintptr_t)getpagesize(), lo = (uintptr_t)mem, hi = lo + size;
     *n = (pool_new){mem, size, lo, hi, lo & ~(pg - 1), (hi + pg - 1) & ~(pg - 1), nil, sparse_run, flags};
     if (sparse_run || (flags & NVN_MEMORY_POOL_FLAGS_PHYSICAL)) return;   // Physical pools back sparse virtual mappings via vm_remap; defer zero-copy MTLBuffer until a direct lookup needs one (GitHub issue #3940)
-    if (size >= BIG_MIN && pool_chunks()) { pthread_mutex_lock(&g_mu); int room = g_nbig < BIG_MAX; pthread_mutex_unlock(&g_mu); if (room) return; }
+    if (pool_chunk_candidate(n) && pool_chunks()) { pthread_mutex_lock(&g_mu); int room = g_nbig < BIG_MAX; pthread_mutex_unlock(&g_mu); if (room) return; }
     n->buf = pool_buf_made(mem, size, n->a, n->b);
 }
 static void pool_new_put(pool_new *n) {   // caller holds g_mu
-    if (!n->buf && n->size >= BIG_MIN && pool_chunks() && g_nbig < BIG_MAX) {
+    if (!n->buf && pool_chunk_candidate(n) && pool_chunks() && g_nbig < BIG_MAX) {
         int *ch = calloc(((n->b - n->a) >> 24) + 1, sizeof *ch); if (!ch) MDIE("pool chunk table");
         g_big[g_nbig++] = (big_pool){n->lo, n->hi, n->a, n->b, n->mem, ch, 0, 0, n->flags};
         g_pidx_ok = 0; g_plast = -1; atomic_fetch_add(&g_pool_gen, 1); g_pool_adds++; atomic_fetch_add(&g_big_n, 1);
+        if (n->size < BIG_MIN) {
+            static int logged;
+            if (!logged) { logged = 1; MLOG("DM_NVN_SHARED_CHUNKS=1 JP 1.0.8 main.bss+0x9cba0000 224 MiB flags=0x22 in chunks"); }
+            return;
+        }
         static int nl; if (nl++ < 8) MLOG("memory pool %p+%llu MB: in chunks, wired as far as lookups reach", n->mem, (unsigned long long)(n->size >> 20));
         return;
     }

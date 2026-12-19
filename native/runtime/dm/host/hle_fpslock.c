@@ -230,7 +230,14 @@ static void fb_find(void) {
     if (!m || m->native_fps_blocked || !m->text_end || !m->ro_off || m->ro_off >= m->size) return;
     static const char cls[] = "SimulationTimeSettings";
     uint8_t *base = m->base, *ro = base + m->ro_off; uint64_t size = m->back_off ? m->back_off : m->size;
-    if (!memmem(ro, (size_t)(size - m->ro_off), "\0SimulationTimeSettings\0", sizeof cls + 1)) return;   // not Frostbite
+    size_t search_len = (size_t)(size - m->ro_off);
+    const char *skip = getenv("DM_FPSLOCK_SKIP_BSS");
+    if ((!skip || !strcmp(skip, "1")) && !strcmp(m->build_id, "e2c90615267660a5a9d164454fdc99ca") &&
+        m->ro_off == 0x9eb000 && m->file_image_len == 0xcd8000 && size == 0xbe9fc000) {
+        search_len = (size_t)(m->file_image_len - m->ro_off);
+        LOG("[mem] DM_FPSLOCK_SKIP_BSS=1 main Frostbite search %zu -> %zu bytes", (size_t)(size - m->ro_off), search_len);
+    }
+    if (!memmem(ro, search_len, "\0SimulationTimeSettings\0", sizeof cls + 1)) return;   // not Frostbite
     uint64_t rec = fb_find_rec(base, m->ro_off, size, cls, "ForceSimRate", &fb.off_rate, "MaxSimFps", &fb.off_max);
     if (!rec) { LOG("[RED] main: Frostbite's %s found, but not its ForceSimRate and MaxSimFps fields; leaving the simulation rate", cls); return; }
     const uint32_t *t = (const uint32_t *)base; uint64_t nw = m->text_end / 4;
