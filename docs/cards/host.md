@@ -18,7 +18,7 @@
 - **本机安装包** 保留 [108.3 回退包（255 首）](../../private/mac/history/pre-1084/release/PJDIOS-EDAN-MODS.ipa) 和 [108.2 母版（144 首）](../../private/mac/ios/ensemble/PJDIOS-ensemble.ipa)。108.2 和 108.4 的 255 首 IPA 已清理，保留[构建和安装记录](../../PROJECT/host/MAC_IOS.md#1084-整合版交付)。
 - **扩展精灵表** 新增第 23 首时使用 13 位组号读取。扩展 ARM64 对象已单独生成，与包含两个新包的签名应用逐节核对，保留普通版。[改写](../../PROJECT/host/MAC_ARM.md#扩展精灵表)
 - **自选与固定组合** [构建入口](../../PROJECT/catalog/BUILD_EDAN.md) 默认使用 JP 和可选自备曲包，空目录启用原版曲库和内置功能。`--preset eden144` 保留原应用标识与固定预设，另由本地标准素材生成。
-- **EDAN 触控** iOS 宿主使用中文齿轮菜单、双摇杆和可编辑的 PS 对称布局，继续由 GameController 处理外设。[操作与接线](../../PROJECT/host/TOUCH_LAYOUT.md)
+- **EDAN 触控** iOS 宿主使用中文齿轮菜单和可编辑的 PS 对称按键，继续由 GameController 处理外设。2026-12-20 起双摇杆不绘制，左右半屏中按键以外的落点即为对应摇杆的中心。已通过 iOS 编译、夹具和回归，并签名原位装到 iPad，三份存档装前装后一致，游戏内效果待核对。[操作与接线](../../PROJECT/host/TOUCH_LAYOUT.md)
 - **EDAN 键盘** ensemble 构建时校验并编入键位表，核验时比对可执行文件内的摘要。Mac 原生夹具已验证按钮、双滑与重置，255 首版已[签名回读](../../PROJECT/host/MAC_IOS.md#edan-1083)。[键位与接线](../../PROJECT/host/KEYBOARD.md)
 - **仓内运行层** 现行 Apple 主线使用 [native/runtime](../../native/runtime)，含工具、原件摘要和本地改动记录。来源为 703b16ba，Windows 77c6b875 只作历史回读。见[集成与实测](../../PROJECT/host/NXNATIVE_IMPORT.md)及[迁移时的基线复核](../../PROJECT/host/MAC_BASELINE.md)。
 
@@ -63,7 +63,7 @@
 ## 未决项
 
 - [ ] 按[单仓库方案](../../PROJECT/host/STANDALONE_RUNTIME.md)继续四组合的独立验收。108.4 已签名打包 255 首版。双曲和单独 144 首版尚未重签，外库未删除。
-- [ ] 由用户核对 EDAN 的中文菜单、横竖屏编辑、重启复读、多指和外接手柄接断。[触控](../../PROJECT/host/TOUCH_LAYOUT.md)（M5）
+- [ ] 由用户核对 EDAN 的中文菜单、横竖屏编辑、重启复读、多指、半屏隐形摇杆与星形音符滑动，以及外接手柄接断。[触控](../../PROJECT/host/TOUCH_LAYOUT.md)（M5）
 - [ ] 由用户按[键盘清单](../../PROJECT/host/KEYBOARD.md#ipad-真机核对清单)核对 iPad 接入提示、按键、双滑和输入释放。（M5）
 - [ ] 真机确认当前上游的应用池上限和 SDK 小 alias 分配。对照 Mac 默认与 iOS 近似内存布局。[复核](../../PROJECT/host/MAC_BASELINE.md)（M3）
 - [ ] 历史 NCA 报告 50 项中 5 项固定签名失败，均在 packages/base，未重验。原始 `verification.json` 未随迁，来源完整性风险未关闭 [BASELINE](../../PROJECT/host/history/BASELINE.md) · [MACOS](../../PROJECT/workspace/MACOS.md)（M2）

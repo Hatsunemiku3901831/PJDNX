@@ -1,6 +1,6 @@
 #include "PJDBuild.h"
 #if PJD_ENSEMBLE
-// EDAN: symmetric touch controls. See PJDPad.h and PJDPadEditor.h.
+// EDAN: symmetric touch keys, and two undrawn sticks that take any other touch in their half. See PJDPad.h and PJDPadEditor.h.
 #else
 // Virtual gamepad (Nintendo button positions), physical controllers and keyboards (GameController), handed to the host through dm_input_set and dm_pad_set_player (hle_hid.c, bit layout in dm_input.h).
 //   One unified virtual gamepad layout (Pro Controller style), plus Tap mode in handheld mode, configured in the in-game menu (GameMenu.swift); choices are kept in NSUserDefaults (each game is its own app, so per game); the first launch starts in Tap when the game profile sets pad_layout touch (DM_GAME_PAD_LAYOUT == 2).
@@ -292,6 +292,7 @@ static int cp_handle_key(GCKeyCode code, BOOL pressed);   // Controller applet p
 #if PJD_ENSEMBLE
     PJDPad *_ps;
     PJDPadEditor *_editor;
+    CGPoint _centre[2];                            // each stick's centre: where its touch landed, dragged along past the stick radius
 #else
     CGPoint _rCentre;                              // the right stick's centre: where its touch landed, dragged along past K_RSTICK_R
 #endif
@@ -299,7 +300,7 @@ static int cp_handle_key(GCKeyCode code, BOOL pressed);   // Controller applet p
     NSMapTable<UITouch *, NSNumber *> *_faceOf;    // which keys each touch on the diamond currently holds
     CAShapeLayer *_key[B_N]; CATextLayer *_label[B_N];   // one layer per key
 #if PJD_ENSEMBLE
-    CAShapeLayer *_ring[2], *_knob[2], *_glyph[B_N];
+    CAShapeLayer *_glyph[B_N];
     UIColor *_inks[4];
 #else
     CAShapeLayer *_ring, *_knob;                   // the left stick (the right one is not drawn)
@@ -525,7 +526,7 @@ static BOOL parseMenuPosition(NSString *value, CGPoint *out) {
     [CATransaction begin]; [CATransaction setDisableActions:YES];
 #if PJD_ENSEMBLE
     float sh = 0.2 * op;
-    [self pjdColors:op shadow:sh];
+    [self pjdColors:op];
 #else
     _ring.fillColor = _cRingFill.CGColor; _ring.strokeColor = _cLine.CGColor; _ring.shadowOpacity = sh;
     _knob.strokeColor = _cLine.CGColor; _knob.shadowOpacity = sh;
@@ -597,11 +598,8 @@ static BOOL parseMenuPosition(NSString *value, CGPoint *out) {
         _ps->targets[b].shown = !_tap && !hide;
         _key[b].hidden = !_ps->targets[b].shown;
     }
-    for (int i = 0; i < 2; ++i) {
-        BOOL shown = !_tap && (i ? self.rightStickOn : self.leftStickOn);
-        _ps->targets[PJDStickL+i].shown = shown;
-        _ring[i].hidden = _knob[i].hidden = !shown;
-    }
+    for (int i = 0; i < 2; ++i)
+        _ps->targets[PJDStickL+i].shown = !_tap && (i ? self.rightStickOn : self.leftStickOn);
 #else
     for (int b = 0; b < B_N; b++) _key[b].hidden = _tap || (b >= B_LEFT ? !self.dpadOn : (isClick(b) && !self.stickClicksOn));
     _ring.hidden = _knob.hidden = _tap || !self.leftStickOn;
@@ -667,7 +665,7 @@ static BOOL parseMenuPosition(NSString *value, CGPoint *out) {
 #endif
 }
 #if PJD_ENSEMBLE
-- (CGPoint)stickCentre:(int)i { return _ps->targets[PJDStickL+i].center; }
+- (CGPoint)stickCentre:(int)i { return _centre[i]; }
 - (CGFloat)stickR:(int)i { return _ps->targets[PJDStickL+i].radius; }
 - (CGPoint)defaultMenuCenter {
     return CGPointMake(CGRectGetMidX(self.safe), CGRectGetMinY(self.safe) + MAX(22, 31*self.u));
@@ -749,7 +747,7 @@ static CGFloat rectDist(CGPoint p, CGRect r) {
     if (_tap || _padOff) return YES;
 #if PJD_ENSEMBLE
     CGFloat radius = self.menuHitRadius;
-    for (int b = 0; b < PJDCount; ++b) {
+    for (int b = 0; b < B_N; ++b) {   // keys only: the sticks have no fixed place
         PJDTarget t = _ps->targets[b];
         if (t.shown && dist(p, t.center) < radius + t.hit) return NO;
 #else
@@ -896,12 +894,12 @@ static CGFloat rectDist(CGPoint p, CGRect r) {
     pthread_mutex_unlock(&g_mu);
     publish();
 #if PJD_ENSEMBLE
-    BOOL stick = _stick[0] || _stick[1];
+    if (changed) [self refresh];   // the sticks are not drawn
 #else
     BOOL stick = _stick[0] != nil;   // only the left stick is drawn: the right one needs no refresh
-#endif
     if (changed || stick || _stickShown) [self refresh];   // also refresh on the stick release so the knob returns to the centre
     _stickShown = stick;
+#endif
 }
 // Touches no control takes go to the game's touch screen, normalized on front_ios.m's actual 16:9 viewport (including portrait and tabletop splits): Super Mario Galaxy's pointer in handheld mode (profile op_mode). The host reports them only in handheld mode, as on the Switch (hle_hid.c touch_read)
 - (void)pushGame {
@@ -925,7 +923,7 @@ int front_web_touch(void);
 - (BOOL)controlAt:(CGPoint)p {
 #if PJD_ENSEMBLE
     return !_padOff && !_tap && (!_layout.separated || CGRectContainsPoint(_layout.controls, p))
-        && [_ps nearest:p] >= 0;
+        && [_ps nearest:p] >= 0;   // keys only: the sticks leave the page its touches
 #else
     if (_padOff || (_layout.separated && !CGRectContainsPoint(_layout.controls, p))) return NO;
     if (_tap) return NO;
@@ -965,13 +963,13 @@ static BOOL isDirectScreenTouch(UITouch *t) {
         CGPoint p = [t locationInView:self];
         if (_layout.separated && !CGRectContainsPoint(_layout.controls, p)) { game |= [self gameBegin:t]; continue; }
 #if PJD_ENSEMBLE
-        int hit = _tap ? -1 : [_ps nearest:p];
-        if (hit < 0) { game |= [self gameBegin:t]; continue; }
-        int kind, idx = 0;
-        if (hit >= PJDStickL) {
-            idx = hit - PJDStickL;
+        int hit = [_ps nearest:p], kind, idx = 0;
+        if (hit < 0) {   // no key: the stick of this half, centred where the touch lands
+            idx = [_ps stickAt:p];
+            if (idx < 0) { game |= [self gameBegin:t]; continue; }
             if (_stick[idx]) continue;
             kind = C_STICK;
+            _centre[idx] = p;
         } else if (hit <= B_Y) kind = C_FACE;
         else if (hit >= B_LEFT) kind = C_DPAD;
         else { [_owner setObject:@(C_BTN | (uint64_t)hit << 8) forKey:t]; continue; }
@@ -1000,7 +998,9 @@ static BOOL isDirectScreenTouch(UITouch *t) {
         uint64_t v = [_owner objectForKey:t].unsignedLongLongValue; int c = (int)(v & 0xff); CGPoint p = [t locationInView:self];
         if (c == C_FACE) [_faceOf setObject:@([self faceAt:p]) forKey:t];
 #if PJD_ENSEMBLE
-        else if (c == C_STICK) _stickNow[v >> 8] = p;
+        else if (c == C_STICK) { int i = (int)(v >> 8); _stickNow[i] = p;
+            CGFloat d = dist(p, _centre[i]), R = [self stickR:i];   // the centre follows a finger past the stick radius, so turning back responds at once
+            if (d > R) _centre[i] = CGPointMake(p.x - (p.x - _centre[i].x) * R / d, p.y - (p.y - _centre[i].y) * R / d); }
 #else
         else if (c == C_STICK) { _stickNow[v >> 8] = p;
             if ((v >> 8) == 1) { CGFloat d = dist(p, _rCentre), R = [self stickR:1];   // the right stick's centre follows a finger past its radius, so turning back responds at once
