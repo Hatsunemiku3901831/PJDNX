@@ -44,6 +44,7 @@ static int nq_snapshot_object(void *ctx,int kind,uint64_t *field,uint8_t *payloa
             if(j->open) mtl_prog_snapshot_pin(copy,source);
             else mtl_prog_snapshot(copy,source);
         } else { memcpy(o->data,(const void *)(uintptr_t)*field,bytes); mtl_tex_pin(((tex_t *)o->data)->serial); }
+        C2_SPAN(OBJECT,*field,bytes);
         nvn_hm_put(&j->objects,key,o);
     }
     *field=(uintptr_t)o->data;return 1;
@@ -53,7 +54,7 @@ static void *nq_copy_cpu(nq_job *j,const void *src,uint64_t count,size_t stride)
     if(!count)return NULL;
     if(!src || count>(SIZE_MAX-sizeof(nq_owned))/stride)die("invalid acceleration-structure descriptor array");
     size_t n=(size_t)count*stride;nq_owned *o=calloc(1,sizeof *o+n);if(!o)die("AS descriptor snapshot allocation failed");
-    o->next=j->owned;j->owned=o;memcpy(o->data,src,n);return o->data;
+    o->next=j->owned;j->owned=o;memcpy(o->data,src,n);C2_SPAN(Q_COPY,src,n);return o->data;
 }
 static void nq_as_snapshot(nq_job *j,p_as_build *p) {
     nvn_as_build *builds=nq_copy_cpu(j,p->builds,p->count,sizeof *builds);p->builds=builds;
@@ -166,15 +167,21 @@ void nvn_queue_gpu_progress(void) {
     nq_parked_cpu = 0;
     pthread_cond_broadcast(&nq_cv); pthread_mutex_unlock(&nq_mu);
 }
+static inline uint32_t nq_event_load(volatile uint32_t *word) {
+    uint32_t value=atomic_load_explicit((_Atomic uint32_t *)word,memory_order_acquire);
+    C2_SPAN(EVENT_R,word,4);
+    return value;
+}
 static void nq_event_publish(volatile uint32_t *word,unsigned mode,uint32_t value,uint64_t gpu_fence) {
     pthread_mutex_lock(&nq_mu);
     if(mode==1) atomic_fetch_add_explicit((_Atomic uint32_t *)word,value,memory_order_release);
     else atomic_store_explicit((_Atomic uint32_t *)word,value,memory_order_release);
+    C2_SPAN(EVENT_W,word,4); C2_DO(if(mode==1) dm_c2_span(C2_EVENT_R,(uintptr_t)word,4,4));
     atomic_thread_fence(memory_order_seq_cst);
     // Latch waits already reached: a subsequent signal must not erase a release.
     for(nq_queue *q=nq_queues;q;q=q->next) if(q->first && q->first->first) {
         nq_node *n=q->first->first;
-        if(n->kind==NQ_EVENT && n->waiting && n->event==word && (gpu_fence ? gpu_fence>=n->event_predecessor : nq_event_pending(word)<=mtl_completed_fence()) && nq_predicate(atomic_load_explicit((_Atomic uint32_t *)word,memory_order_acquire),n->mode,n->value)) { n->event=NULL; n->wait_fence=gpu_fence; }
+        if(n->kind==NQ_EVENT && n->waiting && n->event==word && (gpu_fence ? gpu_fence>=n->event_predecessor : nq_event_pending(word)<=mtl_completed_fence()) && nq_predicate(nq_event_load(word),n->mode,n->value)) { n->event=NULL; n->wait_fence=gpu_fence; }
     }
     nq_parked_cpu = 0;
     pthread_cond_broadcast(&nq_cv); pthread_mutex_unlock(&nq_mu);
@@ -227,12 +234,12 @@ static void *nq_worker(void *unused) {
                     nq_event_write *queued=predecessor>mtl_completed_fence() ? nq_event_write_of(n->event) : NULL;
                     // The writer's fence goes with the wait (q->physical below): a fence right behind it waits for the writer
                     if(queued && queued->exact && nq_predicate(queued->value,n->mode,n->value)) { n->wait_fence=queued->fence; break; }
-                    if(predecessor>mtl_completed_fence() || !nq_predicate(atomic_load_explicit((_Atomic uint32_t *)n->event,memory_order_acquire),n->mode,n->value)) {
+                    if(predecessor>mtl_completed_fence() || !nq_predicate(nq_event_load(n->event),n->mode,n->value)) {
                         // A queue held more than 5 s by one event wait: what it waits for, since the game's own GPU watchdog acts on the fences behind it (PRAGMATA aborts after 15 s)
                         uint64_t t=now_ns(); if(!n->wait_since) n->wait_since=t;
                         else if(t-n->wait_since>5000000000ull && !n->wait_said) { static _Atomic int said; n->wait_said=1; if(atomic_fetch_add(&said,1)<8)
                             LOG("[RED] queue %llu: an event wait has held it %.1f s: word %p is %#x, waiting for %s %#x; a GPU write of it is %s",(unsigned long long)q->serial,(t-n->wait_since)/1e9,(void *)n->event,
-                                atomic_load_explicit((_Atomic uint32_t *)n->event,memory_order_acquire),n->mode==0?"equal to":"at least",n->value,predecessor>mtl_completed_fence()?"queued, not completed":"not queued"); }
+                                nq_event_load(n->event),n->mode==0?"equal to":"at least",n->value,predecessor>mtl_completed_fence()?"queued, not completed":"not queued"); }
                         n->waiting=1; mapped_event_wait=1; if(predecessor>mtl_completed_fence()) gpu_event_wait=1; continue; }
                 }
                 if(n->kind==NQ_SYNC) {
@@ -601,6 +608,7 @@ static void nq_flatten(nq_job *j,const uint8_t *list) {
     const int ubq = mtl_ub_snap_mode() >= 2, sbq = j->cs && mtl_sb_snap_on();
     for(const uint8_t *e=list;;e+=8) {
         uint64_t v; memcpy(&v,e,8); unsigned k=ctl_kind(v);
+        C2_SPAN(QUEUE_CTL,e,8);
         if(k==CTL_LINK) { e=ctl_addr(v)-8; continue; }
         if(k!=CTL_CHUNK) die("NVN command list %p: corrupt control entry %#llx at %p",(const void *)list,(unsigned long long)v,(const void *)e);
         const uint8_t *p=ctl_addr(v),*pe=p+ctl_chunk_bytes(v); op_hdr h;
@@ -651,6 +659,7 @@ static void nq_flatten(nq_job *j,const uint8_t *list) {
                 have = nvn_piece_record(list,v,p,pe,&h);
             }
         }
+        C2_SPAN(QUEUE_CHUNK,ctl_addr(v),p-ctl_addr(v));
         if(v&CTL_LAST) return;
     }
 }
@@ -671,6 +680,7 @@ void nvn_queue_submit(queue_t *q,int count,const uint64_t *handles) {
     } else {
         pthread_mutex_lock(&nq_mu); j->cs=&nq_get(q)->cs; pthread_mutex_unlock(&nq_mu);
     }
+    C2_DO(if(count>0) dm_c2_span(C2_HANDLES,(uintptr_t)handles,(uint64_t)count*8,(uint64_t)count*8));
     for(int i=0;i<count;i++) nq_flatten(j,(const uint8_t *)(uintptr_t)handles[i]); nq_end(j);
     nq_cost_end(cost); objc_autoreleasePoolPop(pool);
     nvn_cap_queue(q->serial,j->waits);

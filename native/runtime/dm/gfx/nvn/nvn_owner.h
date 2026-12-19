@@ -134,6 +134,9 @@ own_alias_stats own_alias_stats_locked(void);
 // longest any of them has gone without a lookup, in submissions (issue #2629: how much of a long session's memory growth they are). A walk: the memory report
 typedef struct { uint32_t entries; uint64_t bytes, writable_bytes, oldest_idle; } own_alias_unheld;
 own_alias_unheld own_alias_unheld_locked(void);
+void own_c2_hit(id o,uint64_t frame,uint64_t sub);
+void own_c2_remove(id o,const alias_key *k);
+void own_c2_alone_locked(void (^visit)(const alias_key *,id,uintptr_t));
 
 // Retirement eligibility (see above). Caller holds g_smu
 int own_retire_locked(id o);    // a retired resource whose fence has passed: 1, it may leave the residency set; 0, an entry holds it: the owner keeps it (the caller drops only its reference)

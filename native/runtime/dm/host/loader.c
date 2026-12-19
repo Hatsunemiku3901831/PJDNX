@@ -1340,6 +1340,7 @@ static void map_image(module_t *m, const char *dir) {
     if (z1) remap_at(m, base + m->patch_off, x1, z1, FALSE, VM_PROT_READ | VM_PROT_EXECUTE);
     if (z2) remap_at(m, base + m->back_off, x2, z2, FALSE, VM_PROT_READ | VM_PROT_EXECUTE);
     m->base = (uint8_t *)base;
+    C2_DO(dm_c2_module(m));
     if (front && !m->nro && m->key_page_off > m->file_image_len)
         dm_guest_file_map_bss(m->name, m->base + m->file_image_len, m->key_page_off - m->file_image_len);
     install_key_page(m);
@@ -1493,6 +1494,7 @@ static void map_image(module_t *m, const char *dir) {
         uint8_t *a = mmap(slot ? slot - pre : NULL, pre + m->size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON | (slot ? MAP_FIXED : 0), -1, 0);
         if (a == MAP_FAILED) die("%s mmap %#llx", m->name, (unsigned long long)(pre + m->size));
         m->base = a + pre;
+        C2_DO(dm_c2_module(m));
         memcpy(m->base, raw, fl); memcpy(a, raw + fl, sz - bl - fl); if (bl) memcpy(m->base + m->back_off, raw + sz - bl, bl);
         free(raw);
         if (!m->nro && m->key_page_off > m->file_image_len)
@@ -1510,6 +1512,7 @@ static void map_image(module_t *m, const char *dir) {
     if (!slot && m->span_slot && m->span_len >= m->size) slot = m->span_slot;
     m->base = mmap(slot, m->size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON | (slot ? MAP_FIXED : 0), -1, 0);
     if (m->base == MAP_FAILED) die("%s mmap", m->name);
+    C2_DO(dm_c2_module(m));
     memcpy(m->base, raw, sz); free(raw); install_key_page(m); undo_alias_cuts(m);
     uint64_t rx = (m->text_end + 0x3FFF) & ~0x3FFFull;
     if (mprotect(m->base, rx, PROT_READ | PROT_EXEC)) die("%s mprotect text", m->name);
@@ -1559,6 +1562,7 @@ void load_modules(const char *dir, const char **names, int n) {
         LOG("%s: base %p size %#zx%s%s", m->name, m->base, m->size, m->dir != g_module_dir ? " from " : "", m->dir != g_module_dir ? m->dir : "");
         m->loaded = 1; g_loaded[g_nloaded++] = m; g_nmod++;
     }
+    C2_DO(dm_c2_modules_ready());
     force_init();
     t = now_ns();
     for (int i = 0; i < g_nmod; i++) {

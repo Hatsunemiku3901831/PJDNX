@@ -209,6 +209,8 @@ int svc_nro_deactivate(module_t *m);   // mark inactive under the memory map loc
 void dm_device_share(const void *p, uint64_t size, int share);   // guest memory a device maps (share 1) or no longer maps (0): Horizon's DeviceShared attribute, which refuses unmapping it (hle_svc.c)
 int dm_guest_file_active(void);   // 1 when the guest's memory reservation or giant module bss is file-backed (DM_GUEST_FILE, hle_svc.c)
 int dm_guest_file_map_bss(const char *name, void *base, size_t len);   // map sparse guest files over a front-patch module's bss when DM_GUEST_FILE is active (hle_svc.c); 1 if file-backed, 0 if left anonymous
+extern uintptr_t dm_guest_cold_anon_lo;
+void dm_guest_file_sync_cold(void);
 void *module_sym(module_t *m, const char *name);
 int dm_sdk_modules(module_t **out, int max);   // modules holding Nintendo's SDK: sdk first, then subsdk0, subsdk1, ... (loader.c)
 int dm_sdk_major(void);   // SDK major version from the SDK modules' version string (loader.c); 0 = unknown
@@ -376,3 +378,170 @@ void dm_gfx_capture_cancel(uint64_t id);         // cancel a pending dm_gfx_capt
 void dm_shot_written(const char *path, int ok);   // The graphics side finished writing a screenshot to disk (diag.c: DM_TICK_HOLD=E:SHOT unfreezes on this)
 void dm_host_shutdown_then(const char *why, void (*then)(void *), void *arg);   // The same, then(arg) in place of the last _exit(0) (oe::ExecuteProgram: execve of the next program)
 void dm_host_shutdown(const char *why);   // Graceful exit (hle_lifecycle.c): stop background threads and audio, stop the pipeline prewarm, drain graphics, write the pipeline archive, then _exit(0); used by SIGTERM and oe::ExecuteProgram
+
+// Optional C2 telemetry. Arguments (including ObjC property reads) are lazy.
+extern int dm_c2_trace, dm_c2_probe;
+#define C2_DO(...) do { if (__builtin_expect(dm_c2_trace, 0)) { __VA_ARGS__; } } while (0)
+#define C2_SPAN(id,a,n) C2_DO(uint64_t c2_len_=(n); if (c2_len_) dm_c2_span(C2_##id,(uintptr_t)(a),c2_len_,c2_len_))
+#define C2_BOUND(id,a,n,b) C2_DO(dm_c2_span(C2_##id,(uintptr_t)(a),(n),(b)))
+#define C2_CHANNELS(X) \
+    X(FILE_IN,6,1,2,1) \
+    X(REBACK_R,14,1,1,1) \
+    X(REBACK_W,14,2,2,1) \
+    X(PKG_R,15,1,1,1) \
+    X(PKG_W,15,2,2,1) \
+    X(CTL_HEAD,16,1,1,1) \
+    X(SHADER_CTL,16,2,1,1) \
+    X(SHADER_CODE,16,3,1,1) \
+    X(SHADER_R,16,4,1,1) \
+    X(SHADER_W,16,5,2,1) \
+    X(SHADER_COPY,16,6,1,1) \
+    X(CTL_W,17,1,2,1) \
+    X(CTL_R,17,2,1,1) \
+    X(CHUNK_W,17,3,2,3) \
+    X(BLOCK_W,18,1,2,2) \
+    X(TEX_SRC,18,2,1,1) \
+    X(LINEAR_W,18,3,2,1) \
+    X(OLD_LEVEL,18,4,1,2) \
+    X(WT_STAGE,18,5,1,1) \
+    X(WT_W,18,6,2,2) \
+    X(CMD_COPY,19,1,1,1) \
+    X(CMD_LINEAR,19,2,1,1) \
+    X(QUEUE_CTL,19,3,1,1) \
+    X(QUEUE_CHUNK,19,4,1,1) \
+    X(UPDATE_SRC,20,1,1,1) \
+    X(TEX_SNAP,20,2,1,1) \
+    X(OBJECT,20,3,1,1) \
+    X(Q_COPY,20,4,1,1) \
+    X(HANDLES,20,5,1,1) \
+    X(EVENT_W,21,1,2,1) \
+    X(EVENT_R,21,2,1,1) \
+    X(COUNTER,21,3,2,1) \
+    X(SHADOW_R,22,1,1,1) \
+    X(SHADOW_W,22,2,2,1) \
+    X(SHADOW_SNAP,22,3,1,1) \
+    X(SHADOW_CMP,22,4,1,3) \
+    X(SHADOW_BACK,22,5,2,1) \
+    X(SPARSE_R,22,6,1,1) \
+    X(PREP,23,1,9,3) \
+    X(PAGE_HASH,23,2,1,1) \
+    X(GPU_NOTIFY,23,3,9,3) \
+    X(FAULT_GUEST,23,4,8,4) \
+    X(FAULT_HOST,23,5,8,4) \
+    X(FAULT_UNKNOWN,23,6,8,4) \
+    X(UBQ,26,1,1,1) \
+    X(B2TQ,26,2,1,1) \
+    X(SBQ,26,3,1,1) \
+    X(UB_WORK,27,1,1,1) \
+    X(UB_PAD,27,2,1,1) \
+    X(UB_PEND,27,3,1,1) \
+    X(UBO,27,4,1,1) \
+    X(UB_SNAP,27,5,1,1) \
+    X(EDGE,28,1,1,1) \
+    X(EDGE_EQ,28,2,1,1) \
+    X(EDGE_CMP,28,3,1,3) \
+    X(ANY,29,1,1,1) \
+    X(INIT_ANY,29,2,1,1) \
+    X(FINITE,29,3,1,1) \
+    X(INIT_OK,29,4,10,2) \
+    X(UP_LINEAR,30,1,1,1) \
+    X(UP_GPU,30,2,3,2) \
+    X(UP_CPU,30,3,1,2) \
+    X(UP_DIRECT,30,4,3,2) \
+    X(STAND,30,5,1,2) \
+    X(INDEX,31,1,1,1) \
+    X(INDEX_TEST,31,2,1,3) \
+    X(VCONV,31,3,1,2) \
+    X(VEDGE_CMP,31,4,1,3) \
+    X(VEDGE,31,5,1,1) \
+    X(VSIG,31,6,1,2) \
+    X(VBUF,31,7,1,1) \
+    X(VBUF_GPU,31,8,3,1) \
+    X(TBUF_ROW,32,1,1,1) \
+    X(TBUF_SHADOW,32,2,1,1) \
+    X(HANDLE,32,3,1,1) \
+    X(GMEM_PTR,32,4,1,1) \
+    X(REPORT_VAL,32,5,1,1) \
+    X(REPORT_BYTE,32,6,1,1) \
+    X(MDI,32,7,1,1) \
+    X(DISPATCH,32,8,1,1) \
+    X(IXC,32,9,3,1) \
+    X(READ_LEVEL,33,1,1,2) \
+    X(READ_STORE,33,2,2,1) \
+    X(READ_LINEAR,33,3,2,1) \
+    X(READ_GPU,33,4,2,1) \
+    X(READ_CLEAR,33,5,2,1) \
+    X(READ_MOVIE,33,6,2,1) \
+    X(SWAP_R,33,7,1,1) \
+    X(SWAP_W,33,8,2,1) \
+    X(T2B,34,1,4,3) \
+    X(B2T,34,2,3,3) \
+    X(B2B_R,35,1,3,1) \
+    X(B2B_W,35,2,4,1) \
+    X(UPD,35,3,4,1) \
+    X(FILL,35,4,4,1) \
+    X(GSB,36,1,4,2) \
+    X(MIRROR,36,2,4,3) \
+    X(GML,36,3,9,3) \
+    X(GPU_WRITE,37,1,4,3) \
+    X(BIND,37,2,3,3) \
+    X(RAW,37,3,3,4) \
+    X(LINEAR,37,4,3,3) \
+    X(BUFFER,37,5,3,3) \
+    X(DRAW_VERTEX,37,6,3,3) \
+    X(DRAW_INDEX,37,7,3,3) \
+    X(ARG_UNIFORM,37,8,3,3) \
+    X(ARG_STORAGE,37,9,3,3) \
+    X(DRAW_INDIRECT,37,10,3,3) \
+    X(DRIVER_TABLE,37,11,3,3) \
+    X(KERNEL_OUT,37,12,4,3) \
+    X(GLOBAL_PTR,37,13,3,4) \
+    X(GMEM_RANGE,37,14,3,3) \
+    X(DPOOL,38,1,2,3) \
+    X(DESC_T,38,2,1,3) \
+    X(DESC_S,38,3,1,3) \
+    X(DESC_V,38,4,1,3) \
+    X(TEX_OBJ,38,5,2,3) \
+    X(TEX_BUILD,38,6,1,3) \
+    X(VIEWPORT,38,7,1,1) \
+    X(VATTR,38,8,1,1) \
+    X(VSTREAM,38,9,1,1) \
+    X(VBUFFER,38,10,1,1) \
+    X(BUFFER_W,38,11,2,1) \
+    X(PUSH,38,12,1,1) \
+    X(UNIFORM_ARRAY,38,13,1,1) \
+    X(STORAGE_ARRAY,38,14,1,1) \
+    X(HANDLE_ARRAY,38,15,1,1) \
+    X(STATE_INPUT,38,16,1,1) \
+    X(HASH,39,1,1,1) \
+    X(ZBLOCK,39,2,1,1) \
+    X(NZ,39,3,1,1) \
+    X(MOVIE_SRC,39,4,1,1) \
+    X(FLUSH,42,1,9,3) \
+    X(INVALIDATE,42,2,9,3) \
+    X(FONT,43,1,1,1) \
+    X(TILE_DIRECT,44,1,1,1) \
+    X(INDEX_EXPAND,44,2,1,1) \
+    X(DEFER_SRC,44,3,1,1)
+#define C2_ID(id,path,sub,op,q) C2_##id,
+enum { C2_CHANNELS(C2_ID) C2_CHANNEL_COUNT };
+#undef C2_ID
+void dm_c2_span(unsigned cid, uintptr_t addr, uint64_t span, uint64_t bytes);
+void dm_c2_module(module_t *m);
+void dm_c2_modules_ready(void);
+void dm_c2_as(uint8_t *base,size_t len,uint8_t *heap,size_t h,size_t stack,size_t alias);
+void dm_c2_menu(void);
+void dm_c2_run_probe(const char *args);
+void dm_c2_event(unsigned op,unsigned why,unsigned flags,uintptr_t key,uintptr_t lo,uint64_t len,uintptr_t aux,uint64_t auxlen);
+typedef struct __attribute__((packed)) {
+    uint8_t kind,has,res,reach; uint32_t flags;
+    uint64_t key,lo,hi,base,blen,buf,tex,other; uint8_t gmem; uint64_t end,born;
+} dm_c2_pool;
+unsigned dm_c2_pools(dm_c2_pool *out, unsigned cap, uint64_t *wait, uint64_t *hold);
+void dm_c2_table(unsigned type, const void *data,unsigned count,unsigned stride,uint64_t start,uint64_t frame);
+
+void dm_c2_fault(uintptr_t addr,uintptr_t pc);
+void dm_c2_rows(unsigned id,uintptr_t a,size_t width,size_t rows,size_t pitch);
+#define C2_ROWS(id,a,w,r,p) C2_DO(dm_c2_rows(C2_##id,(uintptr_t)(a),w,r,p))
+
+void dm_c2_metal(void);

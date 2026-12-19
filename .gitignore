@@ -32,3 +32,4 @@ __pycache__/
 *.dll
 *.sqlite*
 *.db
+/C2-PLAN.md

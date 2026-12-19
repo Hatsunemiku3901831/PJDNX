@@ -4,6 +4,7 @@
 // Signal handler constraint: the page-fault path uses only atomic operations and mprotect, no allocation, no locks.
 #include "nvn_dirty.h"
 #include "../../host/dm.h"
+#include <sys/ucontext.h>
 #include <stdatomic.h>
 #include <pthread.h>
 #include <sys/mman.h>
@@ -240,6 +241,7 @@ static int on_fault(void *addr, int is_write, void *uc) {
         for (int i = 0; i < n; i++)   // Every range sharing the page must be released: releasing only one leaves the other range's state at "protected", and later writes no longer fault and are missed
             { range_t *r = rg(i); if (live_at(i) && a >= rb(r) && a < re(r) && pin(r)) { if (a >= rb(r) && a < re(r)) ours |= release_page(r, (a - rb(r)) >> g_shift, &g_faults); unpin(r); } }
         if (ours) {
+            C2_DO(if (!claimed) dm_c2_fault(a,uc ? ((ucontext_t *)uc)->uc_mcontext->__ss.__pc : 0));
             claimed = 1;
             if (atomic_load(&g_prot_begun) == pdone) return 1;
             continue;   // a concurrent protect ran during the scan and may have marked an earlier overlapping range PROT before our mp(RW) landed
@@ -269,6 +271,7 @@ static int release_pages(range_t *r, uintptr_t p, uintptr_t q, _Atomic uint64_t 
 static void prep_write(void *addr, size_t len) {
     uintptr_t a = (uintptr_t)addr, e = a + len; int in = 0;
     if (!len) return;
+    C2_SPAN(PREP,addr,len);
     for (int tries = 0; tries < 1000; tries++) {
         uint64_t pdone = atomic_load(&g_prot_done);
         int n = atomic_load(&g_nr), released = 0;
@@ -380,6 +383,7 @@ typedef struct { range_t *r; uintptr_t p; uint64_t h; } open_pg;
 static open_pg *g_open; static size_t g_nopen, g_copen;   // the pages nvn_dirty_open opened, by range and then page; g_slot_mu held
 static _Atomic uint64_t g_opened, g_open_changed;
 static uint64_t page_hash(const void *page) {   // xxHash64's rounds over a page's four lanes: a change to any word changes it, and changes to several cancel only by chance (2^-64)
+    C2_SPAN(PAGE_HASH,page,g_pg);
     const uint64_t P1 = 0x9E3779B185EBCA87ull, P2 = 0xC2B2AE3D27D4EB4Full, *w = page;
     uint64_t a = P1 + P2, b = P2, c = 0, d = -P1;
     for (size_t i = 0, n = g_pg / 8; i < n; i += 4) {
@@ -634,6 +638,7 @@ uint64_t nvn_dirty_now(void) { return atomic_load(&g_now); }
 // A GPU blit does not fault on CPU page protection. Keep the protection in place for the next CPU write.
 void nvn_dirty_gpu_written(uintptr_t addr, size_t len) {
     if (!len) return;
+    C2_SPAN(GPU_NOTIFY,addr,len);
     pthread_mutex_lock(&g_slot_mu);
     for (int i = 0, n = atomic_load(&g_nr); i < n; i++) {
         range_t *r = rg(i);

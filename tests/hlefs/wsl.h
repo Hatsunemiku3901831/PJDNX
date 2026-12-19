@@ -1,5 +1,6 @@
 // WSL host for the read-only NXNative FS test. No guest loader, VM or save API.
 #pragma once
+#define C2_SPAN(id,addr,len) ((void)0)  // standalone FS fixture has no host sampler
 #define _GNU_SOURCE
 #include <errno.h>
 #include <inttypes.h>

@@ -285,7 +285,8 @@
       "bytes": 504385,
       "sha256": "9c4d95c2d5ad701a6506377b08a86f40dedfdc042c405d77990916816a23ab31",
       "git_blob_sha": "9da8da1e477621affa4d3727ee06aeb2c3c5a2ad",
-      "category": "gfx"
+      "category": "gfx",
+      "local_sha256": "f72ab17d6fb36de2f9860b45095401625be9097aaab1ab43303a34f9dc2a2df4"
     },
     {
       "path": "dm/gfx/nvn/host_msl.h",
@@ -421,7 +422,8 @@
       "bytes": 49353,
       "sha256": "7a0602b705821cddd18a39d80dd54900d1db2824cb19465ea909b81ec40524b1",
       "git_blob_sha": "62ced9c8c240ac4b82009167df25eff2d7637396",
-      "category": "gfx"
+      "category": "gfx",
+      "local_sha256": "f6868ec2f438a7550e0d55df22837c52198af54c2e9aad44c299aa7eadda8baa"
     },
     {
       "path": "dm/gfx/nvn/nvn_dirty.h",
@@ -485,7 +487,8 @@
       "bytes": 132669,
       "sha256": "d6e7ee3843066491f21461b180bd101193cf6669508ba2bdaab46c96e058e589",
       "git_blob_sha": "dd6965c7d44f2fdf0d20ffd36e0ba54f8304f8c1",
-      "category": "gfx"
+      "category": "gfx",
+      "local_sha256": "c4dd3c4dfd8a221742d8057a537b73e62123a6e039136cc04953cc2c4ad22b27"
     },
     {
       "path": "dm/gfx/nvn/nvn_gpu_keep.h",
@@ -558,7 +561,7 @@
       "sha256": "3acde8d03f3fa2447b7442000a64cdab64f8a6c81718cfcac9637664b9300897",
       "git_blob_sha": "9c615e986be2db49e111c2e80be24a554b379049",
       "category": "gfx",
-      "local_sha256": "e1bff679e887766c12d15a4fdc46d25cd3de2bd33ba4fc23fd075f078af50ba0"
+      "local_sha256": "f7d93caa171ee7cc5185820f3a004d712a385963bf80726d360dbc91fb593a1e"
     },
     {
       "path": "dm/gfx/nvn/nvn_ndve.inc",
@@ -582,7 +585,8 @@
       "bytes": 20581,
       "sha256": "7586b600623e2c115974cef0ef622a3da45ed0cb9e96868f4c7fb71d7486df3e",
       "git_blob_sha": "b76c812adfa88fe7231ee6ae136669758fcb559d",
-      "category": "gfx"
+      "category": "gfx",
+      "local_sha256": "836901fead62cc05196f51580d19ef8813d7229d9218562f266d044299ee818f"
     },
     {
       "path": "dm/gfx/nvn/nvn_owner.m",
@@ -590,7 +594,8 @@
       "bytes": 80223,
       "sha256": "b902d8a88a41f9d66c28c1ecfde604077283eb904a3bfbb3c52188346eb8596c",
       "git_blob_sha": "203b1064ac61f229ef919508dd8e25650c7a863b",
-      "category": "gfx"
+      "category": "gfx",
+      "local_sha256": "a7b1a3114c0c99afa6fd414e2c41b7189fc1cc6ff6e01e55ad34f029da6a7547"
     },
     {
       "path": "dm/gfx/nvn/nvn_pace.h",
@@ -654,7 +659,8 @@
       "bytes": 54569,
       "sha256": "3885d2dd4c71b761e0e0644df2e648064669bad8cafb98317c98103e7dc5006f",
       "git_blob_sha": "0bbf684cff2dbabe719779f60b1d99bb348aa1c8",
-      "category": "gfx"
+      "category": "gfx",
+      "local_sha256": "c29f6ce7d17d2b2f7efe9dd20766970749c6e3772540de682a30c32cdfab073b"
     },
     {
       "path": "dm/gfx/nvn/nvn_raytrace.h",
@@ -670,7 +676,8 @@
       "bytes": 9321,
       "sha256": "317e898e99721af0e10f1ee74f4c04a227575db44609263e3535d0349f92e662",
       "git_blob_sha": "d9137f3531cd35e786dd812585c70d4fb3ee0f7d",
-      "category": "gfx"
+      "category": "gfx",
+      "local_sha256": "39785eba252f471e6c966dc5bd7be2883dfa6e8af096d743f109b65635cd9b93"
     },
     {
       "path": "dm/gfx/nvn/nvn_raytrace_program.inc",
@@ -686,7 +693,8 @@
       "bytes": 58658,
       "sha256": "cff5c97eea5394fef397dbecfb34cc766960810aac313f438fa5e31c666b55f5",
       "git_blob_sha": "51cc4933ae94971e51a26135183f3aebc69e20d3",
-      "category": "gfx"
+      "category": "gfx",
+      "local_sha256": "f7fcda2786cab3d8fb74ce956f1018b1990157f8f708d735d81b903e9c95596b"
     },
     {
       "path": "dm/gfx/nvn/nvn_refl.h",
@@ -1607,7 +1615,8 @@
       "bytes": 35838,
       "sha256": "658f5c907e1c04790264a4b221dbae5d2f681e18e6e270f427ce125142d6a344",
       "git_blob_sha": "7251aa8c007a86761139c42c54b822ddbf007b92",
-      "category": "host"
+      "category": "host",
+      "local_sha256": "f929bd826eef2bf2c6ecd9fb749279efe6173e376b81935d8a0541573a67f2c6"
     },
     {
       "path": "dm/host/dm_input.h",
@@ -1888,7 +1897,7 @@
       "sha256": "68ff0b91fe9bc8afe86b92e4af80646b2dd4001ffd4d9f051d9bedac8e4562e5",
       "git_blob_sha": "1a01a01f0c2e22408979af4b3fee863367b8501f",
       "category": "host",
-      "local_sha256": "bdb782573cea3133c487d6bdf78dfadca6028eebf202ad53e87b7a4b9d91904a"
+      "local_sha256": "e3078ee82a94a64a4cd54cf0a4df29b34c38cde3f5dcb5230854b8e22d03318f"
     },
     {
       "path": "dm/host/hle_glslc.c",
@@ -1928,7 +1937,8 @@
       "bytes": 194018,
       "sha256": "ce1490b2aab808aa4f0818dca1bc40358042ad493b2d36f89c68ba30c3cb58a7",
       "git_blob_sha": "d8781641d1ff5d5f899335f7af51098799bda4d0",
-      "category": "host"
+      "category": "host",
+      "local_sha256": "07d01d27e210a34bf5de289d92201df12c2e13fdc11847277926a32a51a0656d"
     },
     {
       "path": "dm/host/hle_hid_sv.c",
@@ -2185,7 +2195,8 @@
       "bytes": 135478,
       "sha256": "57ee1804a3cddaebf477b3d429265d5b55ea6ccd911cc1d46f990e9992996bc4",
       "git_blob_sha": "114869badf4ad02520275142350729a56c85b14d",
-      "category": "host"
+      "category": "host",
+      "local_sha256": "1d508d187abf943878dce8ff2a3c43ddf6cd9c9bcab3ba697120d06d415eac4a"
     },
     {
       "path": "dm/host/hle_swkbd.c",
@@ -2297,7 +2308,8 @@
       "bytes": 105311,
       "sha256": "8f343cac698be7bea5f242aa14f45044588f00a6e5d7f8c295d0523869024226",
       "git_blob_sha": "ecf62a068d2cf70a1f776cf315148141dbcd25e8",
-      "category": "host"
+      "category": "host",
+      "local_sha256": "e6403bfb9eb0b5f0726b73e8abfa0d08f2d4029b62039c2c8953c8f6a9173117"
     },
     {
       "path": "dm/host/main.c",
@@ -2314,7 +2326,8 @@
       "bytes": 22230,
       "sha256": "cf474c6a1b9c2a2d6994e3791badff72c97565659fa957a9e962d44409fac1ef",
       "git_blob_sha": "f7ee4c5c8cfba43b38d5aa8caccc06429d86e32a",
-      "category": "host"
+      "category": "host",
+      "local_sha256": "c19f61bab72c5d5c9e20559f995fa56390d59e1cb262ed63a20689c8528a39e8"
     },
     {
       "path": "dm/host/motion_apple.h",

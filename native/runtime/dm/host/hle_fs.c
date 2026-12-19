@@ -232,7 +232,8 @@ static int norm_rest(const char *rest, char *out, size_t n);
 static const char *normalize_rest(const char *rest, char *out, size_t n);
 static int rom_overlay_path(const mount_t *m, const char *rest, char *out, size_t n);
 // A path on an image mount: returns 1 with the mount in *mi and the entry in *k (-1 with errno set when there is none); 0 for a path on any other mount, or one an overlay folder (DM_ROMFS_OVERLAY) has, which then opens as a host file
-static int img_path(const char *p, int *mi, int64_t *k) {
+enum { IMG_SYNC_COLD = 2 };
+static int img_path(const char *p, int *mi, int64_t *k, int mode) {
     PATH_LOCK(); char fwd[1024]; p = fwd_slashes(p, fwd, sizeof fwd); const char *c = p ? strchr(p, ':') : NULL; if (!c) return 0;
     size_t ln = c - p;
     for (int i = 0; i < g_nmnt; i++) {
@@ -241,7 +242,16 @@ static int img_path(const char *p, int *mi, int64_t *k) {
         char normed[1024]; const char *rest = normalize_rest(c + 1, normed, sizeof normed); *mi = i;
         if (!rest) { *k = -1; return 1; }
         char ov[1024]; if (g_mnt[i].overlay[0] && rom_overlay_path(&g_mnt[i], rest, ov, sizeof ov)) return 0;
-        *k = img_find(g_mnt[i].img, rest); return 1;
+        *k = img_find(g_mnt[i].img, rest);
+#ifdef DM_GAME_MODULES
+        if (dm_guest_cold_anon_lo && mode == MODE_READ && *k >= 0 && mnt_named(&g_mnt[i], "rom")) {
+            // Each song opens both resources twice. Consume the pair here so the sync runs once, outside the path lock.
+            static int armed;
+            if (!strcmp(rest, "/rom_switch_cn/rom/2d/spr_nswgam_game.farc")) armed = 1;
+            else if (armed && !strcmp(rest, "/rom_switch_cn/rom/2d/aet_gam_cmn.bin")) { armed = 0; return IMG_SYNC_COLD; }
+        }
+#endif
+        return 1;
     }
     return 0;
 }
@@ -2032,7 +2042,8 @@ HLE_FORCE("_ZN2nn2fs8OpenFileEPNS0_10FileHandleEPKci", "fsp-srv → open(2)", Re
     if (sdk_open) return sdk_opened(sdk_open(out, path, mode), out, "_ZN2nn2fs9CloseFileENS0_10FileHandleE");
     if (vf_open(path, mode, out)) return RES_OK;
     int mi; int64_t k;
-    if (img_path(path, &mi, &k)) {
+    int image = img_path(path, &mi, &k, mode);
+    if (image) {
         if (k < 0) return err_res("open", path);
         if (!g_mnt[mi].img->e[k].type) return RES_PATH_NOT_FOUND;
         if (mode & (MODE_WRITE | MODE_APPEND)) { log_ro_write(path); return RES_FAIL; }
@@ -2042,6 +2053,9 @@ HLE_FORCE("_ZN2nn2fs8OpenFileEPNS0_10FileHandleEPKci", "fsp-srv → open(2)", Re
         *out = FH_OUT(IMG_HANDLE(mi, k));
         fslog_open(IMG_HANDLE(mi, k), path);
         if (g_flag.fs) LOG("fs open [%.2fs] %s mode=%d → image entry %lld", (now_ns() - g_t0_ns) / 1e9, path, mode, (long long)k);
+#ifdef DM_GAME_MODULES
+        if (image == IMG_SYNC_COLD) dm_guest_file_sync_cold();
+#endif
         return RES_OK;
     }
     HP_ACCESS(path, 0, mode & (MODE_WRITE | MODE_APPEND));
@@ -2080,6 +2094,7 @@ static Result read_at(int fd, int64_t pos, void *buf, size_t sz, size_t *got_out
                 errno = e; }
             return err_res("pread", "fd"); }
         if (r == 0) break;
+        C2_SPAN(FILE_IN,(uint8_t *)buf+got,r);
         got += r;
     }
     *got_out = got; return RES_OK;
@@ -2252,7 +2267,7 @@ HLE_FORCE("_ZN2nn2fs15GetFileOpenModeENS0_10FileHandleE", "fsp-srv; the open mod
 // ---------- Path operations ----------
 HLE_FORCE("_ZN2nn2fs10CreateFileEPKcl", "fsp-srv → open(O_CREAT|O_EXCL)+ftruncate", Result, h_fs_CreateFile, const char *path, int64_t sz) { dm_thread_service_request();
     SDK_PATH(path, "_ZN2nn2fs10CreateFileEPKcl", Result (*)(const char *, int64_t), path, sz);
-    int mi; int64_t k; if (img_path(path, &mi, &k)) return k >= 0 ? RES_PATH_EXISTS : RES_FAIL;   // as RW_CREATE answers on a read-only folder
+    int mi; int64_t k; if (img_path(path, &mi, &k, 0)) return k >= 0 ? RES_PATH_EXISTS : RES_FAIL;   // as RW_CREATE answers on a read-only folder
     HP_ACCESS(path, 1, 1); RW_CREATE();
     int fd = open(hp, O_WRONLY | O_CREAT | O_EXCL, 0644);
     if (fd < 0) return save_path_error("create", path);
@@ -2272,7 +2287,7 @@ HLE_FORCE("_ZN2nn2fs10DeleteFileEPKc", "fsp-srv → unlink(2)", Result, h_fs_Del
     errno = e; return save_path_error("unlink", path); }
 HLE_FORCE("_ZN2nn2fs15CreateDirectoryEPKc", "fsp-srv → mkdir(2)", Result, h_fs_CreateDirectory, const char *path) { dm_thread_service_request();
     SDK_PATH(path, "_ZN2nn2fs15CreateDirectoryEPKc", Result (*)(const char *), path);
-    int mi; int64_t k; if (img_path(path, &mi, &k)) return k >= 0 ? RES_PATH_EXISTS : RES_FAIL;
+    int mi; int64_t k; if (img_path(path, &mi, &k, 0)) return k >= 0 ? RES_PATH_EXISTS : RES_FAIL;
     HP_ACCESS(path, 1, 1); RW_CREATE();
     if (mkdir(hp, 0755)) return save_path_error("mkdir", path);
     if (set_guest_name(hp, path)) { int e = errno; rmdir(hp); errno = e; return save_path_error("mkdir name", path); }
@@ -2354,7 +2369,7 @@ HLE_FORCE("_ZN2nn2fs15RenameDirectoryEPKcS2_", "fsp-srv → rename(2) of a direc
 HLE_FORCE("_ZN2nn2fs12GetEntryTypeEPNS0_18DirectoryEntryTypeEPKc", "fsp-srv → stat(2)", Result, h_fs_GetEntryType, int32_t *out, const char *path) { dm_thread_service_request();
     SDK_PATH(path, "_ZN2nn2fs12GetEntryTypeEPNS0_18DirectoryEntryTypeEPKc", Result (*)(int32_t *, const char *), out, path);
     int mi; int64_t k;
-    if (img_path(path, &mi, &k)) { if (k < 0) return err_res("stat", path); *out = g_mnt[mi].img->e[k].type ? ENT_FILE : ENT_DIR; return RES_OK; }
+    if (img_path(path, &mi, &k, 0)) { if (k < 0) return err_res("stat", path); *out = g_mnt[mi].img->e[k].type ? ENT_FILE : ENT_DIR; return RES_OK; }
     HP(path); struct stat st;
     if (stat(hp, &st)) return err_res("stat", hp);
     *out = S_ISDIR(st.st_mode) ? ENT_DIR : ENT_FILE; return RES_OK;
@@ -2486,7 +2501,7 @@ HLE_FORCE("_ZN2nn2fs13OpenDirectoryEPNS0_15DirectoryHandleEPKci", "fsp-srv → o
         }
     }
     int mi; int64_t k;
-    if (img_path(open_path, &mi, &k)) {   // an image directory: its children are one immutable run in the image index, streamed by cursor without allocating a snapshot
+    if (img_path(open_path, &mi, &k, 0)) {   // an image directory: its children are one immutable run in the image index, streamed by cursor without allocating a snapshot
         if (k >= 0 && g_mnt[mi].img->e[k].type) errno = ENOTDIR, k = -1;
         if (k < 0) return err_res("opendir", path);
         const romfs_img *m = g_mnt[mi].img; const img_ent *x = &m->e[k];

@@ -205,9 +205,391 @@ int dm_memstat_should_dump(int dump_at, double elapsed_s) {
     return dump_at >= 0 && elapsed_s + 0.5 >= (double)dump_at;
 }
 
+
+#include <sys/mman.h>
+#include <pthread/qos.h>
+#include <mach/vm_map.h>
+#define C2_PACK __attribute__((packed))
+#define RELAX memory_order_relaxed
+#define FRAME dm_nvn_frame_count()
+uint64_t own_hook_submission(void);
+int dm_c2_trace, dm_c2_probe;
+static unsigned period=5,pg;
+static _Atomic unsigned menu;
+static _Atomic int probing, modules_ready, as_ready;
+static pthread_mutex_t event_mu=PTHREAD_MUTEX_INITIALIZER;
+typedef struct C2_PACK {
+    uint32_t rid; uint16_t kind,role; uint64_t lo,len; uint32_t first,pages; char name[24];
+} Range;
+typedef struct { Range r; _Atomic uint64_t *bits; unsigned words; uint64_t textEnd; } Area;
+static Area areas[64];
+static _Atomic unsigned published;
+static unsigned words,pages;
+static _Atomic int layout_error;
+typedef struct C2_PACK {
+    uint64_t ord,ns,frame; uint16_t op,why; uint32_t flags; uint64_t key,lo,len,aux,alen;
+} Event;
+static Event *events[2];
+static unsigned ne,bank,drops;
+static uint64_t ordinal;
+static struct { _Atomic uint64_t calls,total,in,out,unknown; } counts[C2_CHANNEL_COUNT];
+typedef struct C2_PACK { uint16_t cid,path,sub; uint8_t op,q; char name[48]; } Channel;
+#define C2_DESC(id,p,s,o,q) {C2_##id+1,p,s,o,q,#id},
+static const Channel channels[]={ C2_CHANNELS(C2_DESC) };
+#undef C2_DESC
+
+static void c2_area(int kind,int role,uint8_t *base,size_t len,const char *name,uint64_t text) {
+    if (!len) return;
+    unsigned n=published;
+    unsigned np=(unsigned)((len+pg-1)/pg), nw=(np+63)/64;
+    Area *a=&areas[n];
+    a->r=(Range){n+1,kind,role,(uintptr_t)base,len,words*64,np};
+    strlcpy(a->r.name,name,sizeof a->r.name);
+    a->bits=calloc((size_t)nw*C2_CHANNEL_COUNT,sizeof *a->bits);
+    if (!a->bits) { layout_error=1; LOG("[c2] error op=layout err=%d sample=0",errno); return; }
+    a->words=nw; a->textEnd=text;
+    words+=nw; pages+=np;
+    atomic_store_explicit(&published,n+1,memory_order_release);
+}
+void dm_c2_module(module_t *m) {
+    if (modules_ready) return; // fixed initial load, not dynamic NROs
+    int i=(int)(m-g_mod);
+    uint64_t end=(uintptr_t)m->base+m->text_end;
+    pthread_mutex_lock(&event_mu);
+    int main_image=!strcmp(m->name,"main");
+    if (main_image && m->patch_off<0 && !m->nro && m->key_page_off>m->file_image_len) {
+        c2_area(1,i,m->base,m->file_image_len,"main.file",end);
+        c2_area(2,i,m->base+m->file_image_len,m->key_page_off-m->file_image_len,"main.bss",0);
+        c2_area(3,i,m->base+m->key_page_off,m->size-m->key_page_off,"main.tail",0);
+    } else {
+        if (main_image) { layout_error=1; LOG("[c2] error op=layout err=%d sample=0",EINVAL); }
+        c2_area(4,i,m->base,m->size,m->name,end);
+    }
+    pthread_mutex_unlock(&event_mu);
+}
+void dm_c2_modules_ready(void) { modules_ready=1; }
+void dm_c2_as(uint8_t *b,size_t len,uint8_t *h,size_t hn,size_t sn,size_t an) {
+    pthread_mutex_lock(&event_mu);
+    c2_area(5,65535,h,hn,"heap",0);
+    c2_area(7,65535,h+hn,sn,"stack",0);
+    c2_area(6,65535,h+hn+sn,an,"alias",0);
+    c2_area(8,65535,b,h-b,"reserved",0);
+    pthread_mutex_unlock(&event_mu);
+    as_ready=1;
+}
+void dm_c2_menu(void) { menu++; }
+void dm_c2_event(unsigned op,unsigned why,unsigned flags,uintptr_t key,uintptr_t lo,uint64_t len,uintptr_t aux,uint64_t alen) {
+    uint64_t t=now_ns(),f=FRAME;
+    pthread_mutex_lock(&event_mu);
+    if (ne<4096) events[bank][ne++]=(Event){++ordinal,t,f,op,why,flags,key,lo,len,aux,alen};
+    else drops++;
+    pthread_mutex_unlock(&event_mu);
+}
+void dm_c2_span(unsigned id,uintptr_t addr,uint64_t span,uint64_t bytes) {
+    unsigned nr=atomic_load_explicit(&published,memory_order_acquire);
+    span=MIN(span,UINTPTR_MAX-addr);
+    uint64_t inside=0;
+    for (unsigned i=0;i<nr && span;i++) {
+        Area *a=&areas[i]; uintptr_t base=a->r.lo,end=base+a->r.len;
+        if (addr>=end || addr+span<=base) continue;
+        uintptr_t l=MAX(addr,base),h=MIN(addr+span,end);
+        inside+=h-l;
+        unsigned first=(l-base)/pg,last=(h-base-1)/pg;
+        _Atomic uint64_t *plane=a->bits+id*a->words;
+        for (unsigned w=first/64;w<=last/64;w++) {
+            uint64_t mask=UINT64_MAX;
+            if (w==first/64) mask<<=first%64;
+            if (w==last/64) mask&=UINT64_MAX>>(63-last%64);
+            atomic_fetch_or_explicit(plane+w,mask,RELAX);
+        }
+        if (inside==span) break;
+    }
+    atomic_fetch_add_explicit(&counts[id].calls,1,RELAX);
+    if (!bytes) { atomic_fetch_add_explicit(&counts[id].unknown,1,RELAX); return; }
+    atomic_fetch_add_explicit(&counts[id].total,bytes,RELAX);
+    uint64_t in=inside==0 ? 0 : inside==span ? bytes : (uint64_t)((__uint128_t)bytes*inside/span);
+    if (in) atomic_fetch_add_explicit(&counts[id].in,in,RELAX);
+    if (in<bytes) atomic_fetch_add_explicit(&counts[id].out,bytes-in,RELAX);
+}
+
+// Only memstat_thread writes the stream. Each table carries its own observation interval.
+typedef struct C2_PACK {
+    uint16_t type,flags; uint32_t size,seq,sample,tag,rows; uint64_t t0,f0,t1,f1;
+} Header;
+typedef struct C2_PACK {
+    uint64_t elapsed,fp,internal,compressed; int64_t graphics; uint64_t metal,avail,remaining;
+    int32_t kr; uint32_t walk; uint64_t sub; uint32_t decompressions;
+} Tick;
+typedef struct C2_PACK {
+    uint64_t lo,len,off; uint32_t object,prot,res,dirty,swapped; uint8_t external,share; uint16_t tag;
+} Leaf;
+static Leaf *leaves;
+static unsigned nl,leaf_cap;
+static Tick tick;
+static FILE *raw;
+static unsigned seq,sample,tag,flags,status;
+static uint64_t run,written,write_ns;
+static void c2_write(const void *data,size_t len) {
+    if (!raw || !len) return;
+    if (fwrite(data,1,len,raw)!=len) {
+        LOG("[c2] error op=write err=%d sample=%u",errno,sample);
+        fclose(raw); raw=NULL;
+    } else written+=len;
+}
+static void c2_record(unsigned type,const void *data,unsigned rows,unsigned size,uint64_t t,uint64_t f) {
+    uint64_t start=now_ns();
+    Header header={type,flags,size,++seq,sample,tag,rows,t,f,start,FRAME};
+    c2_write(&header,sizeof header);
+    c2_write(data,size);
+    write_ns+=now_ns()-start;
+}
+void dm_c2_table(unsigned type,const void *data,unsigned count,unsigned stride,uint64_t t,uint64_t f) {
+    if (type==14) for (unsigned i=0;i<count;i++) {
+        uint32_t missing;
+        memcpy(&missing,(const char *)data+(i+1)*stride-4,4);
+        if (missing) { flags|=8; status|=8; }
+    }
+    c2_record(type,data,count,count*stride,t,f);
+}
+static void c2_leaf(uint64_t a,uint64_t sz,const vm_region_submap_info_data_64_t *in) {
+    unsigned n=published;
+    for (unsigned i=0;i<n;i++) {
+        Range r=areas[i].r;
+        if (a>=r.lo+r.len || a+sz<=r.lo) continue;
+        if (nl==leaf_cap) {
+            leaf_cap=leaf_cap*2+128;
+            leaves=realloc(leaves,leaf_cap*sizeof *leaves);
+        }
+        leaves[nl++]=(Leaf){a,sz,in->offset,in->object_id,in->protection,in->pages_resident,in->pages_dirtied,
+                            in->pages_swapped_out,in->external_pager,in->share_mode,in->user_tag};
+        break;
+    }
+}
+static void c2_drain(unsigned nr) {
+    typedef struct C2_PACK { uint16_t cid,pad; uint64_t calls,total,in,out,unknown; } Count;
+    typedef struct C2_PACK { uint16_t cid; uint32_t word; uint64_t mask; } Bits;
+    static Bits *bits;
+    static unsigned cap;
+    Count rows[C2_CHANNEL_COUNT];
+    uint64_t t=now_ns(),f=FRAME;
+    for (unsigned j=0;j<C2_CHANNEL_COUNT;j++)
+        rows[j]=(Count){j+1,0,counts[j].calls,counts[j].total,counts[j].in,counts[j].out,counts[j].unknown};
+    dm_c2_table(6,rows,C2_CHANNEL_COUNT,sizeof *rows,t,f);
+    t=now_ns(); f=FRAME;
+    unsigned n=0;
+    for (unsigned i=0;i<nr;i++) {
+        Area *a=&areas[i];
+        for (unsigned j=0;j<C2_CHANNEL_COUNT;j++) {
+            _Atomic uint64_t *p=a->bits+j*a->words;
+            for (unsigned k=0;k<a->words;k++) {
+                if (!atomic_load_explicit(p+k,RELAX)) continue;
+                if (n==cap) { cap=cap*2+1024; bits=realloc(bits,cap*sizeof *bits); }
+                bits[n++]=(Bits){j+1,a->r.first/64+k,atomic_exchange_explicit(p+k,0,RELAX)};
+            }
+        }
+    }
+    dm_c2_table(7,bits,n,sizeof *bits,t,f);
+}
+
+static uint64_t worst,missed,vm_ns,zero_ns;
+static uint64_t *zero_page;
+
+// ZERO follows its PAGE. Never load from a guest pointer on this thread.
+// The reader reproduces the selection, including chunks where all reads failed.
+static void c2_zero(Range r,unsigned start,unsigned n,const char *vec) {
+    uint64_t t=now_ns(),f=FRAME;
+    unsigned width=(n+7)/8;
+    struct C2_PACK { uint32_t rid,start,n; uint8_t bits[1024]; } z={r.rid,start,n};
+    int seen=0;
+    for (unsigned i=0;i<n;i++) {
+        int out=vec[i]&MINCORE_PAGED_OUT;
+        if (out ? !tag : !(vec[i]&MINCORE_INCORE)) continue;
+        uintptr_t addr=r.lo+((uint64_t)start+i)*pg;
+        uint64_t hash=((addr/pg)^(out ? tag : sample))*0x9e3779b97f4a7c15ULL;
+        if (out ? (hash>>58)!=0 : (!tag && (hash>>60)!=0)) continue;
+        vm_size_t got=0;
+        if (vm_read_overwrite(mach_task_self(),addr,pg,(vm_address_t)zero_page,&got)!=KERN_SUCCESS || got!=pg) continue;
+        seen=1;
+        z.bits[i/8]|=1u<<(i%8);
+        unsigned j=0;
+        while (j<pg/8 && !zero_page[j]) j++;
+        if (j==pg/8) z.bits[width+i/8]|=1u<<(i%8);
+    }
+    zero_ns+=now_ns()-t;
+    if (seen) c2_record(16,&z,n,12+2*width,t,f);
+}
+static void c2_pages(Range r) {
+    struct C2_PACK { uint32_t rid,start; int32_t err; uint32_t reserved; char vec[4096]; } chunk;
+    for (unsigned i=0;i<r.pages;) {
+        unsigned n=MIN(r.pages-i,(16u<<20)/pg);
+        chunk.rid=r.rid; chunk.start=i; chunk.reserved=0;
+        uint64_t f=FRAME,t=now_ns();
+        chunk.err=0;
+        for (unsigned j=0;j<n;) {
+            unsigned count=MIN(n-j,(4u<<20)/pg);
+            uint64_t begin=now_ns();
+            int rc=mincore((void *)(r.lo+((uint64_t)i+j)*pg),(size_t)count*pg,chunk.vec+j);
+            if (rc) chunk.err=errno;
+            uint64_t dt=now_ns()-begin;
+            vm_ns+=dt; worst=MAX(worst,dt);
+            if (rc) break;
+            j+=count;
+        }
+        if (chunk.err) { missed+=n; status|=2; }
+        c2_record(4,&chunk,n,16+(chunk.err ? 0:n),t,f);
+        if (!chunk.err && (r.kind==2 || r.kind==5 || r.kind==6 || r.kind==7 || r.kind==9))
+            c2_zero(r,i,n,chunk.vec);
+        i+=n;
+    }
+}
+static void c2_check(uintptr_t a) {
+    struct C2_PACK { uint64_t va; int disp,refs,kr; } row={a};
+    int d=0,r=0;
+    uint64_t t=now_ns(),f=FRAME;
+    row.kr=vm_map_page_query(mach_task_self(),a,&d,&r);
+    row.disp=d; row.refs=r;
+    dm_c2_table(15,&row,1,sizeof row,t,f);
+}
+static int c2_order(const void *a,const void *b) {
+    const dm_c2_pool *l=a,*r=b;
+    return (l->lo>r->lo)-(l->lo<r->lo);
+}
+static void c2_snapshot(unsigned nr,uint64_t *metal) {
+    static dm_c2_pool *pools;
+    if (!pools) pools=calloc(4096,sizeof *pools);
+    uint64_t t=now_ns(),f=FRAME,w,h;
+    unsigned total=dm_c2_pools(pools,4096,&w,&h),n=MIN(total,4096u);
+    if (total>n) { flags|=8; status|=8; }
+    dm_c2_table(9,pools,n,sizeof *pools,t,f);
+    struct C2_PACK { uint16_t site,pad; uint64_t wait,hold; uint32_t missing; } cost={1,0,w,h,total-n};
+    dm_c2_table(14,&cost,1,sizeof cost,t,f);
+    dm_c2_metal();
+    *metal=now_ns()-t;
+    for (unsigned i=0;i<nr;i++) {
+        Range r=areas[i].r;
+        c2_pages(r);
+        if (!tag || r.kind==1 || r.kind==3 || r.kind==4 || r.kind==8) continue;
+        unsigned step=r.kind==2 ? (16u<<20)/pg : r.pages;
+        for (unsigned k=0;k<r.pages;k+=step) {
+            unsigned last=MIN(k+step,r.pages)-1;
+            c2_check(r.lo+(uint64_t)k*pg);
+            if (r.kind==2) c2_check(r.lo+((uint64_t)k+last)/2*pg);
+            if (last!=k) c2_check(r.lo+(uint64_t)last*pg);
+        }
+    }
+    // Subtract registered VAs and earlier pool spans before scanning external pages.
+    qsort(pools,n,sizeof *pools,c2_order);
+    uint64_t through=0;
+    unsigned rid=nr;
+    for (unsigned i=0;i<n;i++) {
+        uint64_t a=MAX(through,pools[i].lo/pg*pg),end=(pools[i].hi+pg-1)/pg*pg;
+        through=MAX(through,end);
+        while (a<end) {
+            uint64_t next=end,after=a;
+            for (unsigned j=0;j<nr;j++) {
+                Range r=areas[j].r;
+                if (r.lo>a) next=MIN(next,r.lo);
+                else if (r.lo+r.len>a) after=MAX(after,r.lo+(uint64_t)r.pages*pg);
+            }
+            if (after>a) { a=after; continue; }
+            Range r={++rid,9,65535,a,next-a,UINT32_MAX,(next-a)/pg,"pool.external"};
+            dm_c2_table(1,&r,1,sizeof r,now_ns(),FRAME);
+            c2_pages(r); a=next;
+        }
+    }
+}
+
+static void c2_batch(unsigned sec,uint64_t t0,uint64_t f0) {
+    static unsigned listed,last;
+    static uint64_t due;
+    static int announced,logged;
+    int ready=modules_ready && as_ready;
+    unsigned nr=published,request=menu;
+    uint64_t start=now_ns(),frame=FRAME;
+    sample=sec; tag=request!=last ? request : 0;
+    int periodic=ready && period && (start>=due || tick.walk) && !probing;
+    int full=tag || periodic;
+    if (full) due=start+(uint64_t)period*1000000000;
+    flags=(!!tag)|(periodic<<1)|(tick.walk<<2);
+    status=(!ready || layout_error)|(tick.kr ? 16:0);
+    worst=missed=vm_ns=zero_ns=write_ns=0;
+    unsigned first=seq+1;
+    if (!seq) dm_c2_table(5,channels,C2_CHANNEL_COUNT,sizeof *channels,start,frame);
+    while (listed<nr) {
+        Range *r=&areas[listed++].r;
+        dm_c2_table(1,r,1,sizeof *r,start,frame);
+    }
+    if (ready && !announced) {
+        LOG("[c2] ready run=%llu ranges=%u pages=%u bits_bytes=%llu",run,nr,pages,(uint64_t)words*C2_CHANNEL_COUNT*8);
+        announced=1;
+    }
+    dm_c2_table(2,&tick,1,sizeof tick,t0,f0);
+    if (tick.walk) dm_c2_table(3,leaves,nl,sizeof *leaves,t0,f0);
+    nl=0;
+    pthread_mutex_lock(&event_mu);
+    unsigned b=bank,count=ne,lost=drops;
+    bank^=1; ne=drops=0;
+    pthread_mutex_unlock(&event_mu);
+    if (lost) status|=4;
+    dm_c2_table(8,events[b],count,sizeof(Event),start,frame);
+    uint64_t t=now_ns(),metal=0;
+    if (period || tag) c2_drain(nr);
+    uint64_t drain=now_ns()-t;
+    if (full) c2_snapshot(nr,&metal);
+    struct C2_PACK { uint32_t first,parts,full,status; uint64_t missed,lost,offset,drain,vm,metal,write,zero; }
+        end={first,seq+1-first,full,status,missed,lost,written,drain,vm_ns,metal,write_ns,zero_ns};
+    dm_c2_table(13,&end,1,sizeof end,start,frame);
+    if (!raw) return;
+    if (fflush(raw)) {
+        LOG("[c2] error op=flush err=%d sample=%u",errno,sec);
+        fclose(raw); raw=NULL; return;
+    }
+    if (full && (tag || !logged || tick.walk)) {
+        LOG("[c2] snap run=%llu tag=%u sample=%u seq=%u f0=%llu f1=%llu ns=%llu max_chunk_ns=%llu missed=%llu dropped=%u status=%u",
+            run,tag,sec,seq,frame,FRAME,now_ns()-start,worst,missed,lost,status);
+        if (periodic) logged=1;
+    }
+    last=request;
+}
+static int c2_env(const char *key,unsigned fallback,unsigned max) {
+    const char *s=getenv(key);
+    if (!s) return fallback;
+    char *end;
+    unsigned long x=strtoul(s,&end,10);
+    if (*s>='0' && *s<='9' && !*end && x<=max) return (int)x;
+    LOG("[c2] error op=config err=%d sample=0 key=%s",EINVAL,key);
+    return 0;
+}
+static void c2_config(void) {
+    dm_c2_probe=c2_env("DM_C2_PROBE",0,1);
+    if (!c2_env("DM_C2_TRACE",0,1)) return;
+    const char *path=getenv("DM_MEMSTAT");
+    if (!path || !*path) { LOG("[c2] error op=config err=%d sample=0 key=DM_MEMSTAT",EINVAL); return; }
+    period=c2_env("DM_C2_PERIOD",5,300);
+    pg=getpagesize(); run=now_ns();
+    events[0]=calloc(8192,sizeof(Event));
+    if (!events[0]) { LOG("[c2] error op=layout err=%d sample=0",errno); return; }
+    events[1]=events[0]+4096;
+    dm_c2_trace=1;
+}
+static void c2_open(const char *path,unsigned walk) {
+    char *name;
+    if (asprintf(&name,"%s.c2",path)<0) return;
+    raw=fopen(name,"wb"); free(name);
+    if (!raw) { LOG("[c2] error op=open err=%d sample=0",errno); return; }
+    zero_page=malloc(pg);
+    int err=pthread_set_qos_class_self_np(QOS_CLASS_UTILITY,0);
+    if (err) LOG("[c2] error op=qos err=%d sample=0",err);
+    struct C2_PACK { char magic[8]; uint16_t version,size; uint32_t page; uint64_t id,start; uint32_t interval,walk; }
+        head={"DMC2RAW1",2,40,pg,run,now_ns(),period,walk};
+    c2_write(&head,sizeof head);
+    LOG("[c2] start run=%llu page=%u period=%u walk=%u probe=%d",run,pg,period,walk,dm_c2_probe);
+}
+
 void dm_memstat_sample(FILE *f, double t, id<MTLDevice> dev, int walk) {
     task_vm_info_data_t vi = {0}; mach_msg_type_number_t n = TASK_VM_INFO_COUNT;
-    uint64_t fp = task_info(mach_task_self(), TASK_VM_INFO, (task_info_t)&vi, &n) == KERN_SUCCESS ? vi.phys_footprint : 0;
+    kern_return_t kr = task_info(mach_task_self(), TASK_VM_INFO, (task_info_t)&vi, &n);
+    uint64_t fp = kr == KERN_SUCCESS ? vi.phys_footprint : 0;
     uint64_t avail = 0;
 #if TARGET_OS_IPHONE
     avail = os_proc_available_memory();
@@ -222,6 +604,7 @@ void dm_memstat_sample(FILE *f, double t, id<MTLDevice> dev, int walk) {
             if (vm_region_recurse_64(mach_task_self(), &a, &sz, &depth, (vm_region_recurse_info_t)&in, &cnt) != KERN_SUCCESS) break;
             if (in.is_submap) { depth++; continue; }
             int c = classify(a, &in);
+            if (raw) c2_leaf(a,sz,&in);
             virt[c] += sz; res[c] += (uint64_t)in.pages_resident * pg;
             if (!in.external_pager) {                             // File pages are reclaimable and do not count toward footprint
                 static uint64_t key[1 << 16];                     // Key = (object id, offset within the object): the pieces of one object split apart by mprotect cover different pages and must not be merged
@@ -234,7 +617,12 @@ void dm_memstat_sample(FILE *f, double t, id<MTLDevice> dev, int walk) {
         }
     }
     uint64_t sum = 0; for (int c = 0; c < NC; c++) sum += bill[c];
-    fprintf(f, "%.0f\t%llu\t%llu\t%llu\t%llu\t%llu\t%lld\t%lld", t, fp >> 20, avail >> 20, (unsigned long long)(dev.currentAllocatedSize >> 20),
+    uint64_t metal=dev.currentAllocatedSize;
+    if (raw) tick=(Tick){t*1e9,fp,vi.internal,vi.compressed,
+        vi.ledger_tag_graphics_footprint+vi.ledger_tag_graphics_footprint_compressed,metal,
+        TARGET_OS_IPHONE ? avail : UINT64_MAX,n>=TASK_VM_INFO_REV4_COUNT ? vi.limit_bytes_remaining : UINT64_MAX,
+        kr,walk,own_hook_submission(),n>=TASK_VM_INFO_REV5_COUNT ? (unsigned)vi.decompressions : UINT32_MAX};
+    fprintf(f, "%.0f\t%llu\t%llu\t%llu\t%llu\t%llu\t%lld\t%lld", t, fp >> 20, avail >> 20, (unsigned long long)(metal >> 20),
             vi.internal >> 20, vi.compressed >> 20, (vi.ledger_tag_graphics_footprint + vi.ledger_tag_graphics_footprint_compressed) >> 20,
             (long long)(vi.limit_bytes_remaining >> 20));
     for (int c = 0; c < NC; c++) fprintf(f, "\t%llu/%llu/%llu", virt[c] >> 20, res[c] >> 20, bill[c] >> 20);
@@ -261,16 +649,19 @@ static void *memstat_thread(void *arg) {
     int dump_at = dm_memstat_dump_at(getenv("DM_MEMSTAT_DUMP"));
     int dumped = 0;
     char dp[1100]; snprintf(dp, sizeof dp, "%s.regions", cfg->path);
+    C2_DO(c2_open(cfg->path,cfg->walk_every));
     int walk_every = cfg->walk_every;
     free(cfg->path); free(cfg);
     for (int sec = 0;; sec++) {
-        double elapsed = (now_ns() - t0) / 1e9;
+        uint64_t ts=now_ns(),frame=raw ? FRAME : 0;
+        double elapsed = (ts - t0) / 1e9;
         dm_memstat_sample(f, elapsed, dev, sec % walk_every == 0);
         if (!dumped && dm_memstat_should_dump(dump_at, elapsed)) {
             dumped = 1;
             if (dm_memstat_dump_regions(dp)) LOG("memstat: wrote regions to %s at %.1f s", dp, elapsed);
             else LOG("memstat: cannot write regions to %s", dp);
         }
+        if (raw) c2_batch(sec,ts,frame);
         sleep(1);
     }
     return NULL;
@@ -340,5 +731,162 @@ static void thrcpu_start(void) {
 void dm_diag_samplers_start(void) {
     static atomic_int once;
     if (atomic_exchange(&once, 1)) return;
+    c2_config();
     memstat_start(); thrcpu_start();
+}
+
+void dm_c2_rows(unsigned id,uintptr_t a,size_t width,size_t rows,size_t pitch) {
+    if (pitch==width) dm_c2_span(id,a,width*rows,width*rows);
+    else for (size_t i=0;i<rows;i++) dm_c2_span(id,a+i*pitch,width,width);
+}
+void dm_c2_fault(uintptr_t addr,uintptr_t pc) {
+    unsigned id=pc ? C2_FAULT_HOST : C2_FAULT_UNKNOWN;
+    unsigned n=published;
+    for (unsigned i=0;i<n;i++)
+        if (pc>=areas[i].r.lo && pc<areas[i].textEnd) { id=C2_FAULT_GUEST; break; }
+    dm_c2_span(id,addr,1,0);
+}
+
+// Controller thread only. This queue and set never contain a game allocation.
+typedef struct {
+    uint64_t id,tex,heap,used,set;
+    const char *group,*step;
+    int error;
+} Probe;
+
+static int probe_samples(Probe *p,id<MTLDevice> dev,const char *phase) {
+    p->step=phase;
+    unsigned delay=(!strcmp(phase,"unbound") || !strcmp(phase,"hold") || !strcmp(phase,"volatile")) ? 500000 : 250000;
+    for (int i=0;i<5;i++) {
+        if (i) usleep(delay);
+        task_vm_info_data_t v={0};
+        mach_msg_type_number_t n=TASK_VM_INFO_COUNT;
+        int kr=task_info(mach_task_self(),TASK_VM_INFO,(task_info_t)&v,&n);
+        char avail[32]="NA",remaining[32]="NA",ledger[4][32]={"NA","NA","NA","NA"};
+#if TARGET_OS_IPHONE
+        snprintf(avail,sizeof avail,"%llu",(uint64_t)os_proc_available_memory());
+#endif
+        if (!kr && n>=TASK_VM_INFO_REV4_COUNT) snprintf(remaining,sizeof remaining,"%llu",v.limit_bytes_remaining);
+        if (!kr && n>=TASK_VM_INFO_REV3_COUNT) {
+            snprintf(ledger[0],32,"%lld",v.ledger_tag_graphics_footprint+v.ledger_tag_graphics_footprint_compressed);
+            snprintf(ledger[1],32,"%lld",v.ledger_tag_graphics_nofootprint+v.ledger_tag_graphics_nofootprint_compressed);
+            snprintf(ledger[2],32,"%lld",v.ledger_purgeable_volatile+v.ledger_purgeable_volatile_compressed);
+            snprintf(ledger[3],32,"%lld",v.ledger_purgeable_nonvolatile+v.ledger_purgeable_novolatile_compressed);
+        }
+        LOG("[c2f] sample id=%llu group=%s phase=%s i=%d t=%llu f=%llu kr=%d fp=%llu rss=%llu internal=%llu comp=%llu "
+            "graphics=%s gfree=%s purge=%s purgeNV=%s external=%llu device=%llu reusable=%llu remaining=%s metal=%lu avail=%s tex=%llu heap=%llu used=%llu set=%llu thermal=%ld",
+            p->id,p->group,phase,i,now_ns(),FRAME,kr,v.phys_footprint,v.resident_size,v.internal,v.compressed,
+            ledger[0],ledger[1],ledger[2],ledger[3],v.external,v.device,v.reusable,remaining,(unsigned long)dev.currentAllocatedSize,
+            avail,p->tex,p->heap,p->used,p->set,(long)NSProcessInfo.processInfo.thermalState);
+        if (kr) { p->error=kr; return 0; }
+    }
+    return 1;
+}
+static int probe_fill(Probe *p,id<MTLCommandQueue> q,id<MTLBuffer> src,id<MTLTexture> t,id<MTLResidencySet> set,unsigned seed) {
+    @autoreleasepool {
+        uint32_t *data=src.contents;
+        for (size_t i=0,n=t.width*t.height;i<n;i++) {
+            seed^=seed<<13; seed^=seed>>17; seed^=seed<<5;
+            data[i]=seed;
+        }
+        p->step="command";
+        id<MTLCommandBuffer> cb=[q commandBuffer];
+        if (set) [cb useResidencySet:set];
+        id<MTLBlitCommandEncoder> blit=[cb blitCommandEncoder];
+        if (!blit) return 0;
+        [blit copyFromBuffer:src sourceOffset:0 sourceBytesPerRow:t.width*4 sourceBytesPerImage:t.width*t.height*4
+                   sourceSize:MTLSizeMake(t.width,t.height,1) toTexture:t destinationSlice:0 destinationLevel:0 destinationOrigin:MTLOriginMake(0,0,0)];
+        [blit endEncoding]; [cb commit]; [cb waitUntilCompleted];
+        if (cb.status!=MTLCommandBufferStatusCompleted) { p->error=(int)cb.error.code; return 0; }
+        return 1;
+    }
+}
+static int probe_group(Probe *p,id<MTLCommandQueue> q,id<MTLBuffer> src,unsigned count,int placed,MTLTextureDescriptor *d,MTLHeapDescriptor *hd) {
+    id<MTLDevice> dev=q.device;
+    if (!probe_samples(p,dev,"base")) return 0;
+    @autoreleasepool {
+        p->step="alloc";
+        NSMutableArray *textures=[NSMutableArray array], *heaps=[NSMutableArray array];
+        id<MTLResidencySet> set=[dev newResidencySetWithDescriptor:[MTLResidencySetDescriptor new] error:NULL];
+        if (!set) return 0;
+        for (unsigned i=0;i<count;i++) {
+            id<MTLHeap> h=placed ? [dev newHeapWithDescriptor:hd] : nil;
+            id<MTLTexture> tex=placed ? [h newTextureWithDescriptor:d offset:0] : [dev newTextureWithDescriptor:d];
+            if (!tex) return 0;
+            if (h) { [heaps addObject:h]; p->heap+=h.size; p->used+=h.usedSize; }
+            [textures addObject:tex]; p->tex+=tex.allocatedSize;
+        }
+        if (!probe_samples(p,dev,"alloc")) return 0;
+        for (id h in heaps) [set addAllocation:h];
+        for (id tex in textures) [set addAllocation:tex];
+        [set commit]; p->set=set.allocatedSize;
+        for (unsigned i=0;i<count;i++) if (!probe_fill(p,q,src,textures[i],set,1+i+placed*100)) return 0;
+        if (!probe_samples(p,dev,"filled")) return 0;
+        [set removeAllAllocations]; [set commit]; p->set=set.allocatedSize;
+        if (!probe_samples(p,dev,"unbound") || !probe_samples(p,dev,"hold")) return 0;
+        NSArray *targets=placed ? heaps : textures;
+        int ok=1;
+        for (int pass=0;pass<2;pass++) {
+            MTLPurgeableState wanted=pass ? MTLPurgeableStateNonVolatile : MTLPurgeableStateVolatile;
+            for (unsigned i=0;i<count;i++) {
+                uint64_t ts=now_ns();
+                MTLPurgeableState old=[targets[i] setPurgeableState:wanted];
+                uint64_t cost=now_ns()-ts;
+                LOG("[c2f] state id=%llu group=%s index=%u requested=%lu old=%lu cost=%llu",p->id,p->group,i,(unsigned long)wanted,(unsigned long)old,cost);
+                if (pass ? old!=MTLPurgeableStateVolatile && old!=MTLPurgeableStateEmpty : old!=MTLPurgeableStateNonVolatile) ok=0;
+            }
+            if (!probe_samples(p,dev,pass ? "restored" : "volatile")) ok=0;
+        }
+        if (!ok) return 0;
+    }
+    p->tex=p->heap=p->used=p->set=0;
+    return probe_samples(p,dev,"released");
+}
+static int probe_both(Probe *p,id<MTLDevice> dev,unsigned count) {
+    MTLTextureDescriptor *d=[MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatRGBA8Unorm width:2048 height:2048 mipmapped:NO];
+    d.storageMode=MTLStorageModePrivate; d.usage=MTLTextureUsageShaderRead;
+    MTLHeapDescriptor *hd=[MTLHeapDescriptor new];
+    hd.type=MTLHeapTypePlacement; hd.storageMode=MTLStorageModePrivate;
+    hd.size=[dev heapTextureSizeAndAlignWithDescriptor:d].size;
+#if TARGET_OS_IPHONE
+    if (os_proc_available_memory()<count*hd.size+((256ull+16)<<20)) { p->step="headroom"; return -1; }
+#endif
+    p->step="queue";
+    id<MTLCommandQueue> q=[dev newCommandQueue];
+    id<MTLBuffer> src=[dev newBufferWithLength:16<<20 options:MTLResourceStorageModeShared];
+    if (!q || !src) return 0;
+    @autoreleasepool {
+        MTLTextureDescriptor *d=[MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatRGBA8Unorm width:64 height:64 mipmapped:NO];
+        d.storageMode=MTLStorageModePrivate;
+        id<MTLTexture> warm=[dev newTextureWithDescriptor:d];
+        if (!warm || !probe_fill(p,q,src,warm,nil,55)) return 0;
+    }
+    for (int placed=0;placed<2;placed++) {
+        p->group=placed ? "heap" : "direct";
+        int result=probe_group(p,q,src,count,placed,d,hd);
+        LOG("[c2f] end id=%llu group=%s result=%s step=%s code=%d",p->id,p->group,result>0 ? "ok" : result ? "skip" : "fail",p->step,p->error);
+        if (result!=1) return result;
+    }
+    return 1;
+}
+void dm_c2_run_probe(const char *args) {
+    char *end;
+    unsigned long mib=*args ? strtoul(args+1,&end,10) : 256;
+    if ((*args && (*args!=' ' || args[1]<'0' || args[1]>'9' || *end)) || mib<32 || mib>512 || mib%32) {
+        LOG("[c2f] end id=0 group=all result=fail step=args code=%d",EINVAL); return;
+    }
+    probing=1;
+    Probe p={.id=now_ns(),.group="all",.step="device"};
+    LOG("[c2f] begin id=%llu t=%llu f=%llu totalMiB=%lu countPerGroup=%lu",p.id,now_ns(),FRAME,mib,mib/32);
+    int result=0;
+    @autoreleasepool {
+        id<MTLDevice> dev=MTLCreateSystemDefaultDevice();
+        if (dev && probe_samples(&p,dev,"outer")) {
+            @autoreleasepool { result=probe_both(&p,dev,(unsigned)mib/32); }
+            p.group="all";
+            if (result==1 && !probe_samples(&p,dev,"final")) result=0;
+        }
+    }
+    LOG("[c2f] end id=%llu group=all result=%s step=%s code=%d",p.id,result>0 ? "ok" : result ? "skip" : "fail",p.step,p.error);
+    probing=0;
 }

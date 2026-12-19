@@ -90,6 +90,8 @@ static _Atomic int g_gf_nbss;
 static pthread_mutex_t g_gf_bss_mu = PTHREAD_MUTEX_INITIALIZER;
 int dm_guest_file_active(void) { return g_gf_n != 0 || atomic_load_explicit(&g_gf_nbss, memory_order_acquire) != 0; }
 static int g_gf_decided, g_gf_want;   // single process-wide DM_GUEST_FILE decision (shared by giant module .bss and g_as)
+static int g_gf_cold;
+uintptr_t dm_guest_cold_anon_lo;
 static size_t g_gf_chunk;          // each g_as file's size; the last one holds the rest of the block
 static size_t g_gf_chunk_pref;     // DM_GUEST_FILE_CHUNK (default 1G)
 static uint64_t g_gf_min_free;     // DM_GUEST_FILE_MIN_FREE in bytes: the free space on the files' disk, less what the dirty pages may still take, under which the game is stopped; 0 = never
@@ -324,13 +326,16 @@ static int guest_file_decide(void) {
 #else
     int want = guest_file_wanted(e, DM_GAME_APP_POOL, guest_host_margin(DM_GAME_APP_POOL), 0);   // no limit known: only the switch
 #endif
-    if (want) {
+    const char *cold = want ? NULL : getenv("DM_GUEST_FILE_COLD");
+    g_gf_cold = cold && !strcmp(cold, "1");
+    if (want || g_gf_cold) {
         g_gf_min_free = mf && *mf ? env_size("DM_GUEST_FILE_MIN_FREE", 0, 0x100000) : (uint64_t)2 << 30;
         g_gf_chunk_pref = env_size("DM_GUEST_FILE_CHUNK", (size_t)64 << 20, 0x100000);
         if (!g_gf_chunk_pref) g_gf_chunk_pref = (size_t)1 << 30;
         { const char *pu = getenv("DM_GUEST_FILE_PUNCH"); if (pu && *pu) g_gf_punch = atoi(pu) > 0; }
         if (d && *d) snprintf(g_gf_dir, sizeof g_gf_dir, "%s", d);
         else if (!confstr(_CS_DARWIN_USER_TEMP_DIR, g_gf_dir, sizeof g_gf_dir)) {
+            if (g_gf_cold) die("DM_GUEST_FILE_COLD: no temporary folder, errno %d", errno);
             LOG("[RED] [mem] guest memory: anonymous (DM_GUEST_FILE: no temporary folder, errno %d)", errno);
             want = 0;
         }
@@ -383,6 +388,45 @@ static size_t guest_file_chunk_for(size_t total, int *n_out) {
     *n_out = (int)((total + chunk - 1) / chunk);
     return chunk;
 }
+// These JP 1.0.8 ranges avoid the page-rounded Metal pools and showed no activity during either three-song run.
+static int map_cold_bss(const char *name, uint8_t *base, size_t len) {
+    static const struct { unsigned off, pages; } spans[] = {
+        {0x01734000, 3140}, {0x04bc8000, 365}, {0x05520000, 388}, {0x05b34000, 377},
+        {0x1b4e0000, 6447}, {0x219a0000, 2635}, {0x242d0000, 2516}, {0x42f40000, 835}
+    };
+    enum { count = sizeof spans / sizeof *spans };
+    if (strcmp(name, "main")) return 0;
+    const module_t *m = &g_mod[0];
+    if (strcmp(m->name, "main") || strcmp(m->build_id, "e2c90615267660a5a9d164454fdc99ca") || m->file_image_len != 0xcd8000 || len != 0xbdd20000)
+        die("DM_GUEST_FILE_COLD: module %s build %s file %#llx bss %#zx", m->name, m->build_id, (unsigned long long)m->file_image_len, len);
+    int nb = atomic_load_explicit(&g_gf_nbss, memory_order_acquire);
+    if (nb + count > GF_BSS_MAX) die("DM_GUEST_FILE_COLD: %d + %d bss ranges exceed %d", nb, count, GF_BSS_MAX);
+    char line[160], why[1400]; int at = 0; size_t total = 0;
+    for (int i = 0; i < count; i++) {
+        uint8_t *start = base + spans[i].off;
+        int n; size_t size = spans[i].pages * 16384u, chunk = guest_file_chunk_for(size, &n);
+        int *fds = calloc((size_t)n, sizeof *fds); struct statfs fs;
+        if (!fds) die("DM_GUEST_FILE_COLD: main.bss +%#x+%#zx out of memory", spans[i].off, size);
+        if (!guest_files_map_range("bss-main", start, size, PROT_READ | PROT_WRITE, chunk, n, fds, &fs, why, sizeof why))
+            die("DM_GUEST_FILE_COLD: main.bss +%#x+%#zx %s", spans[i].off, size, why);
+        pthread_mutex_lock(&g_gf_bss_mu);
+        g_gf_bss[nb + i] = (gf_bss_t){start, size, chunk, n, fds};
+        atomic_store_explicit(&g_gf_nbss, nb + i + 1, memory_order_release);
+        pthread_mutex_unlock(&g_gf_bss_mu);
+        at += snprintf(line + at, sizeof line - at, " %08x+%u", spans[i].off, spans[i].pages);
+        total += size;
+    }
+    dm_guest_cold_anon_lo = (uintptr_t)base + spans[count - 1].off + spans[count - 1].pages * 16384u;
+    LOG("[mem] DM_GUEST_FILE_COLD=1 main.bss offset+16KiB-pages%s total %.6f MiB", line, total / 1048576.0);
+    return 1;
+}
+void dm_guest_file_sync_cold(void) {
+    int nb = atomic_load_explicit(&g_gf_nbss, memory_order_acquire);
+    for (int i = 0; i < nb; i++) {
+        const gf_bss_t *b = &g_gf_bss[i];
+        if (msync(b->base, b->size, MS_SYNC)) die("DM_GUEST_FILE_COLD: msync %p+%#zx errno %d", b->base, b->size, errno);
+    }
+}
 // Back a front-patch module's giant .bss ([base, base + len), 16 KB host-page aligned) with sparse unlinked guest files when DM_GUEST_FILE is active.
 // Games whose static heap lives in main's .bss (e.g. Metroid Dread 1.8 GB, Super Mario Galaxy 2.9 GB, Hatsune Miku: Project DIVA Mega Mix 2.98 GB; big_bss_bytes)
 // otherwise charge every touched .bss page to iOS phys_footprint even when DM_GUEST_FILE backs the unused g_as block (issue #3773).
@@ -393,7 +437,7 @@ int dm_guest_file_map_bss(const char *name, void *base, size_t len) {
         LOG("[RED] [mem] guest memory (%s bss): anonymous (DM_GUEST_FILE: range %p+%#zx is not %zu-byte aligned)", name ? name : "mod", base, len, pg);
         return 0;
     }
-    if (!guest_file_decide()) return 0;
+    if (!guest_file_decide()) return g_gf_cold ? map_cold_bss(name, base, len) : 0;
     if (atomic_load_explicit(&g_gf_nbss, memory_order_acquire) >= GF_BSS_MAX) {
         LOG("[RED] [mem] guest memory (%s bss): anonymous (DM_GUEST_FILE: more than %d file-backed module bss ranges)", name ? name : "mod", GF_BSS_MAX);
         return 0;
@@ -605,6 +649,7 @@ static void mem_init_once(void) {
     g_heap  = g_as + 0x10000000; g_heap_cap = heap_cap;
     g_stack = g_heap + g_heap_cap; g_stack_cap = stack;
     g_alias = g_stack + g_stack_cap; g_alias_cap = alias;
+    C2_DO(dm_c2_as(g_as,g_reserve,g_heap,g_heap_cap,stack,alias));
     if (!(g_alias_bits = calloc((g_alias_cap >> 18) + 1, sizeof *g_alias_bits))) die("alias region page bitmap calloc");
     if (!(g_alias_exposed = calloc(g_alias_cap / pg / 64 + 1, sizeof *g_alias_exposed))) die("alias exposure bitmap calloc");
     if (!(g_alias_rel = calloc(g_alias_cap / pg / 64 + 1, sizeof *g_alias_rel)) || !(g_alias_aged = calloc(g_alias_cap / pg / 64 + 1, sizeof *g_alias_aged))) die("alias release bitmap calloc");

@@ -231,6 +231,7 @@ int own_keeps_locked(id o) { return tex_object_pinned(o) || own_shared_locked(o)
 static void obj_drop(id o) { own_hook_drop(o, own_keeps_locked(o)); }   // caller holds g_smu
 static void alias_seen(const alias_key *k, uint64_t frame, uint64_t sub) {
     nvn_hm_put(&g_alias_seen, k, alias_seen_pack(frame, sub));
+    C2_DO(own_c2_hit(hm_get_id(&g_alias,k),frame,sub));
 }
 static int alias_recent_locked(const alias_key *k, uint64_t frame, uint64_t sub) {
     uintptr_t packed = (uintptr_t)nvn_hm_get(&g_alias_seen, k);
@@ -246,6 +247,7 @@ static int alias_del(const alias_key *k) {
     if (!old) return 0;
     alias_index(k, 0); nvn_hm_del(&g_alias_seen, k);
     id o = CFBridgingRelease(old);
+    C2_DO(own_c2_remove(o,k));
     if (g_alias_set) CFSetRemoveValue(g_alias_set, (__bridge const void *)o);
     gone_note((__bridge const void *)o);
     own_hook_drop(o, 0);
@@ -254,7 +256,7 @@ static int alias_del(const alias_key *k) {
 static void alias_put(const alias_key *k, id o, uint64_t frame, uint64_t seen) {   // an entry k had is retired first: replaced in the map alone, it stayed in g_alias_set and was released at once
     if (nvn_hm_get(&g_alias, k)) alias_del(k);
     if (!g_alias_set) g_alias_set = CFSetCreateMutable(NULL, 0, NULL);
-    hm_put_id(&g_alias, k, o); alias_index(k, 1); CFSetAddValue(g_alias_set, (__bridge const void *)o); if (seen) alias_seen(k, frame, seen);
+    hm_put_id(&g_alias, k, o); alias_index(k, 1); CFSetAddValue(g_alias_set, (__bridge const void *)o); if (seen) nvn_hm_put(&g_alias_seen,k,alias_seen_pack(frame,seen));
 }
 id own_alias_get_locked(const alias_key *k) { return hm_get_id(&g_alias, k); }
 id own_alias_peek(const alias_key *k) { pthread_mutex_lock(&g_smu); id o = hm_get_id(&g_alias, k); pthread_mutex_unlock(&g_smu); return o; }
@@ -918,6 +920,15 @@ void own_prog_pin(uint64_t serial) {
     os_unfair_lock_unlock(&g_prog_pin_lk);
 }
 
+// Same predicate as the original census. Keep property queries outside g_smu.
+void own_c2_alone_locked(void (^visit)(const alias_key *,id,uintptr_t)) {
+    for (uint32_t i=0;i<g_alias.cap;i++) {
+        void *v=g_alias.vals[i]; id o=(__bridge id)v;
+        if (!v || entry_holds(v) || tex_object_pinned(o) || treg_table_holds(v)) continue;
+        alias_key k; memcpy(&k,g_alias.keys+(size_t)i*g_alias.klen,sizeof k);
+        visit(&k,o,(uintptr_t)nvn_hm_get(&g_alias_seen,&k));
+    }
+}
 own_alias_unheld own_alias_unheld_locked(void) {
     own_alias_unheld s = {0}; uint64_t now = own_hook_submission();
     CFMutableSetRef sized = CFSetCreateMutable(NULL, 0, NULL);   // the textures counted

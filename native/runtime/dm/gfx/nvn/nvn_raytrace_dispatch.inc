@@ -101,7 +101,7 @@ static void dispatch_rays(const p_rt_dispatch *dp) {
     ua_prepare_shader(shader, NVN_RT_RESOURCE_STAGE);
     encode_args_full(nil, shader, NVN_RT_RESOURCE_STAGE, 0, &values);
     id<MTL4ComputeCommandEncoder> encoder = dispatch_enc(); as_barrier();
-    bind_args((id)encoder, NVN_RT_RESOURCE_STAGE, 0, shader->ab_buf, shader->ab_gpu, shader->ab_off, shader->rf.abi);
+    bind_args((id)encoder, NVN_RT_RESOURCE_STAGE, 0, shader->ab_buf, shader->ab_gpu, shader->ab_off, shader);
     enc_c_pso(encoder, library->pipeline);
     enc_c_dispatch(encoder, MTLSizeMake(((uint64_t)dp->width + tg[0] - 1) / tg[0], ((uint64_t)dp->height + tg[1] - 1) / tg[1], ((uint64_t)dp->depth + tg[2] - 1) / tg[2]), MTLSizeMake(tg[0], tg[1], tg[2]));
     // Raw accesses have unknown reach, like the general compute fallback. Keep
