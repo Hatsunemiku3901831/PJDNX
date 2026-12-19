@@ -2,6 +2,8 @@
 #pragma once
 #import <UIKit/UIKit.h>
 
+// The two sticks are not drawn. Each takes any touch no key takes in its half of the
+// pad, centred where the touch lands; only its radius and on/off state still count.
 enum { PJDStickL = B_N, PJDStickR, PJDCount };
 typedef struct {
     CGFloat x, y;                 // Safe-area fractions; -1 follows the default.
@@ -74,6 +76,7 @@ static CGFloat pjdBaseRadius(int b) {
 - (void)resetPage:(int)page;
 - (void)arrange:(CGRect)safe portrait:(BOOL)tall unit:(CGFloat)u;
 - (int)nearest:(CGPoint)p;
+- (int)stickAt:(CGPoint)p;
 - (int)button:(int)position;
 - (uint64_t)buttonsAt:(CGPoint)p first:(int)first;
 @end
@@ -135,13 +138,19 @@ static CGFloat pjdBaseRadius(int b) {
 - (int)nearest:(CGPoint)p {
     int best = -1;
     CGFloat rank = 1;
-    for (int b = 0; b < PJDCount; ++b) {
+    for (int b = 0; b < B_N; ++b) {   // keys only
         PJDTarget t = targets[b];
         if (!t.shown) continue;
         CGFloat distance = hypot(p.x - t.center.x, p.y - t.center.y)/t.hit;
         if (distance <= rank) { best = b; rank = distance; }
     }
     return best;
+}
+
+// The stick of the half p lies in, or -1 while that stick is switched off.
+- (int)stickAt:(CGPoint)p {
+    int i = p.x >= CGRectGetMidX(area);
+    return targets[PJDStickL+i].shown ? i : -1;
 }
 
 - (int)button:(int)position {

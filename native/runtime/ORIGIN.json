@@ -2634,7 +2634,7 @@
       "sha256": "f9cd763fb1b7dd30fc17e0414c3512cdeffcd68c30c93663a1c8a16a03d886e8",
       "git_blob_sha": "0855e017028b93a34feccb4ba3c955d14ad02cda",
       "category": "ios",
-      "local_sha256": "3ec9b399e9a1ff41e9f5e1c92a12782bad040f78962a0b29d04973f3c879aa63"
+      "local_sha256": "09a8288c84530883c05f6a62f24af523ce5494b5f12ddb81e6e5be75e6b15919"
     },
     {
       "path": "dm/ios/Sources/DmHostingController.swift",

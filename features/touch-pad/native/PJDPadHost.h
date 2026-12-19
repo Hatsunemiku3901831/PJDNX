@@ -5,14 +5,6 @@
 - (void)pjdCreate {
     _ps = [PJDPad new];
     [_ps load];
-    for (int i = 0; i < 2; ++i) {
-        _ring[i] = shape(_controls);
-        _knob[i] = shape(_controls);
-        CAShapeLayer *inner = [CAShapeLayer layer];
-        inner.fillColor = nil;
-        inner.lineWidth = 1.5;
-        [_knob[i] addSublayer:inner];
-    }
     for (int b = 0; b < B_N; ++b) {
         _key[b] = shape(_controls);
         if (b > B_Y && b < B_LEFT) {
@@ -27,23 +19,16 @@
     }
 }
 
-- (void)pjdColors:(CGFloat)op shadow:(float)shadow {
+- (void)pjdColors:(CGFloat)op {
     _cIdle = [UIColor colorWithRed:0.03 green:0.05 blue:0.11 alpha:0.47 * op];
     _cOn = [UIColor colorWithWhite:1 alpha:0.88 * op];
     _cLine = [UIColor colorWithWhite:1 alpha:0.65 * op];
-    _cRingFill = [UIColor colorWithWhite:0.08 alpha:0.27 * op];
     _cText = [UIColor colorWithWhite:1 alpha:0.94 * op];
     _cTextOn = [UIColor colorWithWhite:0.1 alpha:op];
     _inks[B_A] = [UIColor colorWithRed:1 green:0.49 blue:0.46 alpha:op];
     _inks[B_B] = [UIColor colorWithRed:0.45 green:0.76 blue:1 alpha:op];
     _inks[B_X] = [UIColor colorWithRed:0.32 green:1 blue:0.81 alpha:op];
     _inks[B_Y] = [UIColor colorWithRed:1 green:0.63 blue:0.89 alpha:op];
-    for (int i = 0; i < 2; ++i) {
-        _ring[i].fillColor = _cRingFill.CGColor;
-        _ring[i].strokeColor = _knob[i].strokeColor = _cLine.CGColor;
-        _ring[i].shadowOpacity = _knob[i].shadowOpacity = shadow;
-        ((CAShapeLayer *)_knob[i].sublayers.firstObject).strokeColor = _cLine.CGColor;
-    }
 }
 
 - (void)pjdFinish:(BOOL)save {
@@ -115,17 +100,6 @@ static CGPathRef pjdSymbol(int b, CGPoint c, CGFloat size) {
             placeLabel(_label[b], t.center, (b == B_PLUS || b == B_MINUS ? 1 : 0.72) * t.radius);
         }
     }
-    for (int i = 0; i < 2; ++i) {
-        PJDTarget t = _ps->targets[PJDStickL+i];
-        setPath(_ring[i], circlePath(t.center, t.radius));
-        _ring[i].opacity = _knob[i].opacity = t.opacity;
-        CGFloat k = 0.44 * t.radius;
-        _knob[i].bounds = CGRectMake(0, 0, 2*k, 2*k);
-        setPath(_knob[i], circlePath(CGPointMake(k, k), k));
-        CAShapeLayer *inner = (CAShapeLayer *)_knob[i].sublayers.firstObject;
-        inner.frame = _knob[i].bounds;
-        setPath(inner, circlePath(CGPointMake(k, k), k * 0.64));
-    }
 }
 
 - (void)refresh {
@@ -139,11 +113,6 @@ static CGPathRef pjdSymbol(int b, CGPoint c, CGFloat size) {
         _label[b].foregroundColor = (on ? _cTextOn : _cText).CGColor;
         UIColor *ink = symbol <= B_Y ? _inks[symbol] : _cText;
         _glyph[b].strokeColor = (on ? _cTextOn : ink).CGColor;
-    }
-    for (int i = 0; i < 2; ++i) {
-        CGPoint h = [self stickCentre:i], o = [self knobOffset:i];
-        _knob[i].position = CGPointMake(h.x + o.x, h.y + o.y);
-        _knob[i].fillColor = (_stick[i] ? _cOn : _cIdle).CGColor;
     }
     [CATransaction commit];
 }
