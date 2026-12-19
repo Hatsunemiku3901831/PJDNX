@@ -1,4 +1,8 @@
-# PJDIOS 协作规则
+# 工作规范
+使用中文作为工作语言，回答，写稿和输出
+
+
+# 协作规则
 
 1. 先读 [Harness.md](Harness.md) 和 [docs/cards](docs/cards) 中相关入口卡。本机有 PLAN.md 时再读，专题放在本地 PROJECT 中。根计划限 300 行，细分任务、版本、证据与复现步骤写入专题。改动影响入口或验收状态时同步更新。
 2. 运行层基于仓内 [native/runtime](native/runtime)（NXNative 703b16ba），主线为 PJDNSJP、v1.0.8（524288）、本地 20 DLC、自用离线 iOS 固定整合版。使用用户提供的原程序和数据。
