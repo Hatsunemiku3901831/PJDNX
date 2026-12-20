@@ -33,3 +33,5 @@ __pycache__/
 *.sqlite*
 *.db
 /C2-PLAN.md
+.build/
+.swiftpm/
