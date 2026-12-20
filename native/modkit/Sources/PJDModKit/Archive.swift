@@ -25,12 +25,14 @@ package func discoverInbox(_ mods: URL, scratch: URL) throws -> [JSON] {
 }
 
 func extractArchive(_ file: URL, to root: URL) throws {
-    let data = try Data(contentsOf: file, options: .alwaysMapped)
+    let input = try FileHandle(forReadingFrom: file)
+    defer { try? input.close() }
+    let data = try input.read(upToCount: 65536) ?? Data()
     let reader = archive_read_new()!
     defer { archive_read_free(reader) }
     var paths: [String]?
     if data.starts(with: [80,75]) {
-        paths = try zipNames(data)
+        paths = try zipNames(input)
         archive_read_support_format_zip_seekable(reader)
         archive_read_set_format_option(reader, "zip", "mac-ext", nil)
     } else if data.starts(with: [0x37,0x7a,0xbc,0xaf,0x27,0x1c]) {
@@ -48,53 +50,45 @@ func extractArchive(_ file: URL, to root: URL) throws {
         let detail = archive_error_string(reader).map { String(cString: $0) } ?? "读取失败"
         return ModKitError("\(file.lastPathComponent) \(detail)")
     }
-    // Keep libarchive's filename conversion local to this read.
-    let locale = newlocale(LC_CTYPE_MASK, "en_US.UTF-8", nil)
-    let previous = uselocale(locale)
-    defer {
-        uselocale(previous)
-        freelocale(locale)
-    }
-    try data.withUnsafeBytes { (bytes: UnsafeRawBufferPointer) in
-        guard archive_read_open_memory(reader, bytes.baseAddress, bytes.count) == ARCHIVE_OK else { throw readError() }
-        var index = 0, entry: OpaquePointer?
-        var block = [UInt8](repeating: 0, count: 65536)
-        while true {
-            let status = archive_read_next_header(reader, &entry)
-            if status == ARCHIVE_EOF { break }
-            guard let entry else { throw readError() }
-            try require(archive_entry_is_encrypted(entry) == 0, "不支持加密包 \(file.lastPathComponent)")
-            guard status == ARCHIVE_OK else { throw readError() }
-            let name: String
-            if let paths {
-                try require(index < paths.count, "ZIP 中央目录与成员不符")
-                name = paths[index]
-            } else {
-                guard let raw = archive_entry_pathname_utf8(entry) else { throw readError() }
-                name = String(cString: raw)
-            }
-            index += 1
-            let mode = archive_entry_filetype(entry)
-            try require(mode != S_IFLNK && archive_entry_hardlink(entry) == nil, "不支持链接 \(name)")
-            try require(mode == S_IFREG || mode == S_IFDIR, "不支持设备或特殊文件 \(name)")
-            let directory = mode == S_IFDIR
-            let relative = try safeRelative(directory && (name.hasSuffix("/") || name.hasSuffix("\\")) ? String(name.dropLast()) : name)
-            if directory || relative.hasPrefix("__MACOSX/") || relative.lowercased().hasSuffix(".usm") { continue }
-            let target = root.appendingPathComponent(relative)
-            try FileManager.default.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
-            let fd = open(target.path, O_WRONLY | O_CREAT | O_EXCL, 0o666)
-            guard fd >= 0 else { throw ModKitError("\(relative): \(String(cString: strerror(errno)))") }
-            let out = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
-            while true {
-                let length = archive_read_data(reader, &block, block.count)
-                guard length >= 0 else { throw readError() }
-                if length == 0 { break }
-                try out.write(contentsOf: block[..<length])
-            }
-            try out.close()
+    try input.seek(toOffset: 0)
+    guard archive_read_open_fd(reader, input.fileDescriptor, 65536) == ARCHIVE_OK else { throw readError() }
+    var index = 0, entry: OpaquePointer?
+    var block = [UInt8](repeating: 0, count: 65536)
+    while true {
+        let status = archive_read_next_header(reader, &entry)
+        if status == ARCHIVE_EOF { break }
+        guard let entry else { throw readError() }
+        try require(archive_entry_is_encrypted(entry) == 0, "不支持加密包 \(file.lastPathComponent)")
+        guard status == ARCHIVE_OK else { throw readError() }
+        let name: String
+        if let paths {
+            try require(index < paths.count, "ZIP 中央目录与成员不符")
+            name = paths[index]
+        } else {
+            guard let raw = archive_entry_pathname_utf8(entry) else { throw readError() }
+            name = String(cString: raw)
         }
-        if let paths { try require(index == paths.count, "ZIP 中央目录与成员不符") }
+        index += 1
+        let mode = archive_entry_filetype(entry)
+        try require(mode != S_IFLNK && archive_entry_hardlink(entry) == nil, "不支持链接 \(name)")
+        try require(mode == S_IFREG || mode == S_IFDIR, "不支持设备或特殊文件 \(name)")
+        let directory = mode == S_IFDIR
+        let relative = try safeRelative(directory && (name.hasSuffix("/") || name.hasSuffix("\\")) ? String(name.dropLast()) : name)
+        if directory || relative.hasPrefix("__MACOSX/") || relative.lowercased().hasSuffix(".usm") { continue }
+        let target = root.appendingPathComponent(relative)
+        try FileManager.default.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let fd = open(target.path, O_WRONLY | O_CREAT | O_EXCL, 0o666)
+        guard fd >= 0 else { throw ModKitError("\(relative): \(String(cString: strerror(errno)))") }
+        let out = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+        while true {
+            let length = archive_read_data(reader, &block, block.count)
+            guard length >= 0 else { throw readError() }
+            if length == 0 { break }
+            try out.write(contentsOf: block[..<length])
+        }
+        try out.close()
     }
+    if let paths { try require(index == paths.count, "ZIP 中央目录与成员不符") }
 }
 
 // RAR may report a clean end after the first volume. Read the main header's

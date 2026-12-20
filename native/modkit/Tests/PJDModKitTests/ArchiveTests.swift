@@ -11,6 +11,12 @@ final class ArchiveTests {
         let file = root.appendingPathComponent("package")
         let target = root.appendingPathComponent("output")
         try bytes.writeFile(file)
+        let locale = newlocale(LC_CTYPE_MASK, "C", nil)
+        let previous = uselocale(locale)
+        defer {
+            uselocale(previous)
+            freelocale(locale)
+        }
         try extractArchive(file, to: target)
         return target
     }
@@ -26,6 +32,13 @@ final class ArchiveTests {
         let out = try unpack(seven)
         #expect(try inventory(out.path) == ["config.toml", "rom/mod_pv_db.txt"])
         #expect(try Data(contentsOf: out.appendingPathComponent("config.toml")) == Data("name = \"Sample\"\n".utf8))
+    }
+
+    @Test func sevenZipFilename() throws {
+        let out = try unpack(sevenUnicode)
+        let name = "中文目录/日本語ファイル.txt"
+        #expect(try inventory(out.path) == [name])
+        #expect(try Data(contentsOf: out.appendingPathComponent(name)) == Data("sample\n".utf8))
     }
 
     @Test func rootConfig() throws {
@@ -78,6 +91,11 @@ AAAKAAAAAAAAAAAAAACkgQAAAACCoIKigqQudHh0UEsFBgAAAAABAAEAOAAAADEAAAAAAA==
 private let cp936 = Data(base64Encoded: """
 UEsDBBQAAAAIAAAAIQDvnkswCQAAAAcAAAAIAAAAuOjH+i50eHQrTswtyEnlAgBQSwECFAMUAAAACAAAACEA755LMAkAAAAHAAAA
 CAAAAAAAAAAAAAAApIEAAAAAuOjH+i50eHRQSwUGAAAAAAEAAQA2AAAALwAAAAAA
+""", options: .ignoreUnknownCharacters)!
+private let sevenUnicode = Data(base64Encoded: """
+N3q8ryccAAMPiw7kEQAAAAAAAAB4AAAAAAAAAOII6xcAOZhJ/u/k7DceS3///sW4AAEEBgABCREABwsBAAEjAwEBBV0AAIAADAcA
+CAoB755LMAAABQERIwAtTodl7nZVXy8A5WUsZ56K1TChMKQw6zAuAHQAeAB0AAAAFAoBAD8kqjmTkN0BEgoBAD8kqjmTkN0BEwoB
+AEohqjmTkN0BFQYBACCApIEAAA==
 """, options: .ignoreUnknownCharacters)!
 private let seven = Data(base64Encoded: """
 N3q8ryccAAMehRTuxgAAAAAAAAAiAAAAAAAAANFXthsANxhJ/fndisIKvOi1hT/u+AbL1teahxfP13aJqH9Uzon9aqz7qJnk87v/

@@ -6,7 +6,13 @@ package func sha256(_ data: Data) -> String {
 }
 
 package func digest(_ path: String) throws -> String {
-    try sha256(Data(contentsOf: URL(fileURLWithPath: path)))
+    let file = try FileHandle(forReadingFrom: URL(fileURLWithPath: path))
+    defer { try? file.close() }
+    var hash = SHA256()
+    while let chunk = try file.read(upToCount: 1024 * 1024) {
+        hash.update(data: chunk)
+    }
+    return hash.finalize().map { String(format: "%02x", $0) }.joined()
 }
 
 package func fingerprint(_ value: JSON) throws -> String {
