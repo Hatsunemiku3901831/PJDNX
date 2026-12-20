@@ -55,12 +55,12 @@ package func artLimits(_ rom: URL, fromJP: Bool = false) throws -> (Set<Int>, In
     return (reserved, wideCapacity - db.groups.count)
 }
 
-package func extendArt(_ rom: URL, _ art: [CoverInput]) throws -> [(String, Data)] {
+package func extendArt(_ rom: URL, _ art: [CoverInput], wide: Bool) throws -> [(String, Data)] {
     let db = try SpriteDB(Data(contentsOf: rom.appendingPathComponent(spriteFile)))
     try require(db.groups.count == edenSets && db.rows.count == edenEntries, "spr_db.bin 与 EDAN 144 首衣装母版布局不符")
     let (member, thumb) = try farcUnpack(Data(contentsOf: rom.appendingPathComponent(album)))
     try require(member == "spr_sel_pvtmb.bin", "EDAN 母版小图成员名不符：\(member)")
-    return try appendArt(db, thumb, art, edenShape, wide: wideSprites(art.count))
+    return try appendArt(db, thumb, art, edenShape, wide: wide)
 }
 
 package func checkExtension(_ rom: URL, slots: [Int], wide: Bool, fromJP: Bool = false, previews: Int = 0) throws -> JSON {

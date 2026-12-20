@@ -1,13 +1,13 @@
 import Foundation
 
-private struct Product {
+struct Product {
     let parent: URL?, rom: URL, assets: [String:Data]
     var doc: JSON, rules: JSON, songs: [JSON]
     var fromJP: Bool { parent == nil }
     var previews: Int { assets.isEmpty ? 0 : previewGroups.count }
 }
 
-private struct Additions {
+struct Additions {
     var identities = [SongIdentity](), parts = [Data](), art = [CoverInput]()
     var fields = [Int:SongFields](), media = [String:(URL,String)]()
     var shared = [Data:Data]()
@@ -62,7 +62,7 @@ extension MergeInputs {
                 "from_jp": .bool(product.fromJP), "previews": .int(product.previews)]
     }
 
-    private func baseProduct(_ selection: JSON, bindings: JSON, labels: [String:String]) throws -> Product {
+    func baseProduct(_ selection: JSON, bindings: JSON, labels: [String:String]) throws -> Product {
         if try selection["preset"].text != "jp" {
             let doc = try validateOutput(preset, expected: edenManifest, profile: profile)
             return try Product(parent: preset, rom: preset.appendingPathComponent("romfs"), assets: [:], doc: doc,
@@ -89,7 +89,7 @@ extension MergeInputs {
                            rules: packRules["RULES"].merging(["offlineTestOnly": .bool(true)]), songs: [])
     }
 
-    private func collect(_ root: URL, product: inout Product, choices: [JSON], bindings: JSON, labels: [String:String])
+    func collect(_ root: URL, product: inout Product, choices: [JSON], bindings: JSON, labels: [String:String])
         throws -> Additions {
         var known = [String:String](), additions = Additions()
         for row in product.songs {
@@ -136,7 +136,7 @@ extension MergeInputs {
         return additions
     }
 
-    private func mergedTables(_ product: Product, _ additions: Additions, wide: Bool) throws -> [String:Data] {
+    func mergedTables(_ product: Product, _ additions: Additions, wide: Bool) throws -> [String:Data] {
         let rom = product.rom, fields = additions.fields
         let current = try Data(contentsOf: rom.appendingPathComponent(databasePath))
         let gm = try Data(contentsOf: rom.appendingPathComponent(listPath))
@@ -147,7 +147,7 @@ extension MergeInputs {
         } else {
             let images = product.fromJP
                 ? try mergeArt(rom, additions.art, jp: jp, wide: wide, spriteDB: product.assets[spritePath])
-                : try extendArt(rom, additions.art)
+                : try extendArt(rom, additions.art, wide: wide)
             for (name, data) in images { patch[name] = data }
         }
         let db = additions.parts.isEmpty ? current : try extendPV(current, additions.parts)
@@ -163,7 +163,7 @@ extension MergeInputs {
         return patch
     }
 
-    private func writeContent(_ mod: URL, product: Product, patch: [String:Data], media: [String:(URL,String)]) throws {
+    func writeContent(_ mod: URL, product: Product, patch: [String:Data], media: [String:(URL,String)]) throws {
         let fm = FileManager.default
         if let parent = product.parent { try fm.copyItem(at: parent, to: mod) }
         let output = mod.appendingPathComponent("romfs")
@@ -178,7 +178,7 @@ extension MergeInputs {
         }
     }
 
-    private func finishProduct(_ mod: URL, product: inout Product, selection: JSON, patch: [String:Data], wide: Bool) throws {
+    func finishProduct(_ mod: URL, product: inout Product, selection: JSON, patch: [String:Data], wide: Bool) throws {
         let choices = try selection["packs"]
         let ext: JSON = try ["base": selection["preset"], "parent": selection["parent"],
                              "selection": .string(fingerprint(choices)), "spriteSetBits": .int(wide ? 13 : 12),

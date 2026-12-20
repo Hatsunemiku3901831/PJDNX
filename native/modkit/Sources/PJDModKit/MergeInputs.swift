@@ -119,13 +119,20 @@ package func validateOutput(_ root: URL, expected: String?, profile: URL) throws
     try checkPlain(manifest)
     if let expected, !expected.isEmpty { try require(digest(manifest) == expected, "manifest changed since build") }
     let doc = try JSON.read(manifest)
+    return try validateContents(doc, profile: profile, payload: payloadFiles(root.path),
+                                rules: JSON.read(root.appendingPathComponent("rules/active.json").path),
+                                songs: JSON.read(root.appendingPathComponent("catalog/songs.json").path).items)
+}
+
+func validateContents(_ doc: JSON, profile: URL, payload: @autoclosure () throws -> JSON,
+                      rules: @autoclosure () throws -> JSON, songs: @autoclosure () throws -> [JSON]) throws -> JSON {
     try require(doc["format"].text == "a1-fixed/1" && doc["target"].matches(jpTarget)
                 && doc["dlc"].strings == dlcIDs && doc["base"].text == baseHash, "target mismatch")
     try require(doc["profile"].text == digest(profile.path), "stale game profile")
     let files = try doc["files"]
-    try require(files.matches(payloadFiles(root.path)), "payload changed, missing or extra file")
-    try require(doc["rules"].text == fingerprint(JSON.read(root.appendingPathComponent("rules/active.json").path)), "rules changed")
-    let rows = try JSON.read(root.appendingPathComponent("catalog/songs.json").path).items
+    try require(files.matches(payload()), "payload changed, missing or extra file")
+    try require(doc["rules"].text == fingerprint(rules()), "rules changed")
+    let rows = try songs()
     let packs = try doc["packs"].items
     try require(rows.count == packs.count && Set(rows.map { try $0["slot"].integer }).count == rows.count,
                 "catalog size or slot conflict")

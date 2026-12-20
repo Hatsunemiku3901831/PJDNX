@@ -11,7 +11,8 @@ struct SharedSprites {
     static let jp = try! SharedSprites(databaseHash: coverTables["DB_SHA"].text, archiveHash: baseTables["ARCHIVE_SHA"].text,
                                       atlasHash: coverTables["TMB_SHA"].text)
 
-    func apply(_ mod: URL, rom: URL, jp: URL, wide: Bool, fromJP: Bool) throws -> [String] {
+    func apply(_ mod: URL, rom: URL, jp: URL, wide: Bool, fromJP: Bool,
+               archiveAvailable: ((String) -> Bool)? = nil) throws -> [String] {
         let original = rom.appendingPathComponent(cnArt)
         let source = mod.appendingPathComponent("romfs/" + jpArt)
         let destination = mod.appendingPathComponent("romfs/" + cnArt)
@@ -30,8 +31,8 @@ struct SharedSprites {
         for group in added {
             let archive = ((group.file as NSString).deletingPathExtension as NSString).lastPathComponent + ".farc"
             let file = source.appendingPathComponent(archive)
-            try require(!fm.fileExists(atPath: original.appendingPathComponent(archive).path)
-                        && (try? file.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true,
+            try require(archiveAvailable?(archive) ?? (!fm.fileExists(atPath: original.appendingPathComponent(archive).path)
+                        && (try? file.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true),
                         "shadowed or missing sprite archive: \(archive)")
         }
         let labels = try thumbnailLabels(source, jp: jp, fromJP: fromJP)

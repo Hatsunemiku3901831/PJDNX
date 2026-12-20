@@ -37,15 +37,16 @@ package func fontCoverage(_ text: [Int:Glyphs], tables: [Int:Glyphs]) throws -> 
     return .object(fields)
 }
 
-private func selectedText(_ mod: URL) throws -> [String:[Int:Glyphs]] {
+private func selectedText(_ mod: URL, catalog: [JSON]?, chartURL: ((String) -> URL)?) throws -> [String:[Int:Glyphs]] {
     let rom = mod.appendingPathComponent("romfs")
     var slots = [Int:Set<Int>]()
-    for song in try JSON.read(mod.appendingPathComponent("catalog/songs.json").path).items {
+    for song in try catalog ?? JSON.read(mod.appendingPathComponent("catalog/songs.json").path).items {
         let key = try song["key"].text
         let rewind = try policy[String(key.prefix { $0 != "/" })] == reviewed["REWIND"].text
         var ids = Set<Int>()
         for (name, chart) in try song["charts"].pairs {
-            let file = try rom.appendingPathComponent(song["resources"][name].text)
+            let path = try song["resources"][name].text
+            let file = chartURL?(path) ?? rom.appendingPathComponent(path)
             let data = try Data(contentsOf: file), declared = try chart["declared_format"].integer
             let info = key.hasPrefix("mods-") ? try inspectImport(data, declared, source: name)
                 : try inspectDSC(data, declared, source: name, reviewedTime: rewind ? timePins : [])
@@ -82,14 +83,14 @@ package struct ChineseFont {
         try self.init(farcInflate(archive.dropFirst(60), archive.word(archive.count - 4)))
     }
 
-    package func audit(_ mod: URL) throws -> JSON {
+    package func audit(_ mod: URL, catalog: [JSON]? = nil, chartURL: ((String) -> URL)? = nil) throws -> JSON {
         let entries = JSON.object(tables.map { (String($0.key), .int($0.value.count)) })
-        let coverage = try selectedText(mod).map { ($0.key, try fontCoverage($0.value, tables: tables)) }
+        let coverage = try selectedText(mod, catalog: catalog, chartURL: chartURL).map { ($0.key, try fontCoverage($0.value, tables: tables)) }
         return ["fontmap": .string(fontHash), "entries": entries, "coverage": .object(coverage)]
     }
 
-    package func plan(_ mod: URL) throws -> FontPlan {
-        let coverage = try audit(mod)["coverage"]
+    package func plan(_ mod: URL, catalog: [JSON]? = nil, chartURL: ((String) -> URL)? = nil) throws -> FontPlan {
+        let coverage = try audit(mod, catalog: catalog, chartURL: chartURL)["coverage"]
         var needed = Glyphs()
         for (_, field) in try coverage.pairs { needed.formUnion(try field["15"]["missing"].text.unicodeScalars) }
         if needed.isEmpty { return FontPlan(raw: nil, cells: [], extra: []) }

@@ -5,12 +5,14 @@ import argparse
 from fractions import Fraction
 import json
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
+from tempfile import TemporaryDirectory
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from pjdios import eden_preset, ios, song_import
+from pjdios import cn_art, cn_font, cover, device, eden_preset, ios, modkit, song_import
 from pjdios.common import PRIVATE, canonical, digest, inventory, read, require
 from pjdios.media import FFMPEG, FFPROBE
 from tools import build_edan
@@ -23,7 +25,7 @@ ROOTS = {"eden144": "preset/MOD", **{key: f"{key}/content" for key in ("dingzhen
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
-    for command in ("build", "check", "drop"):
+    for command in ("build", "check", "drop", "device"):
         sub = commands.add_parser(command)
         sub.add_argument("name", type=run_path)
         if command == "build":
@@ -36,6 +38,8 @@ def main():
         build(args.name, fresh_movies=args.fresh_movies)
     elif args.command == "check":
         return check(args.name, args.reference, allow=args.allow)
+    elif args.command == "device":
+        return check_device(args.name)
     else:
         if args.name.name.casefold() == "base":
             parser.error("不能删除基准 base")
@@ -58,6 +62,100 @@ def files(root):
 
 def movie_cache(run):
     return PRIVATE / "media" / ("devmods-" + run.name)
+
+
+def check_device(run):
+    run.mkdir()
+    eden_preset.OUTPUT = RUNS / "base" / ROOTS["eden144"]
+    base, mod = run / "base", run / "diva/MOD"
+    device.base(base, INPUTS / "ledger.json")
+    manifest = device.preset(mod.parent)
+    ledger = read(base / "base.json")["ledger"]
+    for key in ("both", "dingzhen"):
+        root = run / key
+        root.mkdir()
+        with TemporaryDirectory(dir=root) as scratch:
+            pending = modkit.call("edan-mods-discover", dict(mods=str(INPUTS / key), scratch=scratch))["pending"]
+            songs = [dict(id=row["pid"], original=row["pv"]) for row in pending]
+            plan = modkit.call("device-allocate", dict(base=str(base), ledger=ledger, songs=songs))
+            converted = modkit.call("device-convert", dict(scratch=scratch, pending=pending, songs=plan["songs"],
+                                                           media=str(song_import.MEDIA), movies=str(Path(scratch) / "movies")))
+            modkit.call("device-compose", dict(base=str(base), mod=str(mod), out=str(root / "layer"),
+                                                scratch=scratch, **converted))
+        subprocess.run(["/bin/cp", "-cpR", mod / "romfs", root / "overlay"], check=True)
+        shutil.copytree(root / "layer/romfs", root / "overlay", dirs_exist_ok=True)
+
+    diva = files(mod)
+    cn = Path("romfs/rom_switch_cn/rom/2d")
+    extra = {str(cn / cn_art.DB), str(cn / cn_art.TMB), str(cn_font.FONTMAP)}
+    sprite = cn_art.JP / cn_art.DB
+    expected = files(eden_preset.OUTPUT) | dict.fromkeys(extra)
+    errors = device_diffs(diva, expected, ignore=extra | {str(sprite), "rules/active.json", "manifest.json"})
+    failed = device_result("diva", errors, f"{len(diva)} files {manifest}")
+    for key in ("both", "dingzhen"):
+        root = run / key
+        overlay = files(root / "overlay")
+        reference = files(RUNS / "base" / ROOTS[key] / "MOD/romfs")
+        if key == "both":
+            failed |= device_result("both overlay", device_diffs(overlay, reference), f"{len(overlay)} files")
+            layer = files(root / "layer/romfs")
+            errors = {p: "same as diva" for p, value in layer.items() if diva.get("romfs/" + p) == value}
+            failed |= device_result("both minimal", errors, f"{len(layer)} files")
+        else:
+            differ = {str(p.relative_to("romfs")) for p in (sprite, cn / cn_art.DB)}
+            errors = device_diffs(overlay, reference, differ=differ)
+            try:
+                rows = (root / "layer/tables/roster.tsv").read_text().splitlines()
+                slots = [int(row.split("\t")[0]) for row in rows]
+                cover.check_extension(root / "overlay", slots, wide=True, from_jp=False, previews=0)
+            except (OSError, ValueError) as exc:
+                errors["overlay"] = str(exc)
+            failed |= device_result("dingzhen overlay", errors, "2 differ")
+    failed |= device_tables(run / "both/layer/tables")
+    return int(failed)
+
+
+def device_diffs(here, there, *, ignore=(), differ=()):
+    errors = {}
+    for name in sorted(here.keys() | there.keys(), key=str.encode):
+        if name not in here:
+            errors[name] = "missing"
+        elif name not in there:
+            errors[name] = "extra"
+        elif name in differ and here[name] == there[name]:
+            errors[name] = "expected different bytes"
+        elif name not in ignore and name not in differ and here[name] != there[name]:
+            errors[name] = "bytes differ"
+    return errors
+
+
+def device_tables(folder):
+    src = PRIVATE / "mac/ios/edan-1085/src/dm"
+    header = (src / "host/pjd_eden_catalog.h").read_text()
+    font = (src / "gfx/nvn/PJDFont.inc").read_text()
+    catalog = header.split("pjd_eden_extra[] = {")[1].split("};")[0]
+    rows = re.findall(r'\{ (\d+), "([^"]+)", "([^"]+)" \}', catalog)[144:255]
+    masks = re.search(r"pjd_extra_masks\[\] = \{([^}]+)\}", header)[1].split(", ")[-111:]
+    cells = re.findall(r"\{(\d+,\d+,\d+,\d+)\}", font.split("cells[][4] = {")[1].split("};")[0])
+    points = re.search(r"points\[\] = \{([^}]+)\}", font)[1].strip().split(", ")
+    roster = "".join("\t".join((*row, mask)) + "\n" for row, mask in zip(rows, masks, strict=True))
+    text = "".join("cell\t" + cell.replace(",", "\t") + "\n" for cell in cells)
+    text += "".join(f"extra\t{int(point, 16):x}\n" for point in points)
+    errors = {}
+    for name, expected in (("roster.tsv", roster), ("font.tsv", text)):
+        if not (folder / name).is_file():
+            errors[name] = "missing"
+        elif (folder / name).read_bytes() != expected.encode():
+            errors[name] = "bytes differ"
+    return device_result("tables", errors, f"roster {len(rows)} font {len(cells)}+{len(points)}")
+
+
+def device_result(item, errors, summary):
+    for path, reason in errors.items():
+        print(f"DIFF {item} {path} {reason}", flush=True)
+    if not errors:
+        print(f"PASS {item} {summary}", flush=True)
+    return bool(errors)
 
 
 def build(run, *, fresh_movies=False):

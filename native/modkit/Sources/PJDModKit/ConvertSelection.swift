@@ -23,6 +23,12 @@ extension SongConversion {
 
 extension MergeInputs {
     package func prepare(_ root: URL, selection: JSON, pending: JSON, media: URL, movies: URL) throws -> JSON {
+        let (choices, labels) = try Self.convertSelection(root, selection: selection, pending: pending, media: media, movies: movies)
+        return try prepare(root, selection: selection, choices: choices, labels: labels)
+    }
+
+    package static func convertSelection(_ root: URL, selection: JSON, pending: JSON, media: URL, movies: URL)
+        throws -> ([JSON], [String:String]) {
         var choices = [JSON](), labels = [String:String]()
         var folders = [Data:[Int:DMLSong]]()
         for row in try selection["songs"].items {
@@ -50,6 +56,6 @@ extension MergeInputs {
                 throw ModKitError("\(source) / PV\(pv) 转制失败，\(reason)")
             }
         }
-        return try prepare(root, selection: selection, choices: choices, labels: labels)
+        return (choices, labels)
     }
 }

@@ -129,7 +129,7 @@ package func songPlan(_ pending: [(String,JSON)], previous: [JSON], preset: Stri
     return (plan, notices)
 }
 
-private func allocate(_ songs: [String:JSON], previous: [JSON], occupied: Set<Int>, artSpace: Int)
+func allocate(_ songs: [String:JSON], previous: [JSON], occupied: Set<Int>, artSpace: Int)
     throws -> ([JSON], Int, [String]) {
     var used = occupied.union(reservedSlots), prior = [String:JSON]()
     for row in previous { prior[try row["id"].text] = try row["slot"] }
