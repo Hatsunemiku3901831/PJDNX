@@ -131,33 +131,6 @@ class FunctionalMods(unittest.TestCase):
         for name in features.CORE:
             self.assertTrue((ROOT / "native" / name).is_file(), name)
 
-    def test_session_binds_one_song_without_historical_reports(self):
-        root = Path(self.enterContext(TemporaryDirectory()))
-        mod = root / "MOD"
-        song = dict(slot=983, key="fixture/pv-7",
-                    charts={"script": dict(difficulty="hard", edition=0, revision="a" * 64)})
-        active = dict(fixed.RULES, offlineTestOnly=True) | features.HOOKS
-        save(mod / "catalog/songs.json", [song])
-        save(mod / "rules/active.json", active)
-        for base in (root / "game", mod):
-            table = base / "romfs" / binding.LIST
-            table.parent.mkdir(parents=True)
-            table.write_bytes(b"fixture")
-        index = root / "index.json"
-        save(index, dict(files=[dict(path="game/romfs/" + binding.LIST, sha256=digest(table))]))
-        save(mod / "manifest.json", dict(files=fixed.payload_files(mod), rules=fixed.fingerprint(active)))
-        with (patch.object(binding, "ROMFS", root / "game/romfs"), patch.object(binding, "INDEX", index),
-              patch.object(binding, "INDEX_HASH", digest(index)),
-              patch("pjdios.check_catalog.check_menu", return_value=({}, 221)) as check):
-            stamp = digest(mod / "manifest.json")
-            rows, songs, _ = binding.deployment_catalog(mod, stamp)
-            self.assertEqual(rows, [song])
-            self.assertEqual(songs, [binding.song_identity(song)])
-            check.assert_called_once_with(b"fixture", b"fixture", {983})
-            save(mod / "catalog/songs.json", [])
-            with self.assertRaisesRegex(ValueError, "changed catalog"):
-                binding.deployment_catalog(mod, stamp)
-
 
 class NativeFrameClock(unittest.TestCase):
     """Only PJDIOS instructions, a synthetic timer and simulated task memory."""

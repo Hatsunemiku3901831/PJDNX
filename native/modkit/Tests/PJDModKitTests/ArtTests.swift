@@ -13,11 +13,11 @@ private func rectangle(_ tex: Int, _ x: Int, _ y: Int, _ w: Int, _ h: Int,
     return Data.words([tex, 0] + values.map { Int($0.bitPattern) })
 }
 
-private func texture(_ w: Int, _ h: Int, _ fmt: Int, _ payload: Data) -> Data {
+func texture(_ w: Int, _ h: Int, _ fmt: Int, _ payload: Data) -> Data {
     Data.words([0x04505854,1,0x01010101,16,0x02505854,w,h,fmt,0,payload.count]) + payload
 }
 
-private func spriteData(_ textures: [(String,Data)], _ sprites: [(String,Data)]) -> Data {
+func spriteData(_ textures: [(String,Data)], _ sprites: [(String,Data)]) -> Data {
     let nt = textures.count, ns = sprites.count
     let tn = 32 + ns*40, sn = tn + nt*4, mode = sn + ns*4
     var b = Data(count: mode + ns*8)

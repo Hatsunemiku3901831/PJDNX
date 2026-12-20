@@ -4,81 +4,35 @@ import argparse
 import csv
 import hashlib
 import os
-import re
 import struct
 from bisect import bisect_left
 from collections import Counter
 from functools import lru_cache
 
+from . import modkit
 from .common import canonical, digest, read, require, save
 from .cover import jp_atlas, _atlas, _db, _unpack
 from .fixed import BUILD, LAB, LONG_LYRIC, MOD, ROM, analyze_charts, validate_output
 from .geometry import GEOMETRY
 from .reviewed import HEADER, MODE
 from .songs.catalog import DATABASE, LIST, _parse, alternate_files
-from .songs.pvlist import list_ids, unpack_list
 
 ART = "rom_switch/rom/2d/"
 ALBUM = ART + "spr_sel_pvtmb.farc"
 DB = ART + "spr_db.bin"
 
 
-def menu(data):
-    raw = unpack_list(data)
-    ids = list_ids(raw)
-    entries = {}
-    for line in raw.splitlines():
-        match = re.fullmatch(rb"pv_list\.([0-9]+)\.([^=]+)=(.*)", line)
-        if match:
-            slot, field, value = match.groups()
-            # Original duplicates may be legitimate. Every old row is also compared as bytes.
-            entries.setdefault(int(slot), {})[field.decode()] = value.decode("utf-8")
-    return raw, ids, entries
-
-
 def check_menu(source, output, additions):
-    old, base, _ = menu(source)
-    new, combined, items = menu(output)
-    require(combined == base.union(additions) and not base.intersection(additions), "GM ID set changed")
-    original_rows = [
-        l for l in old.splitlines(keepends=True) if not l.startswith(b"pv_list.data_list.length=")
-    ]
-    surviving = []
-    for line in new.splitlines(keepends=True):
-        if line.startswith(b"pv_list.data_list.length="):
-            continue
-        m = re.match(rb"pv_list\.(\d+)\.", line)
-        if not m or int(m[1]) < len(base):
-            surviving.append(line)
-    require(surviving == original_rows, "GM original rows or order changed")
-    return {int(row["id"]): row for row in items.values() if int(row["id"]) in additions}, len(base)
+    with modkit.scratch() as tmp:
+        (tmp / "source").write_bytes(source)
+        (tmp / "output").write_bytes(output)
+        result = modkit.call("check-catalog-check-menu", dict(
+            sourcePath=str(tmp / "source"), outputPath=str(tmp / "output"), additions=sorted(additions)))
+        return {int(k): row for k, row in result["matched"].items()}, result["count"]
 
 
 def check_chart_rows(fields, gm, song):
-    expected = set()
-    for difficulty in ("easy", "normal", "hard", "extreme", "encore"):
-        length = int(fields.get(f"difficulty.{difficulty}.length", "0"))
-        require(int(gm[difficulty + ".length"]) == max(1, length), "GM size")
-        if not length:
-            require(
-                gm[difficulty + ".0.edition"] == gm[difficulty + ".0.ver"] == "-1",
-                "inactive edition unexpectedly visible",
-            )
-        for i in range(length):
-            key = f"{difficulty}.{i}."
-            stem = "difficulty." + key
-            ref = fields[stem + "script_file_name"]
-            require(
-                gm[key + "edition"] == fields[stem + "edition"]
-                and gm[key + "ver"] == fields[stem + "version"],
-                f"GM chart mismatch at {key}",
-            )
-            require(int(gm[key + "st_year"]) <= 2026 <= int(gm[key + "ed_year"]), "GM date gate")
-            expected.add(ref)
-    require(
-        expected == {song["resources"][key].removeprefix("rom_switch/") for key in song["charts"]},
-        "GM/DSC reference mismatch",
-    )
+    modkit.call("check-catalog-check-chart-rows", dict(fields=fields, gm=gm, song=song))
 
 
 def thumbnail_convention(uv, rect, destination=False):

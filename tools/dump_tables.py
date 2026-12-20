@@ -5,8 +5,8 @@ from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from pjdios import (adaptations, cover, features, fixed, geometry, import_charts, import_fields,
-                    module_ids, reviewed, rewind_review, xpack)
+from pjdios import (adaptations, cn_art, cn_font, common, cover, eden_preset, features, fixed, geometry, import_charts, import_fields,
+                    module_ids, module_probe, reviewed, rewind_review, score_hooks, voice_selection, xpack)
 from pjdios.common import ROOT, canonical
 from pjdios.songs import dsc
 from pjdios.module_ids import MAPPING
@@ -23,6 +23,27 @@ def main():
         "format": "pjdios-tables/1",
         "DATABASE": DATABASE, "FIELD": FIELD, "LIST": LIST,
         "MAPPING": MAPPING,
+        "modules": {
+            **{key: getattr(module_ids, key) for key in (
+                "MODULE", "TRIO_LOCK", "MOVIE_COSTUME", "MOVIE_ACTORS", "HAIR", "SW", "SPR", "STRINGS", "PREVIEWS",
+            )},
+            "PILOT": [[*key, *value] for key, value in sorted(module_ids.PILOT.items())],
+            **{key: sorted(getattr(module_ids, key)) for key in (
+                "PILOT_KEYS", "NEW_FILES", "OBJECT_PATHS", "TABLE_PATHS", "PHYSICS_PATHS",
+            )},
+            "CHARACTERS": module_probe.CHARACTERS, "ITEMS": {"LUK": 4, "NER": 5, "MIK": 3},
+        },
+        "base": {
+            **{key: getattr(common, key) for key in ("TITLE", "VERSION", "DLC", "INDEX_HASH", "LANGUAGE")},
+            "MOTION": "ae7aa7bef0d544334d5b0fc8b6f6afda8c302db7018253d9331997f55cd39c06",
+            "ARCHIVE_SHA": cn_art.ARCHIVE_SHA, "FONT_SHA": cn_font.FONT_SHA, "EXTRA": "\u200b↗█啰嚕嫲樑阇",
+            "EDEN": eden_preset.packs(), "MANIFEST": eden_preset.MANIFEST,
+            "voices": [voice_selection.files(wide) for wide in (False, True)],
+        },
+        "adapters": {
+            **{key: getattr(features, key) for key in ("MODS", "HOOKS", "CONFIG", "PLAY")},
+            "MAIN_SHA": score_hooks.MAIN_SHA,
+        },
         "thumbnail_group": 3915, "eden_entries": 32812,
         "duration_policy": "ceil(max(chart ticks/100000, OGG duration)*30)/30; extends by less than one frame",
         "cover": {key: getattr(cover, key) for key in (

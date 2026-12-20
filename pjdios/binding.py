@@ -1,14 +1,13 @@
 """Generate score identities and observer tables for the current fixed roster."""
 
 import hashlib
-import re
 import struct
 
-from . import features, lyric_hooks, score_hooks
+from . import lyric_hooks, modkit, score_hooks
 from .common import (
     INDEX,
     INDEX_HASH,
-    ROMFS, source,
+    source,
     PRIVATE,
     digest,
     read,
@@ -17,7 +16,7 @@ from .common import (
     stage,
     validate_nx,
 )
-from .fixed import BUILD, MOD, fingerprint, validate_output
+from .fixed import BUILD, MOD, merge_inputs, validate_output
 from .songs.catalog import LIST
 from .songs.pvlist import list_ids, unpack_list
 
@@ -25,48 +24,13 @@ OUT = PRIVATE / "binding/data"
 
 
 def score_policy(active, *, deployed=False):
-    hooks = features.HOOKS if deployed else {"scoreHook": False}
-    require(
-        active["mode"] == "standard"
-        and active["autoplay"] is False
-        and active["judgment"] == "unchanged"
-        and active["offlineTestOnly"] is True
-        and all(active.get(k) == v for k, v in hooks.items()),
-        "unexpected product rules",
-    )
-    # Graphics and roster changes cannot orphan a score. Song and revision are
-    # separate columns in the extension schema.
-    return fingerprint(
-        dict(
-            main=score_hooks.MAIN_SHA,
-            **features.PLAY,
-            layout=features.CONFIG["scoreLayout"],
-        )
-    )
+    return modkit.call("binding-score-policy", dict(active=active, deployed=deployed))["policy"]
 
 
 def deployment_catalog(mod, manifest):
-    """Bind the staged roster independently of historical PC readback reports."""
-    from .check_catalog import check_menu
-
-    doc = read(mod / "manifest.json")
-    require(digest(mod / "manifest.json") == manifest, "unexpected deployment manifest")
-    active = read(mod / "rules/active.json")
-    rows = read(mod / "catalog/songs.json")
-    require(doc["files"]["catalog/songs.json"]["sha256"] == digest(mod / "catalog/songs.json")
-            and doc["rules"] == fingerprint(active), "changed catalog or hooks")
-    songs = [song_identity(row) for row in rows]
-    slots = {slot for slot, _, _ in songs}
-    require((songs or (doc.get("extension", {}).get("base") == "jp" and doc["packs"] == []))
-            and len(slots) == len(songs) == len({key for _, key, _ in songs}),
-            "empty or duplicate song registration")
-    original = ROMFS / LIST
-    require(digest(INDEX) == INDEX_HASH and digest(original) == next(
-        r["sha256"] for r in read(INDEX)["files"] if r["path"] == "game/romfs/" + LIST),
-        "JP selection table changed")
-    _, count = check_menu(original.read_bytes(), (mod / "romfs" / LIST).read_bytes(), slots)
-    require(count == 221, "wrong JP roster")
-    return rows, songs, score_policy(active, deployed=True)
+    result = modkit.call("binding-deployment-catalog", dict(
+        mod=str(mod), manifest=manifest, inputs=merge_inputs()))
+    return result["rows"], list(map(tuple, result["songs"])), result["policy"]
 
 
 def catalog():
@@ -89,12 +53,7 @@ def catalog():
 
 
 def song_identity(row):
-    key = row["key"]
-    require(re.fullmatch(r"[a-z0-9_-]+/pv-[0-9]+", key), f"invalid song identity: {key}")
-    revision = fingerprint(
-        sorted((c["difficulty"], c["edition"], c["revision"]) for c in row["charts"].values())
-    )
-    return row["slot"], key, revision
+    return tuple(modkit.call("binding-song-identity", dict(row=row))["identity"])
 
 
 def bind_roster(rows, report, raw):

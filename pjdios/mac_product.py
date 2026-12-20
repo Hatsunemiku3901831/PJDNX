@@ -2,13 +2,12 @@
 
 import argparse
 import hashlib
-from copy import deepcopy
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import cn_art, cn_font, cover, eden_preset, features
+from . import cn_art, cn_font, cover, eden_preset, modkit
 from .common import LANGUAGE, MAC_PIN, PRIVATE, canonical, digest, read, require, save, stage
-from .fixed import BUILD, LONG_LYRIC, fingerprint, validate_output
+from .fixed import BUILD, LONG_LYRIC, fingerprint, record, validate_output
 from .mac_inputs import clone
 
 OUT = PRIVATE / "mac/products"
@@ -64,28 +63,17 @@ def prepare(variant):
 
 
 def localized(variant, source, active, *, expanded=None):
-    """Derive every permitted byte change from the approved parent before staging."""
-    require(active["mode"] == "standard" and active["judgment"] == "unchanged" and
-            active["autoplay"] is False and active["scoreHook"] is False,
-            "parent is not the fixed standard-mode test")
-    rules = dict(active, language=LANGUAGE)
-    if variant == "ensemble":
-        from_jp = source.get("extension", {}).get("base") == "jp"
-        require((from_jp or LONG_LYRIC in active["requires"]) and active["offlineTestOnly"] is True,
-                "wrong extension parent")
-        rules.update(features.HOOKS)
-    doc = deepcopy(source)
-    parent = digest(expanded / "manifest.json") if expanded else PRODUCTS[variant][2]
-    doc["apple"] = dict(parent=parent, language=LANGUAGE)
-    doc["rules"] = fingerprint(rules)
-    raw = canonical(rules) + b"\n"
-    doc["files"]["rules/active.json"] = {"bytes": len(raw), "sha256": hashlib.sha256(raw).hexdigest()}
-    for path in cn_art.CN_FILES:
-        doc["files"][path] = source["files"][path.replace("/rom_switch_cn/", "/rom_switch/")]
+    request = dict(variant=variant, source=source, active=active, parent=PRODUCTS[variant][2])
+    if expanded:
+        request["expanded"] = str(expanded)
+    result = modkit.call("mac-product-localized", request)
     source_mod = expanded or (eden_preset.OUTPUT if variant == "ensemble" else BUILD / variant / "MOD")
-    for path, payload in cn_font.files(source_mod).items():
-        doc["files"][path] = {"bytes": len(payload), "sha256": hashlib.sha256(payload).hexdigest()}
-    return rules, doc
+    with modkit.scratch() as tmp:
+        for name, data in cn_font.files(source_mod).items():
+            path = tmp / "font"
+            path.write_bytes(data)
+            result["doc"]["files"][name] = record(path)
+    return result["rules"], result["doc"]
 
 
 def expected(variant):

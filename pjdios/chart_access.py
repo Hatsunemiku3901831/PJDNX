@@ -3,6 +3,7 @@
 import re
 from collections import defaultdict
 
+from . import modkit
 from .features import HOOKS
 from .common import DLC, INDEX, INDEX_HASH, source, digest, read, require
 from .songs.catalog import DATABASE
@@ -13,20 +14,7 @@ DLC_DB = re.compile(r"dlc/([^/]+)/romfs/rom_switch_dlc/[^/]+/rom/[^/]+_pv_db\.tx
 
 
 def extra_masks(rows):
-    """Each catalog key gets EX bit 0 and Extra Extreme bit 1 independently."""
-    masks = {}
-    for row in rows:
-        key = row["key"]
-        require(key not in masks and row["charts"], f"duplicate or empty chart entry: {key}")
-        mask = 0
-        for chart in row["charts"].values():
-            if chart["difficulty"] != "extreme":
-                continue
-            ed = chart["edition"]
-            require(ed in (0, 1) and not mask & (1 << ed), f"unknown or duplicate EX edition: {key}/{ed}")
-            mask |= 1 << ed
-        masks[key] = mask
-    return masks
+    return modkit.call("chart-access-extra-masks", dict(rows=rows))["masks"]
 
 
 def native_masks():

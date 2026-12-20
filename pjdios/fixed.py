@@ -12,13 +12,12 @@ from .common import (
     DLC,
     INDEX,
     INDEX_HASH,
-    ROMFS as ROM, AOC, source,
+    ROMFS as ROM, AOC,
     PRIVATE,
     PROFILE,
     TITLE,
     VERSION,
     canonical,
-    check_plain,
     digest,
     inventory,
     read,
@@ -30,11 +29,7 @@ from .module_ids import (
     MODULE,
     MOVIE_ACTORS,
     MOVIE_COSTUME,
-    NEW_FILES,
-    PILOT_KEYS,
-    PREVIEWS,
     SPR,
-    TRIO_LOCK,
     bind_movie_actor,
 )
 from .songs import merge_catalog, reserved_ids
@@ -42,8 +37,6 @@ from .songs import merge_catalog, reserved_ids
 MOD = PRIVATE / "MOD"
 BUILD = PRIVATE / "products"
 TARGET = {"title": TITLE, "version": VERSION}
-ID = re.compile(r"[a-z][a-z0-9_-]{0,62}")
-SHA = re.compile("[0-9a-f]{64}")
 ALLOWED = {
     "charts": (".dsc", 2**21),
     "audio": (".ogg", 2**26),
@@ -75,89 +68,10 @@ def payload_files(folder):
 
 
 def validate_output(root, expected=None):
-    """Check the entire staged set. Only a previously pinned manifest may authorize signing."""
-    check_plain(root / "manifest.json")
-    if expected:
-        require(digest(root / "manifest.json") == expected, "manifest changed since build")
-    doc = read(root / "manifest.json")
-    require(
-        doc["format"] == "a1-fixed/1"
-        and doc["target"] == TARGET
-        and doc["dlc"] == list(DLC)
-        and doc["base"] == INDEX_HASH,
-        "target mismatch",
-    )
-    require(doc["profile"] == digest(PROFILE / "game.tsv"), "stale game profile")
-    require(doc["files"] == payload_files(root), "payload changed, missing or extra file")
-    require(doc["rules"] == fingerprint(read(root / "rules/active.json")), "rules changed")
-    catalog = read(root / "catalog/songs.json")
-    require(
-        len(catalog) == len(doc["packs"]) and len({c["slot"] for c in catalog}) == len(catalog),
-        "catalog size or slot conflict",
-    )
-    accepted = {"rules/active.json", "catalog/songs.json"}
-    jp_overlay = doc.get("extension", {}).get("base") == "jp"
-    if catalog or jp_overlay:
-        accepted.update(
-            {
-                "romfs/rom_switch/rom/pv_db.txt",
-                "romfs/rom_ps4/rom/gm_pv_list_tbl.farc",
-                "romfs/rom_switch/rom/2d/spr_db.bin",
-                "romfs/rom_switch/rom/2d/spr_sel_pvtmb.farc",
-            }
-        )
-    for pack, c in zip(doc["packs"], catalog, strict=True):
-        slot = c["slot"]
-        require(
-            pack["slot"] == slot and c["key"].startswith(pack["id"] + "/pv-") and 0 < slot < 1000,
-            "pack identity mismatch",
-        )
-        accepted.add(f"romfs/rom_switch/rom/2d/spr_sel_pv{slot:03d}.farc")
-        for path in c["resources"].values():
-            require(
-                re.fullmatch(
-                    r"rom_switch/rom/(?:sound/song|movie|script)/pv_"
-                    + f"{slot:03d}"
-                    + r"(?:_[a-z0-9_]+)?\.(?:ogg|mp4|dsc)",
-                    path,
-                ),
-                f"invalid resource path: {path}",
-            )
-            accepted.add(f"romfs/{path}")
-    if doc["purpose"] == "static-cover-core-audio-test":
-        require(doc["coreAudio"]["target"] == TARGET, "alternate track target mismatch")
-        from .voice_selection import files
-
-        accepted.update("romfs/rom_switch/rom/sound/song/" + n for _, n, _ in files("assets" in doc))
-    if "moduleAssets" in doc:
-        require(doc["moduleAssets"] == TRIO_LOCK and doc["extension"]["base"] == "jp"
-                and doc["extension"]["modulePreviews"] == len(PREVIEWS)
-                and any(c.get("moduleBindings") for c in catalog),
-                "unbound JP module assets")
-        accepted.update("romfs/" + path for path in NEW_FILES)
-    if "assets" in doc:
-        pairs = {(c["key"], c["slot"]) for c in catalog if MODULE in c.get("requires", [])}
-        require(pairs == PILOT_KEYS and SHA.fullmatch(doc["assets"]), "unbound module assets")
-        movies = {c["slot"]: c["key"] for c in catalog if MOVIE_COSTUME in c.get("requires", [])}
-        require(
-            movies == {slot: actor[0] for slot, actor in MOVIE_ACTORS.items()}, "unbound movie costume"
-        )
-        accepted.update("romfs/" + path for path in NEW_FILES)
-    if "apple" in doc:
-        from .cn_art import CN_FILES
-        from .cn_font import FONTMAP
-        from .common import LANGUAGE
-
-        require((catalog or jp_overlay) and doc["apple"]["language"] == LANGUAGE and SHA.fullmatch(doc["apple"]["parent"]),
-                "unrecognized localized overlay")
-        if doc.get("extension", {}).get("base") != "jp" or str(FONTMAP) in doc["files"]:
-            accepted.add(str(FONTMAP))
-        accepted.update(CN_FILES)
-        for name in CN_FILES:
-            require(doc["files"][name] == doc["files"][name.replace("/rom_switch_cn/", "/rom_switch/")],
-                    f"localized sprite differs: {name}")
-    require(accepted == doc["files"].keys(), "unbound, executable or unlisted resource")
-    return doc
+    request = dict(root=str(root), inputs=merge_inputs())
+    if expected is not None:
+        request["expected"] = expected
+    return modkit.call("fixed-validate-output", request)
 
 
 def analyze_charts(song, blobs, name, *, long_lyrics=False, geometry=False, controls=False):
@@ -193,42 +107,17 @@ def load_pack(root, choice, *, bindings=None):
         return (tmp / "part").read_bytes(), result["catalog"], paths, art
 
 
+def merge_inputs():
+    from . import eden_preset, module_assets
+    from .common import JP
+
+    return dict(rom=str(ROM), dlc={k: str(path) for k, path in AOC.items()}, jp=str(JP),
+                index=str(INDEX), profile=str(PROFILE / "game.tsv"),
+                modules=str(module_assets.READY), preset=str(eden_preset.OUTPUT))
+
+
 def validate_base():
-    require(digest(INDEX) == INDEX_HASH, "unrecognized baseline")
-    expected = read(INDEX)
-    require(set(expected["dlc"]) == set(AOC) == set(DLC), "DLC identity")
-    from .module_probe import farc
-    motion = farc((ROM / "rom_switch/rom/rob/mot_db.farc").read_bytes(), {"mot_db.bin"})["mot_db.bin"]
-    require(
-        hashlib.sha256(motion).hexdigest() == "ae7aa7bef0d544334d5b0fc8b6f6afda8c302db7018253d9331997f55cd39c06"
-        and b"CMN_MRA00_13_01\0" in motion,
-        "unverified JP motion",
-    )
-    require(
-        {f"{k}/romfs/{name}" for k, folder in AOC.items() for name in inventory(folder)}
-        == {r["path"][4:] for r in expected["files"] if r["path"].startswith("dlc/")},
-        "DLC content mismatch",
-    )
-    require(
-        set(inventory(ROM))
-        == {r["path"][11:] for r in expected["files"] if r["path"].startswith("game/romfs/")},
-        "RomFS path mismatch",
-    )
-    # All inputs to reserved_ids and merge_catalog, including the static list, must still be pinned.
-    for row in expected["files"]:
-        name = row["path"]
-        if name.endswith(
-            (
-                "pv_db.txt",
-                "pv_field.txt",
-                "pv_db_switch.txt",
-                "/spr_db.bin",
-                "/mot_db.farc",
-                "chritm_prop.farc",
-                "/gm_pv_list_tbl.farc",
-            )
-        ):
-            require(digest(source(name)) == row["sha256"], f"changed baseline table {name}")
+    modkit.call("fixed-validate-base", dict(inputs=merge_inputs()))
 
 
 def build(selection, output, *, root=MOD, workers=1, before_publish=None):

@@ -2,6 +2,7 @@
 
 import hashlib
 
+from . import modkit
 from .common import require
 from .garment_physics import PATHS as PHYSICS
 
@@ -90,25 +91,7 @@ PILOT_KEYS = {(f"{p.lower()}-{n}/pv-{n}", slot) for p, n, slot in PILOT}
 
 
 def costume_bindings(song, source):
-    """Resolve PC IDs and already-translated A1 IDs in the character's own namespace."""
-    bindings = {}
-    for key, value in song.items():
-        if not key.endswith((".costume", ".pv_costume")):
-            continue
-        actor, field = key.rsplit(".", 1)
-        chara = song.get(actor + ".chara")
-        where = f"{source} {key} ({chara} COS {value})"
-        if field == "costume":
-            require(song.get(actor + ".pv_costume") == value, f"{where} 与 pv_costume 不一致")
-        if chara in MAPPING:
-            original, target, module, menu = MAPPING[chara]
-            if value in (str(original), str(target)):
-                bindings[key] = dict(character=chara, source=int(value), costume=target,
-                                     originalModule=module, module=menu)
-                continue
-        require(field == "pv_costume" and value.isdecimal() and int(value) <= 499,
-                f"{where} 没有可用的衣装映射")
-    return bindings
+    return modkit.call("module-ids-costume-bindings", dict(song=list(song.items()), source=source))["bindings"]
 
 
 def bind_movie_actor(data, song):
