@@ -61,6 +61,16 @@ package func checkChartRows(_ fields: SongFields, _ menu: SongFields, _ song: JS
     try require(expected == Set(actual), "GM/DSC reference mismatch")
 }
 
+func lookupPVKey(_ keys: [Data], _ key: Data) -> Bool {
+    var low = 0, high = keys.count
+    while low < high {
+        let mid = (low + high) / 2
+        if keys[mid].lexicographicallyPrecedes(key) { low = mid + 1 }
+        else { high = mid }
+    }
+    return low < keys.count && keys[low] == key
+}
+
 func verifyPV(_ parent: Data, _ result: Data, _ fields: [Int:SongFields]) throws {
     let prefixes = Set(try fields.keys.map { try Data(pvName($0).utf8) })
     var added = Data(), retained = Data(), keys = [Data]()
@@ -79,13 +89,7 @@ func verifyPV(_ parent: Data, _ result: Data, _ fields: [Int:SongFields]) throws
         let pv = try pvName(slot)
         for field in fields[slot]!.keys.sorted(by: { $0.utf8.lexicographicallyPrecedes($1.utf8) }) {
             let key = Data("\(pv).\(field)".utf8)
-            var low = 0, high = keys.count
-            while low < high {
-                let mid = (low + high) / 2
-                if keys[mid].lexicographicallyPrecedes(key) { low = mid + 1 }
-                else { high = mid }
-            }
-            try require(low < keys.count && keys[low] == key, "PV 数据库索引无法定位 \(repr(key))")
+            try require(lookupPVKey(keys, key), "PV 数据库索引无法定位 \(repr(key))")
         }
     }
 }

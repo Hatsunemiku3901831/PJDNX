@@ -2,105 +2,56 @@
 
 import argparse
 import shutil
-from bisect import bisect_left
+from pathlib import Path
 
-from .common import PRIVATE, STEAM, digest, inventory, read, require, save, stage
-from .core_merge import merge_record
+from . import modkit
+from .common import PRIVATE, STEAM, digest, read, require, save, stage
 from .eden import checked_file
-from .fixed import BUILD, LAB, MOD, TARGET, fingerprint, payload_files, validate_output
-from .songs.catalog import DATABASE, _extend, _parse
-from .voice_selection import approved, files
+from .fixed import BUILD, MOD, fingerprint, merge_inputs
+from .songs.catalog import DATABASE
+from .voice_selection import approved
 
 SOURCE = "0345e8418a6cd50b4d37bd1522a306898710394c273f5fb6c768ff49a338dfa1"
 
 
 def ready(wide):
-    name = "eden-core-voices-full" if wide else "eden-core-voices"
-    return MOD / "ready/assets" / name
+    return Path(modkit.call("core-audio-ready", dict(root=str(MOD), wide=wide))["folder"])
 
 
-AUDIO = "romfs/rom_switch/rom/sound/song/"
 DB = "romfs/" + DATABASE
 PURPOSE = "static-cover-core-audio-test"
 
 
-def allowed_fields(length):
-    base = {"another_song.length"}
-    for index in range(length):
-        stem = f"another_song.{index}."
-        base.update(
-            stem + k
-            for k in (
-                "name",
-                "name_en",
-                "name_ro",
-                "name_en2",
-                "vocal_chara_num",
-                "vocal_disp_name",
-                "vocal_disp_name_en",
-            )
-        )
-        if index:
-            base.add(stem + "song_file_name")
-    return base
-
-
 def one(blob, pv):
-    prefix = f"pv_{pv:03d}.".encode()
-    part = b"".join(line for line in blob.splitlines(keepends=True) if line.startswith(prefix))
-    return _parse(part, f"PV{pv:03d}")[0][pv]
+    with modkit.scratch() as tmp:
+        (tmp / "blob").write_bytes(blob)
+        return dict(modkit.call("core-audio-one", dict(blobPath=str(tmp / "blob"), pv=pv))["song"])
 
 
 def add_voices(blob, groups):
-    """Only extend another_song on matching, previously unmodified JP tracks."""
-    parts, added = [], {}
-    for pv, names, fields in groups:
-        if isinstance(names, str):
-            names = [names]
-        original = one(blob, pv)
-        english = (original["song_name_en"], fields["another_song.0.name_en"])
-        require(not any(k.startswith("another_song.") for k in original), f"PV{pv} has JP alternates")
-        require(
-            original["song_file_name"] == f"rom/sound/song/pv_{pv:03d}.ogg"
-            and fields["another_song.0.name"].split(" / ")[0] == original["song_name"]
-            and (english[0] == english[1] or (pv == 265 and english == ("Hibikase", "Resonate")))
-            and int(fields["another_song.length"]) == len(names) + 1
-            and all(
-                fields.get(f"another_song.{i}.song_file_name") == "rom/sound/song/" + name
-                and fields.get(f"another_song.{i}.name")
-                for i, name in enumerate(names, 1)
-            ),
-            f"PV{pv} alternate identity mismatch",
-        )
-        expected = merge_record(original, fields, allowed_additions=allowed_fields(len(names) + 1))
-        require(len(expected) == len(original) + len(fields), "only new alternate fields are permitted")
-        for k, v in fields.items():
-            key = f"pv_{pv:03d}.{k}".encode()
-            require(key not in added, "duplicate voice group")
-            added[key] = v.encode()
-            parts.append(key + b"=" + v.encode() + b"\n")
-    result = _extend(blob, parts)
-    check_rows(result, blob, added)
-    return result, added
+    with modkit.scratch() as tmp:
+        (tmp / "blob").write_bytes(blob)
+        result = modkit.call("core-audio-add-voices", dict(
+            blobPath=str(tmp / "blob"), groups=[(pv, names, list(fields.items())) for pv, names, fields in groups],
+            dbPath=str(tmp / "db"), addedPath=str(tmp)))
+        return _voice_rows(tmp, result)
+
+
+def _voice_rows(tmp, result):
+    return (tmp / "db").read_bytes(), {
+        (tmp / f"k{i}").read_bytes(): (tmp / f"v{i}").read_bytes() for i in range(result["count"])
+    }
 
 
 def check_rows(result, before, added):
-    original = bytearray()
-    keys = []
-    seen = {}
-    for line in result.splitlines(keepends=True):
-        key, _, value = line.partition(b"=")
-        if key.startswith(b"pv_"):
-            keys.append(key)
-        if key in added:
-            require(key not in seen, "duplicate alternate row")
-            seen[key] = value.rstrip(b"\r\n")
-        else:
-            original.extend(line)
-    require(original == before and seen == added, "changed JP rows or incomplete alternate group")
-    for key in added:
-        n = bisect_left(keys, key)
-        require(n < len(keys) and keys[n] == key, f"alternate lookup failed for {key!r}")
+    with modkit.scratch() as tmp:
+        (tmp / "result").write_bytes(result)
+        (tmp / "before").write_bytes(before)
+        for i, (key, value) in enumerate(added.items()):
+            (tmp / f"k{i}").write_bytes(key)
+            (tmp / f"v{i}").write_bytes(value)
+        modkit.call("core-audio-check-rows", dict(
+            resultPath=str(tmp / "result"), beforePath=str(tmp / "before"), addedPath=str(tmp), count=len(added)))
 
 
 def prepare(wide):
@@ -141,13 +92,7 @@ def prepare(wide):
 
 
 def voice_selection(parent, voices):
-    return dict(
-        format="core-voices-selection/1",
-        purpose=PURPOSE,
-        target=TARGET,
-        parent=parent,
-        voices=voices,
-    )
+    return modkit.call("core-audio-voice-selection", dict(parent=parent, voices=voices))
 
 
 def selection(name):
@@ -158,71 +103,34 @@ def selection(name):
 
 
 def source_set(base, selected, name, parent_lock):
-    wide = name == "modules"
-    folder = ready(wide)
-    data = read(folder / "voices.json")
-    require(
-        data["format"] == "core-voices/1"
-        and data["source"] == SOURCE
-        and selected == voice_selection(parent_lock, fingerprint(data)),
-        "stale voice selection",
-    )
-    require(set(inventory(folder)) == {"voices.json", *(n for _, n, _ in files(wide))}, "extra assets")
-    require(
-        [(r["pv"], r["name"], r["sha256"]) for r in data["tracks"]] == files(wide),
-        "unexpected alternate selection",
-    )
-    parent = validate_output(base, selected["parent"])
-    expected = LAB if name in ("extended", "modules") else "static-cover-test"
-    require(parent["purpose"] == expected, "not the selected cover experiment")
-    for _, name, sha in files(wide):
-        require(
-            digest(folder / name) == sha and AUDIO + name not in parent["files"], "bad alternate file"
-        )
-    db, added = with_voice_rows((base / DB).read_bytes(), data, wide)
-    return parent, db, added
+    with modkit.scratch() as tmp:
+        result = modkit.call("core-audio-source-set", dict(
+            inputs=merge_inputs(), root=str(MOD), base=str(base), selected=selected, name=name,
+            parent_lock=parent_lock, dbPath=str(tmp / "db"), addedPath=str(tmp)))
+        return result["parent"], *_voice_rows(tmp, result)
 
 
 def with_voice_rows(original, data, wide):
-    payloads = {}
-    for t in data["tracks"]:
-        require(payloads.setdefault(t["pv"], t["fields"]) == t["fields"], "conflicting group metadata")
-    groups = [(pv, [n for n, _ in values], payloads[pv]) for pv, values in approved(wide).items()]
-    return add_voices(original, groups)
+    with modkit.scratch() as tmp:
+        (tmp / "original").write_bytes(original)
+        result = modkit.call("core-audio-with-voice-rows", dict(
+            originalPath=str(tmp / "original"), data=data, wide=wide, dbPath=str(tmp / "db"), addedPath=str(tmp)))
+        return _voice_rows(tmp, result)
 
 
 def verify(out, parent, selected, db, added):
-    doc = validate_output(out)
-    expected = dict(parent, purpose=PURPOSE, coreAudio=selected, files=doc["files"])
-    require(doc == expected, "manifest or rules differ from selection")
-    for name, rec in parent["files"].items():
-        if name != DB:
-            require(doc["files"][name] == rec, f"modified original asset {name}")
-    require((out / DB).read_bytes() == db, "alternate database mismatch")
-    for _, name, sha in files("assets" in parent):
-        require(doc["files"][AUDIO + name]["sha256"] == sha, f"changed alternate {name}")
-    return dict(
-        format="core-voices-readback/1",
-        parent=selected["parent"],
-        manifest=digest(out / "manifest.json"),
-        newFields=len(added),
-        files=len(doc["files"]),
-        bytes=sum(f["bytes"] for f in doc["files"].values()),
-        unchangedFiles=len(parent["files"]) - 1,
-        voices=[dict(pv=pv, file=n, sha256=s) for pv, n, s in files("assets" in parent)],
-    )
+    with modkit.scratch() as tmp:
+        (tmp / "db").write_bytes(db)
+        return modkit.call("core-audio-verify", dict(inputs=merge_inputs(), out=str(out), parent=parent,
+                            selected=selected, dbPath=str(tmp / "db"), added=len(added)))
 
 
 def apply_voices(out, parent, selected, db, added):
-    (out / DB).write_bytes(db)
-    wide = "assets" in parent
-    for _, name, _ in files(wide):
-        shutil.copyfile(ready(wide) / name, out / AUDIO / name)
-    save(
-        out / "manifest.json",
-        dict(parent, purpose=PURPOSE, coreAudio=selected, files=payload_files(out)),
-    )
-    return verify(out, parent, selected, db, added)
+    with modkit.scratch() as tmp:
+        (tmp / "db").write_bytes(db)
+        return modkit.call("core-audio-apply-voices", dict(
+            inputs=merge_inputs(), root=str(MOD), out=str(out), parent=parent,
+            selected=selected, dbPath=str(tmp / "db"), added=len(added)))
 
 
 def run(build, base, dest, selected):

@@ -1,10 +1,10 @@
 import Foundation
 import PJDModKit
 
-private extension JSON {
+extension JSON {
     var mergeInputs: MergeInputs { get throws { try MergeInputs(self["inputs"]) } }
 
-    var entries: [(String,JSON)] {
+    var entryPairs: [(String,JSON)] {
         get throws { try items.map { try ($0.items[0].text, $0.items[1]) } }
     }
 
@@ -25,7 +25,7 @@ private func storeFiles(_ files: [String:Data], _ root: URL) throws -> JSON {
 
 let mergeCommands: [String: Operation] = [
     "edan-mods-discover": { request in
-        let entries = try request["entries"].entries.map { ($0.0, URL(fileURLWithPath: try $0.1.text)) }
+        let entries = try request["entries"].entryPairs.map { ($0.0, URL(fileURLWithPath: try $0.1.text)) }
         return try ["pending": .array(discoverPackages(entries))]
     },
     "edan-mods-ready-song": { request in
@@ -34,7 +34,7 @@ let mergeCommands: [String: Operation] = [
     },
     "edan-mods-plan": { request in
         let occupied = try Set(request["occupied"].items.map { try $0.integer } + request["reserved"].items.map { try $0.integer })
-        let result = try songPlan(request["pending"].entries, previous: request["previous"].items, preset: request["preset"].text,
+        let result = try songPlan(request["pending"].entryPairs, previous: request["previous"].items, preset: request["preset"].text,
                                   occupied: occupied, artSpace: request["art_space"].integer)
         return ["plan": result.plan, "notices": .strings(result.notices)]
     },
@@ -43,7 +43,7 @@ let mergeCommands: [String: Operation] = [
                                         choices: request["choices"].items, labels: request["labels"].fields)
     },
     "module-ids-costume-bindings": { request in
-        let entries = try request["song"].entries.map { ($0.0, try $0.1.text) }
+        let entries = try request["song"].entryPairs.map { ($0.0, try $0.1.text) }
         return try ["bindings": costumeBindings(entries, source: request["source"].text)]
     },
     "module-assets-lock": { try ["lock": .string(fingerprint($0["doc"]))] },

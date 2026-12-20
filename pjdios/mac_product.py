@@ -1,14 +1,12 @@
 """Prepare the one signed Simplified Chinese overlay for a specified Apple target."""
 
 import argparse
-import hashlib
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import cn_art, cn_font, cover, eden_preset, modkit
-from .common import LANGUAGE, MAC_PIN, PRIVATE, canonical, digest, read, require, save, stage
-from .fixed import BUILD, LONG_LYRIC, fingerprint, record, validate_output
-from .mac_inputs import clone
+from . import cn_font, cover, eden_preset, modkit
+from .common import PRIVATE, digest, stage
+from .fixed import BUILD, LONG_LYRIC, merge_inputs, record
 
 OUT = PRIVATE / "mac/products"
 # Each parent was read back against the JP base, independently of the current work tree.
@@ -35,30 +33,13 @@ class EdanExpansion:
 
 def prepare(variant):
     parent = eden_preset.prepare() if variant == "ensemble" else BUILD / variant / "MOD"
-    _, count, pinned = PRODUCTS[variant]
-    source = validate_output(parent, pinned)
-    require(len(source["packs"]) == count, "fixed selection changed")
-    if not count:
-        return parent
-    rules, doc = localized(variant, source, read(parent / "rules/active.json"))
     live = OUT / variant / "MOD"
-    if (live / "manifest.json").is_file() and read(live / "manifest.json") == doc:
-        # A running Mac host may still be reading this exact overlay.
-        validate_output(live, hashlib.sha256(canonical(doc) + b"\n").hexdigest())
-        return live
+    request = dict(inputs=merge_inputs(), variant=variant, parent=str(parent), live=str(live))
+    result = modkit.call("mac-product-prepare", request)
+    if "mod" in result:
+        return Path(result["mod"])
     with stage(OUT / variant) as out:
-        mod = out / "MOD"
-        clone(parent, mod)
-        require(cn_art.apply(mod) == cn_art.CN_FILES, "wrong Simplified Chinese overlay")
-        require(cn_font.apply(mod) == {str(cn_font.FONTMAP)}, "wrong font overlay")
-        save(mod / "rules/active.json", rules)
-        save(mod / "manifest.json", doc)
-        manifest = digest(mod / "manifest.json")
-        require(validate_output(mod, manifest) == doc, "different published product")
-        save(out / "report.json", dict(parent=pinned, manifest=manifest, upstream=MAC_PIN,
-                                       language=LANGUAGE, extra=count, files=len(doc["files"]),
-                                       rules=doc["rules"], charts=sum(len(row["charts"]) for row
-                                           in read(mod / "catalog/songs.json"))))
+        modkit.call("mac-product-prepare", dict(request, out=str(out), **result))
     return live
 
 
@@ -77,17 +58,9 @@ def localized(variant, source, active, *, expanded=None):
 
 
 def expected(variant):
-    """Recompute the deployment digest without trusting a staged manifest or its report."""
-    _, count, pinned = PRODUCTS[variant]
-    if not count:
-        return pinned
     parent = eden_preset.prepare() if variant == "ensemble" else BUILD / variant / "MOD"
-    require(digest(parent / "manifest.json") == pinned, "unexpected parent manifest")
-    source = read(parent / "manifest.json")
-    active = read(parent / "rules/active.json")
-    require(fingerprint(active) == source["rules"], "parent rules changed")
-    _, doc = localized(variant, source, active)
-    return hashlib.sha256(canonical(doc) + b"\n").hexdigest()
+    return modkit.call("mac-product-expected", dict(
+        inputs=merge_inputs(), variant=variant, parent=str(parent)))["manifest"]
 
 
 if __name__ == "__main__":

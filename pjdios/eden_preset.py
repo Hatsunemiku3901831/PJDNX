@@ -3,8 +3,8 @@
 import csv
 from pathlib import Path
 
-from . import core_audio, fixed, module_assets
-from .common import PRIVATE, PROFILE, digest, require, stage
+from . import fixed, modkit
+from .common import PRIVATE, PROFILE, stage
 from .module_ids import TRIO_LOCK
 
 OUTPUT = PRIVATE / "mac/presets/eden144/MOD"
@@ -15,34 +15,22 @@ MANIFEST = "a5064c0ed0504e514090f70a03c89330d2895b96534e838b9a61bd3e97cad206"
 
 
 def prepare() -> Path:
-    """The consumer checks all payloads before cloning this pinned manifest."""
+    request = dict(inputs=fixed.merge_inputs(), root=str(fixed.MOD))
     if (OUTPUT / "manifest.json").is_file():
-        require(digest(OUTPUT / "manifest.json") == MANIFEST, f"unexpected preset cache: {OUTPUT}")
+        modkit.call("eden-preset-prepare", request)
         return OUTPUT
-    selection = song_selection()
-    voices = core_audio.voice_selection(PARENT, VOICES)
     with stage(OUTPUT.parent) as work:
         out = work / "MOD"
-        fixed.build(selection, out, workers=4)
-        parent, db, added = core_audio.source_set(out, voices, "modules", PARENT)
-        report = core_audio.apply_voices(out, parent, voices, db, added)
-        require(report["manifest"] == MANIFEST, f"Eden 144 manifest mismatch: {report['manifest']}")
+        report = modkit.call("eden-preset-prepare", dict(request, out=str(out)))
+        print(out, report["files"], "payload files", report["manifest"])
     return OUTPUT
 
 
 def packs():
     with (PROFILE / "eden144.tsv").open(encoding="utf-8", newline="") as handle:
-        packs = [dict(row, slot=int(row["slot"])) for row in csv.DictReader(handle, delimiter="\t")]
-    require(len(packs) == 144, "eden144.tsv must select exactly 144 packs")
-    return packs
+        rows = list(csv.DictReader(handle, delimiter="\t"))
+    return modkit.call("eden-preset-packs", dict(rows=rows))["packs"]
 
 
 def song_selection():
-    selected = packs()
-    inputs = [fixed.MOD / "ready/songs" / row["id"] / "pack.json" for row in selected]
-    inputs.extend([module_assets.READY / "pack.json", core_audio.ready(True) / "voices.json"])
-    missing = [path for path in inputs if not path.is_file()]
-    require(not missing, f"Eden 144 缺少 {len(missing)} 份本地素材声明，路径为 {missing}")
-    return dict(
-        format="a1-selection/1", target=fixed.TARGET, purpose=fixed.LAB, packs=selected, assets=MODULES
-    )
+    return modkit.call("eden-preset-song-selection", dict(inputs=fixed.merge_inputs(), root=str(fixed.MOD)))

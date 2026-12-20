@@ -5,8 +5,8 @@ from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from pjdios import (adaptations, cn_art, cn_font, common, cover, eden_preset, features, fixed, geometry, import_charts, import_fields,
-                    module_ids, module_probe, reviewed, rewind_review, score_hooks, voice_selection, xpack)
+from pjdios import (adaptations, cn_art, cn_font, common, core_audio, cover, eden_preset, features, fixed, geometry,
+                    import_charts, import_fields, mac_product, module_ids, module_probe, reviewed, rewind_review, score_hooks, voice_selection, xpack)
 from pjdios.common import ROOT, canonical
 from pjdios.songs import dsc
 from pjdios.module_ids import MAPPING
@@ -38,7 +38,16 @@ def main():
             "MOTION": "ae7aa7bef0d544334d5b0fc8b6f6afda8c302db7018253d9331997f55cd39c06",
             "ARCHIVE_SHA": cn_art.ARCHIVE_SHA, "FONT_SHA": cn_font.FONT_SHA, "EXTRA": "\u200b↗█啰嚕嫲樑阇",
             "EDEN": eden_preset.packs(), "MANIFEST": eden_preset.MANIFEST,
-            "voices": [voice_selection.files(wide) for wide in (False, True)],
+            "voices": [[(pv, file, sha) for pv, tracks in groups.items() for file, sha in tracks]
+                       for groups in (voice_selection.STRICT, voice_selection.ALL)],
+        },
+        "preset": {
+            **{key: getattr(eden_preset, key) for key in ("MODULES", "PARENT", "VOICES")},
+            "SOURCE": core_audio.SOURCE, "PURPOSE": core_audio.PURPOSE,
+            "PRODUCTS": mac_product.PRODUCTS, "MAC_PIN": common.MAC_PIN,
+            "allowed": ["name", "name_en", "name_ro", "name_en2", "vocal_chara_num",
+                        "vocal_disp_name", "vocal_disp_name_en"],
+            "english": [265, "Hibikase", "Resonate"],
         },
         "adapters": {
             **{key: getattr(features, key) for key in ("MODS", "HOOKS", "CONFIG", "PLAY")},

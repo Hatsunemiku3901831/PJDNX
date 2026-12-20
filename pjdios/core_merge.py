@@ -7,6 +7,7 @@ import re
 from collections import Counter, defaultdict
 from pathlib import Path
 
+from . import modkit
 from .common import INDEX, INDEX_HASH, NS, PRIVATE, STEAM, save
 from .eden import PV_LINE, TITLE_KEYS, checked_file, normalized_title
 
@@ -49,19 +50,9 @@ def compare_fields(left: dict, right: dict) -> dict:
 def merge_record(
     base: dict[str, str], incoming: dict[str, str], *, allowed_additions=frozenset(), overrides=None
 ) -> dict[str, str]:
-    """Return an approved in-memory merge; exact old/new pair required for each override."""
-    overrides = {} if overrides is None else overrides
-    out = dict(base)
-    for key, value in incoming.items():
-        if key not in base:
-            if key not in allowed_additions:
-                raise ValueError(f"unapproved new field {key}")
-            out[key] = value
-        elif base[key] != value:
-            if overrides.get(key) != (base[key], value):
-                raise ValueError(f"unapproved conflict {key}")
-            out[key] = value
-    return out
+    return dict(modkit.call("core-merge-merge-record", dict(
+        base=list(base.items()), incoming=list(incoming.items()),
+        allowed_additions=sorted(allowed_additions), overrides=overrides or {}))["record"])
 
 
 def _titles(row):

@@ -1,9 +1,6 @@
 """Reviewed JP 1.0.8 module, costume, customization and preview bindings."""
 
-import hashlib
-
 from . import modkit
-from .common import require
 from .garment_physics import PATHS as PHYSICS
 
 MODULE = "eden-selected-costumes"
@@ -95,51 +92,14 @@ def costume_bindings(song, source):
 
 
 def bind_movie_actor(data, song):
-    """Resolve an existing PV reference only in the build containing its matching assets."""
-    slot = song["slot"]
-    key, role, actor = MOVIE_ACTORS[slot]
-    source, low, _, _ = MAPPING[role]
-    prefix = f"pv_{slot}.performer.{actor}.".encode()
-    old = prefix + f"pv_costume={source}".encode()
-    rows = data.splitlines()
-    require(
-        song["key"] == key
-        and prefix + b"chara=" + role.encode() in rows
-        and rows.count(old) == 1
-        and not any(r.startswith(prefix + b"costume=") for r in rows),
-        f"unreviewed movie actor {slot}",
-    )
-    return data.replace(old, prefix + f"pv_costume={low}".encode(), 1)
+    with modkit.scratch() as tmp:
+        (tmp / "data").write_bytes(data)
+        modkit.call("module-ids-bind-movie-actor", dict(dataPath=str(tmp / "data"), song=song, out=str(tmp / "out")))
+        return (tmp / "out").read_bytes()
 
 
 def update_pv(data, entry):
-    _, pv, _ = entry
-    who, actor, sha = PILOT[entry]
-    require(hashlib.sha256(data).hexdigest() == sha, f"stale PV{pv} database")
-    source, target, modsrc, moddst = MAPPING[who]
-    prefix = f"pv_{pv}.performer.{actor}.".encode()
-    lines = data.splitlines(keepends=True)
-    require(
-        sum(line.rstrip(b"\r\n") == prefix + b"chara=" + who.encode() for line in lines) == 1,
-        "wrong PV actor for module",
-    )
-    modified = []
-    for name in ("costume", "pv_costume"):
-        key = prefix + name.encode() + b"="
-        (index,) = [i for i, s in enumerate(lines) if s.startswith(key)]
-        require(lines[index].rstrip(b"\r\n") == key + str(source).encode(), "unexpected source costume")
-        lines[index] = lines[index].replace(str(source).encode(), str(target).encode())
-        modified.append(index + 1)
-    return (
-        b"".join(lines),
-        {},
-        dict(
-            character=who,
-            index=actor,
-            old=source,
-            new=target,
-            originalModule=modsrc,
-            newModule=moddst,
-            lines=modified,
-        ),
-    )
+    with modkit.scratch() as tmp:
+        (tmp / "data").write_bytes(data)
+        proof = modkit.call("module-ids-update-pv", dict(dataPath=str(tmp / "data"), entry=entry, out=str(tmp / "out")))
+        return (tmp / "out").read_bytes(), {}, proof

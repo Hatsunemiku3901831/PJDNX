@@ -148,7 +148,7 @@ package func validateOutput(_ root: URL, expected: String?, profile: URL) throws
     }
     if try doc["purpose"].text == "static-cover-core-audio-test" {
         try require(doc["coreAudio"]["target"].matches(jpTarget), "alternate track target mismatch")
-        for item in try baseTables["voices"].items[doc.get("assets") == nil ? 0 : 1].items {
+        for item in try voiceFiles(doc.get("assets") != nil) {
             accepted.insert(try "romfs/\(switchRoot)sound/song/" + item.items[1].text)
         }
     }
