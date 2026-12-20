@@ -41,12 +41,8 @@ let songCommands: [String: Operation] = [
         let songs = try discoverSongs(request.url("folder"))
         return ["songs": .array(songs.map { ["pid": .string($0.pid), "pv": .int($0.pv), "song": .fields($0.song)] })]
     },
-    "song-import-inputs": { request in
-        let job = try request.conversion()
-        return ["cover": .string(job.cover.path), "audio": .string(job.audio.path), "end_ticks": .int(job.end)]
-    },
     "song-import-convert": { request in
-        try request.conversion().convert(movie:request.url("movie"), report:request["report"], out:request.output)
+        try request.conversion().convert(media: request.url("media"), movies: request.url("movies"), out: request.output)
     },
     "fixed-safe-file": { try ["role": .string(safeFile($0["path"]))] },
     "fixed-analyze-charts": { request in

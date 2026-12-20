@@ -1,6 +1,5 @@
 """Build a fixed MOD from JP and an explicit inbox, with an optional Eden preset."""
 
-from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 import shutil
@@ -83,24 +82,19 @@ def plan(pending, previous, *, preset="jp"):
 
 
 def prepare(pending, selection, scratch):
-    """Materialize the selected records before the fixed merge reads a single pack."""
-    def convert(row):
-        pid, pv, slot = row["id"], row["original"], row["slot"]
-        print(f"转制 {row['source']}  PV{pv} → PV{slot}", flush=True)
-        try:
-            return pending[pid][1].convert(slot, scratch, selection["moduleBindings"].get(pid))
-        except (OSError, KeyError, ValueError, TypeError) as exc:
-            raise ValueError(f"{row['source']} / PV{pv} 转制失败，{exc}") from exc
-    with ThreadPoolExecutor(max_workers=3) as pool:
-        choices = list(pool.map(convert, selection["songs"]))
     inputs = fixed.merge_inputs()
-    if choices and selection["preset"] == "eden144":
+    if selection["songs"] and selection["preset"] == "eden144":
         inputs["preset"] = str(eden_preset.prepare())
-    labels = {pid: f"{label} PV{item.pv}" for pid, (label, item) in pending.items()}
-    if choices or selection["preset"] == "jp":
+    packages = {pid: dict(folder=str(item.folder), **({"lock": item.lock} if isinstance(item, ReadySong) else {}))
+                for pid, (_, item) in pending.items()}
+    for row in selection["songs"]:
+        print(f"转制 {row['source']}  PV{row['original']} → PV{row['slot']}", flush=True)
+    if selection["songs"] or selection["preset"] == "jp":
         print("校验谱面、视频时间戳和音轨。", flush=True)
-    result = modkit.call("edan-mods-prepare", dict(
-        inputs=inputs, selection=selection, choices=choices, scratch=str(scratch), labels=labels))
+    with song_import.movie_stage(scratch) as movies:
+        result = modkit.call("edan-mods-prepare", dict(
+            inputs=inputs, pending=packages, selection=selection, scratch=str(scratch),
+            media=str(song_import.MEDIA), movies=movies))
     if not result:
         return None
     return EdanExpansion(scratch / "MOD", result["manifest"], tuple(map(tuple, result["additions"])),

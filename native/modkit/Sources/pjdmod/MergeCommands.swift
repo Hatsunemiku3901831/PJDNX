@@ -40,7 +40,7 @@ let mergeCommands: [String: Operation] = [
     },
     "edan-mods-prepare": { request in
         try request.mergeInputs.prepare(request.url("scratch"), selection: request["selection"],
-                                        choices: request["choices"].items, labels: request["labels"].fields)
+                                        pending: request["pending"], media: request.url("media"), movies: request.url("movies"))
     },
     "module-ids-costume-bindings": { request in
         let entries = try request["song"].entryPairs.map { ($0.0, try $0.1.text) }

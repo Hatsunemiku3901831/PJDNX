@@ -15,7 +15,7 @@
 - **观察段** Mac 使用 22 个成绩及歌词观察点完成隔离回放和整合版游戏内预检。iOS 入口另在 macOS Foundation 下验证了实际链接节、简中清单、唯一挂载与离线设置。[联合测试](../../PROJECT/scores/MAC_BINDING.md) · [引导](../../PROJECT/host/MAC_IOS.md)
 - **文件系统** 21 个挂载、559 个目录、13,983 个文件。Mac 离线母版与 WSL 对照逐项吻合。简中 iOS 包内有 920 个 MOD 文件参与挂载，覆盖 18 个原路径，余下 13,063 个文件来自镜像。两个视图均已读遍并对照 SHA-256。[复验](../../PROJECT/host/MAC_VFS.md)
 - **Apple 构建** 原版、双曲、EDAN 已编译、链接、通用开发签名并回读。Mac 已运行三种组合，签名内单 IPA 已通过本机 ZIP64 读回。目标 iPad 的系统、描述文件、安装和实际启动独立验收。[Apple 构建](../../PROJECT/host/MAC_IOS.md) · [Mac 运行](../../PROJECT/host/MAC_RUN.md)
-- **本机安装包** 保留 [108.3 回退包（255 首）](../../private/mac/history/pre-1084/release/PJDIOS-EDAN-MODS.ipa) 和 [108.2 母版（144 首）](../../private/mac/ios/ensemble/PJDIOS-ensemble.ipa)。108.2 和 108.4 的 255 首 IPA 已清理，保留[构建和安装记录](../../PROJECT/host/MAC_IOS.md#1084-整合版交付)。
+- **本机安装包** 108.3 回退包（255 首）和 108.2 母版（144 首）的 IPA 已不在原目录，仍有 [108.3 打包记录](../../private/mac/history/pre-1084/release/package.json) 和 [108.2 回读记录](../../private/mac/layout/ipa-readback.json)。108.2 和 108.4 的 255 首 IPA 已清理，保留[构建和安装记录](../../PROJECT/host/MAC_IOS.md#1084-整合版交付)。
 - **扩展精灵表** 新增第 23 首时使用 13 位组号读取。扩展 ARM64 对象已单独生成，与包含两个新包的签名应用逐节核对，保留普通版。[改写](../../PROJECT/host/MAC_ARM.md#扩展精灵表)
 - **自选与固定组合** [构建入口](../../PROJECT/catalog/BUILD_EDAN.md) 默认使用 JP 和可选自备曲包，空目录启用原版曲库和内置功能。`--preset eden144` 保留原应用标识与固定预设，另由本地标准素材生成。
 - **EDAN 触控** iOS 宿主使用中文齿轮菜单和可编辑的 PS 对称按键，继续由 GameController 处理外设。2026-12-20 起双摇杆不绘制，左右半屏中按键以外的落点即为对应摇杆的中心。已通过 iOS 编译、夹具和回归，并签名原位装到 iPad，三份存档装前装后一致，游戏内效果待核对。[操作与接线](../../PROJECT/host/TOUCH_LAYOUT.md)

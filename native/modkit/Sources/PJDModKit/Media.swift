@@ -87,10 +87,18 @@ private extension Data {
     func box(_ name: String) throws -> Data {
         var offset = 0
         while offset + 8 <= count {
-            let size = try be32(offset)
-            guard size >= 8, offset + size <= count else { throw unexpectedFormat }
+            var size = try be32(offset)
+            let header = size == 1 ? 16 : 8
+            // AVAssetWriter uses an extended mdat size even for short movies.
+            if header == 16 {
+                guard offset + header <= count else { throw unexpectedFormat }
+                let large = withUnsafeBytes { $0.loadUnaligned(fromByteOffset: offset+8, as: UInt64.self).bigEndian }
+                guard large <= count - offset else { throw unexpectedFormat }
+                size = Int(large)
+            }
+            guard size >= header, offset + size <= count else { throw unexpectedFormat }
             let start = startIndex + offset
-            if self[(start+4)..<(start+8)].elementsEqual(name.utf8) { return self[(start+8)..<(start+size)] }
+            if self[(start+4)..<(start+8)].elementsEqual(name.utf8) { return self[(start+header)..<(start+size)] }
             offset += size
         }
         throw unexpectedFormat

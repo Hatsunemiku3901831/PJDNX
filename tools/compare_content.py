@@ -2,13 +2,17 @@
 """构建、逐文件核对或删除一次设备 MOD 对照运行。"""
 
 import argparse
+from fractions import Fraction
+import json
 from pathlib import Path
 import shutil
+import subprocess
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from pjdios import eden_preset, ios
-from pjdios.common import PRIVATE, digest, inventory
+from pjdios import eden_preset, ios, song_import
+from pjdios.common import PRIVATE, canonical, digest, inventory, read, require
+from pjdios.media import FFMPEG, FFPROBE
 from tools import build_edan
 
 INPUTS = PRIVATE / "devmods/inputs"
@@ -22,17 +26,23 @@ def main():
     for command in ("build", "check", "drop"):
         sub = commands.add_parser(command)
         sub.add_argument("name", type=run_path)
+        if command == "build":
+            sub.add_argument("--fresh-movies", action="store_true")
         if command == "check":
+            sub.add_argument("--allow", choices=["movies"])
             sub.add_argument("reference", type=run_path, nargs="?", default="base")
     args = parser.parse_args()
     if args.command == "build":
-        build(args.name)
+        build(args.name, fresh_movies=args.fresh_movies)
     elif args.command == "check":
-        return check(args.name, args.reference)
+        return check(args.name, args.reference, allow=args.allow)
     else:
         if args.name.name.casefold() == "base":
             parser.error("不能删除基准 base")
         shutil.rmtree(args.name)
+        cache = movie_cache(args.name)
+        if cache.is_dir():
+            shutil.rmtree(cache)
 
 
 def run_path(name):
@@ -46,8 +56,14 @@ def files(root):
             for path in sorted(inventory(root), key=str.encode)}
 
 
-def build(run):
+def movie_cache(run):
+    return PRIVATE / "media" / ("devmods-" + run.name)
+
+
+def build(run, *, fresh_movies=False):
     run.mkdir()
+    if fresh_movies:
+        movie_cache(run).mkdir()
     ios.OUT = run
     eden_preset.OUTPUT = run / ROOTS["eden144"]
     for key, folder in ROOTS.items():
@@ -56,6 +72,10 @@ def build(run):
             eden_preset.prepare()
             mod = root
         else:
+            if fresh_movies:
+                # Do not reuse a movie from an earlier combination in this run.
+                song_import.MEDIA = movie_cache(run) / key
+                song_import.MEDIA.mkdir()
             preset = "jp" if key == "jp" else "eden144"
             if preset == "eden144":
                 release = run / key / "release"
@@ -72,26 +92,104 @@ def build(run):
         print(key, len(records), digest(mod / "manifest.json"), flush=True)
 
 
-def check(run, reference):
+def check(run, reference, *, allow=None):
     failed = False
+    errors = []
     for key, folder in ROOTS.items():
-        here, there = files(run / folder), files(reference / folder)
-        if here == there:
-            print(f"PASS {key} {len(here)} files")
-            continue
-        failed = True
+        root, base = run / folder, reference / folder
+        here, there = files(root), files(base)
+        movies = {}
+        if allow == "movies" and key != "eden144" and "MOD/catalog/songs.json" in here:
+            for song in read(root / "MOD/catalog/songs.json"):
+                package = song["key"].split("/")[0]
+                if package.startswith("mods-"):
+                    movies[f"MOD/romfs/rom_switch/rom/movie/pv_{song['slot']:03d}.mp4"] = package
+        different = False
         for path in sorted(here.keys() | there.keys(), key=str.encode):
             if path not in here:
                 reason = "missing"
             elif path not in there:
                 reason = "extra"
+            elif path in movies:
+                try:
+                    check_movie(root / path, base / path, movies[path], errors)
+                except (OSError, ValueError, KeyError, subprocess.CalledProcessError) as exc:
+                    reason = f"movie {exc}"
+                else:
+                    continue
             elif here[path] != there[path]:
-                offset = first_difference(run / folder / path, reference / folder / path)
+                if allow == "movies" and path.endswith(".json"):
+                    if movie_independent(root / path) == movie_independent(base / path):
+                        continue
+                offset = first_difference(root / path, base / path)
                 reason = f"bytes {here[path][0]}/{there[path][0]} first difference at {offset}"
             else:
                 continue
-            print(f"DIFF {key} {path} {reason}")
+            print(f"DIFF {key} {path} {reason}", flush=True)
+            different = failed = True
+        if not different:
+            print(f"PASS {key} {len(here)} files", flush=True)
+    if errors:
+        for value, channel, path, index in sorted(errors, reverse=True)[:3]:
+            print(f"{path} frame {index} {channel} MAE {value:.8f}", file=sys.stderr)
     return int(failed)
+
+
+def movie_independent(path):
+    def normalize(item, parent=None):
+        if isinstance(item, list):
+            return [normalize(value) for value in item]
+        if not isinstance(item, dict):
+            return item
+        clean = {}
+        for key, value in item.items():
+            if key in ("movie_sha256", "lock") or (parent == "video" and key == "profile"):
+                continue
+            if path.name == "manifest.json" and (parent, key) in (("extension", "selection"), ("apple", "parent")):
+                continue
+            if parent == "files" and (key.endswith(".mp4") or key == "catalog/songs.json"):
+                continue
+            clean[key] = normalize(value, key)
+        return clean
+
+    data = read(path)
+    if path.name == "verified.json":
+        data.pop("manifest", None)
+    return canonical(normalize(data))
+
+
+def check_movie(path, reference, package, errors):
+    from PIL import Image, ImageChops, ImageStat
+
+    probe = [FFPROBE, "-v", "error", "-of", "json", "-show_entries"]
+    fields = "stream=codec_type,codec_name,pix_fmt,width,height,avg_frame_rate,time_base,nb_frames:frame=pts"
+    info = json.loads(subprocess.check_output([*probe, fields, path]))
+    require(len(info["streams"]) == 1, "stream count")
+    video = info["streams"][0]
+    for name, expected in (("codec_type", "video"), ("codec_name", "h264"), ("pix_fmt", "yuv420p"),
+                           ("width", 1280), ("height", 720), ("avg_frame_rate", "30/1")):
+        require(video.get(name) == expected, f"{name} {video.get(name)}")
+    old = json.loads(subprocess.check_output([*probe, "stream=nb_frames", reference]))
+    count = int(old["streams"][0]["nb_frames"])
+    require(int(video["nb_frames"]) == len(info["frames"]) == count, "frame count")
+    scale = Fraction(video["time_base"])
+    for i, frame in enumerate(info["frames"]):
+        delta = abs(30 * frame["pts"] * scale.numerator - i * scale.denominator)
+        require(delta * 1_000_000 <= 30 * scale.denominator, f"frame {i} PTS")
+    with Image.open(PRIVATE / "media/mods" / package / "preview.png") as png:
+        preview = png.convert("RGB")
+    samples = []
+    for index in (0, count // 2, count - 1):
+        # Seek halfway between frames to avoid rounding past the target PTS.
+        seek = f"{max(0, index - 0.5) / 30:.9f}"
+        raw = subprocess.check_output([FFMPEG, "-v", "error", "-nostdin", "-xerror", "-ss", seek, "-i", path,
+                                       "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"])
+        frame = Image.frombytes("RGB", (1280, 720), raw)
+        means = ImageStat.Stat(ImageChops.difference(preview, frame)).mean
+        samples.extend((value, channel, path, index) for channel, value in zip("RGB", means, strict=True))
+    errors.extend(samples)
+    maximum, channel, _, index = max(samples)
+    require(maximum <= 2.0, f"frame {index} {channel} MAE {maximum:.8f}")
 
 
 def first_difference(left, right):

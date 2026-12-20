@@ -194,10 +194,10 @@ test_songs.DscTests.test_opaque_color_clear_and_native_reader_limit	A	S3	keep	PJ
 test_songs.DscTests.test_reject_broken_scripts_at_offset	A	S3	keep	PJDModKitTests.DSCTests/rejectBrokenScriptsAtOffset()
 test_songs.DscTests.test_review_unobserved_target_and_lyric	A	S3	keep	PJDModKitTests.DSCTests/reviewUnobservedTargetAndLyric()
 test_songs.DscTests.test_timestamps_and_mismatch	A	S3	keep	PJDModKitTests.DSCTests/timestampsAndMismatch()
-test_static_movie.StaticTests.test_bad_archive	A	S9	keep	-
-test_static_movie.StaticTests.test_duration_ceil	A	S9	keep	-
-test_static_movie.StaticTests.test_failure_does_not_stage	A	S9	keep	-
-test_static_movie.StaticTests.test_generated_fixture	A	S9	keep	-
+test_static_movie.StaticTests.test_bad_archive	A	S9	keep	PJDModKitTests.StaticMovieTests/badArchive()
+test_static_movie.StaticTests.test_duration_ceil	A	S9	keep	PJDModKitTests.MediaTests/frames()
+test_static_movie.StaticTests.test_failure_does_not_stage	A	S9	keep	PJDModKitTests.StaticMovieTests/failureDoesNotStage()
+test_static_movie.StaticTests.test_generated_fixture	A	S9	gone	PJDModKitTests.StaticMovieTests/generatedFixture()
 test_transfer.LocalTransfer.test_archive_and_extracted_verification	C	-	keep	-
 test_transfer.LocalTransfer.test_missing_member_and_bad_digest	C	-	keep	-
 test_transfer.LocalTransfer.test_old_product_or_missing_group_is_not_a_verified_copy	C	-	keep	-

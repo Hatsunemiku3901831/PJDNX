@@ -1,11 +1,24 @@
 """Import ordinary DML song folders into the fixed song-pack format."""
 
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from . import modkit
-from .common import PRIVATE, digest, read, stage
-from .static_movie import prepare
+from .common import PRIVATE, stage
+
+MEDIA = PRIVATE / "media/mods"
+
+
+@contextmanager
+def movie_stage(root):
+    with TemporaryDirectory(dir=root) as folder:
+        yield folder
+        for result in Path(folder).iterdir():
+            with stage(MEDIA / result.name) as out:
+                for file in result.iterdir():
+                    file.rename(out / file.name)
 
 
 def _sources(folder):
@@ -30,19 +43,7 @@ def discover(folder: Path) -> list[DmlSong]:
 
 
 def _convert(item: DmlSong, slot: int, root: Path, bindings) -> dict:
-    pid, root = item.pid, Path(root)
-    request = dict(folder=str(item.folder), pv=item.pv, slot=slot, root=str(root), bindings=bindings or {})
-    inputs = modkit.call("song-import-inputs", request)
-    cover_path, audio, end = Path(inputs["cover"]), Path(inputs["audio"]), inputs["end_ticks"]
-    media = PRIVATE / "media/mods" / pid
-    movie = media / "movie.mp4"
-    # Reuse only the exact same still, audio and chart duration. load_pack
-    # independently decodes and checks the staged file before accepting it.
-    cached = media / "report.json"
-    report = read(cached) if cached.is_file() else {}
-    if not (report.get("end_ticks") == end and report.get("cover_sha256") == digest(cover_path)
-            and report.get("ogg_sha256") == digest(audio) and movie.is_file()
-            and report.get("movie_sha256") == digest(movie)):
-        report = prepare(cover_path, audio, end, media, repeat_still=True)
-    with stage(root / "ready/songs" / pid) as out:
-        return modkit.call("song-import-convert", dict(request, movie=str(movie), report=report, out=str(out)))
+    with stage(root / "ready/songs" / item.pid) as out, movie_stage(root) as movies:
+        return modkit.call("song-import-convert", dict(
+            folder=str(item.folder), pv=item.pv, slot=slot, root=str(root), bindings=bindings or {},
+            out=str(out), media=str(MEDIA), movies=movies))

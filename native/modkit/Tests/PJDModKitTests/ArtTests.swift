@@ -6,7 +6,7 @@ private func pixels(_ sample: [UInt8], _ count: Int) -> Data {
     Data(Array(repeating: sample, count: count).joined())
 }
 
-private func rectangle(_ tex: Int, _ x: Int, _ y: Int, _ w: Int, _ h: Int,
+func rectangle(_ tex: Int, _ x: Int, _ y: Int, _ w: Int, _ h: Int,
                        _ tw: Int, _ th: Int, bad: Bool = false) -> Data {
     let values = [Float(x)/Float(tw), Float(y)/Float(th), bad ? 0.5 : Float(x+w)/Float(tw),
                   Float(y+h)/Float(th), Float(x), Float(y), Float(w), Float(h)]

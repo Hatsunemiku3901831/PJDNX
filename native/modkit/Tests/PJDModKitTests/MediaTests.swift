@@ -27,7 +27,7 @@ struct MediaTests {
 }
 
 // One second of synthetic stereo 440 Hz sine at 16384 Hz.
-private let sine = Data(base64Encoded: """
+let sine = Data(base64Encoded: """
 T2dnUwACAAAAAAAAAABEwNaMAAAAAJfYiJ4BHgF2b3JiaXMAAAAAAgBAAAAAAAAAAAAAAAAAAAC7AU9nZ1MAAAAAAAAAAAAARMDW
 jAEAAADq+j6PDjv///////////////+7A3ZvcmJpcwwAAABMYXZmNjMuMS4xMDIBAAAAGwAAAGVuY29kZXI9TGF2YzYzLjEuMTAy
 IHZvcmJpcwEFdm9yYmlzHEJDVgIAEAAAhHSaWaoBIsxAhoHQkJUAAAIAAGCEIgwxIDRkJQAAEAAAIIaSg2hCa8435zholoOmUmxO

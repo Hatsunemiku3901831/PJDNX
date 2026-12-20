@@ -54,6 +54,7 @@ def main():
             "MAIN_SHA": score_hooks.MAIN_SHA,
         },
         "thumbnail_group": 3915, "eden_entries": 32812,
+        "moviePurpose": "static cover test; original video not converted",
         "duration_policy": "ceil(max(chart ticks/100000, OGG duration)*30)/30; extends by less than one frame",
         "cover": {key: getattr(cover, key) for key in (
             "DB_SHA", "TMB_SHA", "SET_CAPACITY", "WIDE_CAPACITY", "TEXTURE", "TILES_PER_PAGE",
