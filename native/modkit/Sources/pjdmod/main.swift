@@ -29,7 +29,7 @@ let primitives: [String: Operation] = [
 ]
 
 let operations = Dictionary(uniqueKeysWithValues:
-    [primitives, catalogCommands, chartCommands, mediaCommands, artCommands].flatMap { $0 })
+    [primitives, catalogCommands, chartCommands, mediaCommands, artCommands, songCommands].flatMap { $0 })
 
 do {
     let name = CommandLine.arguments.dropFirst().first ?? ""

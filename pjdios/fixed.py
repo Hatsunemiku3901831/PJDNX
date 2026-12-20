@@ -7,8 +7,7 @@ import shutil
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from . import features, xpack
-from .adaptations import BY_PACK
+from . import features, modkit
 from .common import (
     DLC,
     INDEX,
@@ -27,7 +26,6 @@ from .common import (
     save,
     stage,
 )
-from .geometry import GEOMETRY, NOTICE, REVISIONS
 from .module_ids import (
     MODULE,
     MOVIE_ACTORS,
@@ -39,9 +37,7 @@ from .module_ids import (
     TRIO_LOCK,
     bind_movie_actor,
 )
-from .reviewed import CONTROLS, HEADER, MODE, POLICY, REWIND
-from .songs import extract_song, inspect_dsc, merge_catalog, reserved_ids
-from .songs.catalog import _parse, alternate_files, disabled_script
+from .songs import merge_catalog, reserved_ids
 
 MOD = PRIVATE / "MOD"
 BUILD = PRIVATE / "products"
@@ -165,214 +161,36 @@ def validate_output(root, expected=None):
 
 
 def analyze_charts(song, blobs, name, *, long_lyrics=False, geometry=False, controls=False):
-    lyrics = set()
-    pack_id = name.split("/", 1)[0]
-    x_cover = BY_PACK.get(pack_id) == xpack.X_COVER
-    reviewed_time = POLICY.get(pack_id) == REWIND
-    limit = 255 if long_lyrics else 75
-    for key, text in song.items():
-        if key.startswith("lyric."):
-            require(re.fullmatch(r"lyric\.[0-9]{3}", key), f"{name}: non-canonical lyric {key}")
-            index = int(key.split(".")[1])
-            require(
-                index < 150 and len(text.encode()) <= limit,
-                f"{name}: JP lyric {index} exceeds the original index or byte limit",
-            )
-            lyrics.add(index)
-    charts = {}
-    for key, ref in song.items():
-        if not key.endswith(".script_file_name") or disabled_script(song, key):
-            continue
-        stem = key.removesuffix("script_file_name")
-        declared = int(song[stem + "script_format"], 16)
-        data = blobs[ref].read_bytes()
-        if pack_id.startswith("mods-"):
-            from .import_charts import inspect_import
-            info = inspect_import(data, declared, source=f"{name}/{ref}")
-        else:
-            info = inspect_dsc(
-                data, declared, source=f"{name}/{ref}", movie_only=True, reviewed_time=reviewed_time
-            )
-        revision = hashlib.sha256(data).hexdigest()
-        if x_cover:
-            require(revision in xpack.REVISIONS, f"{name}: X chart not in the reviewed output set")
-        if controls:
-            require(revision in CONTROLS, f"{name}: unreviewed control revision")
-        if geometry:
-            require(revision in REVISIONS, f"{name}: unknown geometry revision")
-        # Explicit offline-only sample exception, never substitute a different DSC header.
-        require(
-            all(
-                s.endswith(": " + MISMATCH)
-                or s in info.get("approved_reviews", ())
-                or (geometry and s.endswith(": " + NOTICE))
-                or (controls and s.endswith(": " + CONTROLS[revision]))
-                or (x_cover and s.rsplit(": ", 1)[-1] in xpack.REVIEW)
-                for s in info["review"]
-            ),
-            f"{name} {ref}: {info['review']}",
-        )
-        require(not (set(info["lyric_ids"]) - lyrics), f"unresolved lyrics: {ref}")
-        charts[ref] = {
-            k: info[k]
-            for k in ("header", "declared_format", "targets", "music_ticks", "movie_ticks", "end_ticks")
-        }
-        charts[ref].update(
-            difficulty=key.split(".")[1],
-            edition=int(song[stem + "edition"]),
-            revision=revision,
-            review=bool(info["review"]),
-        )
-    # Every difficulty retains its own timeline. A single still cover can outlast the
-    # longest chart, and does not impose an invented common cue on shorter charts.
-    require(charts, f"{name}: no active chart")
-    return charts
+    with modkit.scratch() as tmp:
+        paths = {}
+        for i, (key, file) in enumerate(blobs.items()):
+            if not isinstance(file, Path):
+                data = file.read_bytes()
+                file = tmp / str(i)
+                file.write_bytes(data)
+            paths[key] = str(file)
+        result = modkit.call("fixed-analyze-charts", dict(
+            song=list(song.items()), blobs=paths, name=name, long_lyrics=long_lyrics, geometry=geometry, controls=controls))
+        return dict(result["charts"])
 
 
 def audio_info(song, files):
-    from .media import _audio
-
-    return {
-        name: {"sha256": digest(files[name]), "duration": str(_audio(files[name]))}
-        for name in alternate_files(song)
-    }
+    paths = {key: str(path) for key, path in files.items()}
+    return dict(modkit.call("fixed-audio-info", dict(song=song, files=paths))["alternates"])
 
 
 def safe_file(path):
-    require(
-        isinstance(path, str) and re.fullmatch(r"[a-z]+/[a-z0-9_][a-z0-9_-]*\.[a-z0-9]+", path),
-        f"unsafe path {path!r}",
-    )
-    role, name = path.split("/")
-    require(
-        role in ALLOWED and name.endswith(ALLOWED[role][0]) and not Path(name).is_reserved(),
-        f"unsupported content: {path}",
-    )
-    return role
+    return modkit.call("fixed-safe-file", dict(path=path))["role"]
 
 
 def load_pack(root, choice, *, bindings=None):
-    pid = choice["id"]
-    require(ID.fullmatch(pid) and set(choice) == {"id", "slot", "lock"}, f"invalid selection {pid}")
-    for folder in (root, root / "ready", root / "ready/songs"):
-        check_plain(folder)
-    path = root / "ready/songs" / pid
-    found = set(inventory(path))
-    meta = {n + ".json" for n in ("pack", "songs", "files")}
-    require(
-        meta <= found and all((path / n).stat().st_size <= 2**20 for n in meta),
-        f"{pid}: missing or oversized declaration",
-    )
-    docs = {n: read(path / n) for n in meta}
-    require(fingerprint(docs) == choice["lock"], f"{pid}: content declaration differs from selection")
-    pack, rows, files = (docs[n + ".json"] for n in ("pack", "songs", "files"))
-    require(
-        pack["format"] == "a1-song-pack/1"
-        and pack["target"] == TARGET
-        and pack["id"] == pid
-        and pack["version"]
-        and SHA.fullmatch(pack["sourceSha256"])
-        and pack["dependencies"] == []
-        and pack["purpose"] == "static-cover-test",
-        f"{pid}: incompatible package or dependencies",
-    )
-    require(len(rows) == 1, f"{pid}: expected one song in this version of the packer")
-    item = rows[0]
-    require(
-        found == meta | set(files)
-        and set(files) == set(item["resources"].values())
-        and len(files) == len(item["resources"]),
-        f"{pid}: file set differs",
-    )
-    for name, declaration in files.items():
-        kind = safe_file(name)
-        file = path / name
-        require(
-            0 < file.stat().st_size <= ALLOWED[kind][1]
-            and declaration == {"role": kind, **record(file)},
-            f"{pid}: bad file {name}",
-        )
-    blobs = {ref: path / name for ref, name in item["resources"].items()}
-    pv, slot = item["original"], choice["slot"]
-    require(type(slot) is int and 1 <= slot <= 999, f"{pid}: experimental JP slot {slot}")
-    data = blobs["db"].read_bytes()
-    parts, refs = extract_song(data, pv, slot, source=pid, bindings=bindings)
-    parsed = _parse(data, pid)[0]
-    require(set(parsed) == {pv}, f"{pid}: unrelated database content")
-    song = parsed[pv]
-    fixed_costumes = {k for k in song if k.endswith(".costume")}
-    if BY_PACK.get(pid) == MODULE:
-        require(fixed_costumes, f"{pid}: missing module binding")
-    else:
-        require(fixed_costumes.issubset(bindings or {}), f"{pid}: missing module binding")
-    alts = alternate_files(song)
-    wide = any(k.startswith("lyric.") and len(v.encode()) > 75 for k, v in song.items())
-    geometry = GEOMETRY in pack["requires"]
-    special = ([LONG_LYRIC] if wide else []) + ([GEOMETRY] if geometry else [])
-    if pid in POLICY:
-        special.append(POLICY[pid])
-    if pid in BY_PACK:
-        extra = pack["adaptation"]
-        require(
-            extra["method"] == BY_PACK[pid]
-            and extra["source"] == pack["sourceSha256"]
-            and extra["pv"] == pv
-            and digest(blobs["db"]) == extra["part"]
-            and all(digest(blobs[k]) == sha for k, sha in extra["replacement"].items()),
-            "bad adaptation proof",
-        )
-        special.append(extra["method"])
-    else:
-        require("adaptation" not in pack, "unknown source transformation")
-    require(
-        pack["requires"] == CAPABILITIES + (["another-song"] if alts else []) + special,
-        f"{pid}: unimplemented capability",
-    )
-    require(set(blobs) == set(refs) | {"db", "cover", "thumbs"}, f"{pid}: missing or extra reference")
-    roles = {
-        "db": "database",
-        "cover": "art",
-        "thumbs": "art",
-        song["song_file_name"]: "audio",
-        song["movie_file_name"]: "movie",
-    }
-    roles.update({ref: "audio" for ref in alts})
-    require(
-        all(safe_file(item["resources"][r]) == roles.get(r, "charts") for r in blobs),
-        f"{pid}: file role conflict",
-    )
-    require(item.get("alternates", {}) == audio_info(song, blobs), f"{pid}: alternate fingerprint")
-    charts = analyze_charts(
-        song, blobs, pid, long_lyrics=wide, geometry=geometry, controls=POLICY.get(pid) in (HEADER, MODE)
-    )
-    require(charts == item["charts"] and item["title"] == song["song_name"], f"{pid}: chart metadata")
-    from .media import verify
-
-    report = verify(
-        blobs[song["movie_file_name"]],
-        blobs[song["song_file_name"]],
-        max(c["end_ticks"] for c in charts.values()),
-    )
-    require(item["media"] == report, f"{pid}: media fingerprint changed")
-    logical = {ref: "rom_switch/" + dest for ref, dest in refs.items()}
-    catalog = {
-        "key": f"{pid}/pv-{pv}",
-        "title": song["song_name"],
-        "slot": slot,
-        "charts": charts,
-        "resources": logical,
-        "background": "static-cover-test",
-    }
-    if alts:
-        catalog["alternates"] = item["alternates"]
-    if special:
-        catalog["requires"] = special
-    return (
-        parts,
-        catalog,
-        {dst: (blobs[ref], files[item["resources"][ref]]["sha256"]) for ref, dst in logical.items()},
-        (pv, slot, blobs["cover"].read_bytes(), blobs["thumbs"].read_bytes()),
-    )
+    with modkit.scratch() as tmp:
+        result = modkit.call("fixed-load-pack", dict(
+            root=str(root), choice=choice, bindings=bindings or {}, partPath=str(tmp / "part"),
+            coverPath=str(tmp / "cover"), thumbsPath=str(tmp / "thumbs")))
+        paths = {key: (Path(file), sha) for key, (file, sha) in result["resources"].items()}
+        art = result["pv"], result["slot"], (tmp / "cover").read_bytes(), (tmp / "thumbs").read_bytes()
+        return (tmp / "part").read_bytes(), result["catalog"], paths, art
 
 
 def validate_base():

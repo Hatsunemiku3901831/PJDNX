@@ -44,7 +44,7 @@ test_f2nd.F2ndEffects.test_bind_zero_based_event_to_one_based_bank	C	-	keep	-
 test_f2nd.F2ndEffects.test_unresolved_or_incomplete_sound_is_not_accepted	C	-	keep	-
 test_features.FunctionalMods.test_eden_archive_headers_match_the_locked_preset	A	S2	keep	PJDModKitTests.CatalogTests/edenArchiveHeadersMatchTheLockedPreset()
 test_features.FunctionalMods.test_ensemble_presentation_and_controls	B	-	keep	-
-test_features.FunctionalMods.test_function_mod_dependencies_do_not_load_plugins	A	S6	keep	-
+test_features.FunctionalMods.test_function_mod_dependencies_do_not_load_plugins	A	S6	keep	PJDModKitTests.SongTests/functionModDependenciesDoNotLoadPlugins()
 test_features.FunctionalMods.test_jp_plan_uses_only_explicit_songs	A	S7	keep	-
 test_features.FunctionalMods.test_module_previews_count_once_per_product	A	S7	keep	-
 test_features.FunctionalMods.test_optional_preset_has_no_payload	A	S8	keep	-
@@ -54,7 +54,7 @@ test_features.FunctionalMods.test_short_lyrics_do_not_disable_host_features	A	S7
 test_features.FunctionalMods.test_source_ids_and_character_scoped_costumes	A	S7	keep	-
 test_features.NativeFrameClock.test_fractional_animation_and_logic_ticks	B	-	keep	-
 test_fixed.FixedTests.test_alternate_paths	A	S2	keep	PJDModKitTests.CatalogTests/alternatePaths()
-test_fixed.FixedTests.test_damaged_declarations_and_paths	A	S6	keep	-
+test_fixed.FixedTests.test_damaged_declarations_and_paths	A	S6	keep	PJDModKitTests.SongTests/damagedDeclarationsAndPaths()
 test_fixed.FixedTests.test_diagnostics_have_local_scope_only_when_owner_known	C	-	keep	-
 test_fixed.FixedTests.test_inactive_metadata_rekeyed_without_materializing_ghost_dsc	A	S2	keep	PJDModKitTests.CatalogTests/inactiveMetadataRekeyedWithoutMaterializingGhostDsc()
 test_fixed.FixedTests.test_invalid_selections_fail_without_overwriting	A	S8	keep	-
@@ -204,7 +204,7 @@ test_transfer.LocalTransfer.test_old_product_or_missing_group_is_not_a_verified_
 test_transfer.LocalTransfer.test_reject_case_alias	C	-	keep	-
 test_windows_integration.WindowsScope.test_byte_sorted_tables_and_archives	A	S5	keep	PJDModKitTests.ModuleDataTests/byteSortedTablesAndArchives()
 test_windows_integration.WindowsScope.test_conflict_source_scope	C	-	keep	-
-test_windows_integration.WindowsScope.test_no_silently_wider_limits	A	S6	keep	-
+test_windows_integration.WindowsScope.test_no_silently_wider_limits	A	S6	keep	PJDModKitTests.SongTests/noSilentlyWiderLimits()
 test_windows_integration.WindowsScope.test_only_core_dependencies	C	-	keep	-
 test_windows_integration.WindowsScope.test_preserve_blank_strings	C	-	keep	-
 test_windows_integration.WindowsScope.test_restore_sprite_chart	C	-	keep	-

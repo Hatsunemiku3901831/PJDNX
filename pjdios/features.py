@@ -6,6 +6,7 @@ import inspect
 import re
 from pathlib import Path
 
+from . import modkit
 from .common import PROFILE, ROOT, TITLE, VERSION, canonical, read, require
 from .inputs import builds
 
@@ -209,19 +210,8 @@ CONFIG = dict(format="pjdios-features/1", target=dict(title=TITLE, version=VERSI
 
 
 def dependency(name):
-    require(isinstance(name, str), f"无效的 DML 依赖 {name}")
-    for key, doc in AVAILABLE.items():
-        for provided, version in doc["provides"].items():
-            if name in (provided, f"{provided} {version}"):
-                require(provided in MODS, f"DML 依赖 {name} 由未启用的插件 {key} 提供")
-                return
-    raise ValueError(f"未知 DML 依赖 {name}，现有插件 {', '.join(DEFAULT.active)}")
+    modkit.call("features-dependency", dict(name=name, enabled=sorted(MODS)))
 
 
 def dll_message(names, package):
-    candidates = {re.sub(r"[^a-z0-9]", "", Path(n).stem.lower()) for n in [*names, package]}
-    for key, doc in AVAILABLE.items():
-        if any(re.sub(r"[^a-z0-9]", "", alias.lower()) in candidates for alias in doc["replaces"]):
-            status = "已启用" if key in DEFAULT.active else "未启用"
-            return f"{package} 含 PC 插件 {names}，由内置 {key} 替代（{status}），请移出 MODS"
-    return f"{package} 含 PC 插件 {names}，没有已登记的原生替代，请移出 MODS"
+    return modkit.call("features-dll-message", dict(names=names, package=package))["message"]

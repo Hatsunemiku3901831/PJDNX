@@ -66,9 +66,7 @@ package enum JSON: ExpressibleByDictionaryLiteral {
         case .int(let n): bytes.append(contentsOf: String(n).utf8)
         case .float(let n):
             guard n.isFinite else { throw ModKitError("Out of range float values are not JSON compliant") }
-            var repr = String(n)
-            if repr.hasSuffix("e+15") { repr = String(format: "%.1f", n) }
-            bytes.append(contentsOf: repr.utf8)
+            bytes.append(contentsOf: pythonString.utf8)
         case .bool(let b): bytes.append(contentsOf: String(b).utf8)
         case .null: bytes.append(contentsOf: "null".utf8)
         }
@@ -229,5 +227,54 @@ extension JSON {
 
     package var fields: [String: String] {
         get throws { try Dictionary(uniqueKeysWithValues: pairs.map { ($0.0, try $0.1.text) }) }
+    }
+}
+
+extension JSON {
+    package func get(_ key: String) -> JSON? {
+        guard case .object(let pairs) = self else { return nil }
+        return pairs.first { $0.0.utf8.elementsEqual(key.utf8) }?.1
+    }
+
+    package var strings: [String] {
+        get throws { try items.map { try $0.text } }
+    }
+
+    package static func strings(_ values: [String]) -> JSON { .array(values.map(JSON.string)) }
+
+    package static func fields(_ values: [String: String]) -> JSON {
+        .object(values.map { ($0.key, .string($0.value)) })
+    }
+
+    var truth: Bool {
+        switch self {
+        case .bool(let value): return value
+        case .null: return false
+        case .int(let n): return n != 0
+        case .float(let n): return n != 0
+        case .string(let s): return !s.isEmpty
+        case .array(let a): return !a.isEmpty
+        case .object(let pairs): return !pairs.isEmpty
+        }
+    }
+
+    package var pythonString: String {
+        switch self {
+        case .string(let s): return s
+        case .int(let n): return String(n)
+        case .float(let n):
+            let text = String(n)
+            return text.hasSuffix("e+15") ? String(format: "%.1f", n) : text
+        case .bool(let b): return b ? "True" : "False"
+        case .null: return "None"
+        case .array(let a): return "[" + a.map(\.pythonRepr).joined(separator: ", ") + "]"
+        case .object(let pairs):
+            return "{" + pairs.map { repr($0.0) + ": " + $0.1.pythonRepr }.joined(separator: ", ") + "}"
+        }
+    }
+
+    var pythonRepr: String {
+        if case .string(let s) = self { return repr(s) }
+        return pythonString
     }
 }

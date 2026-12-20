@@ -44,10 +44,9 @@ let catalogCommands: [String: Operation] = [
         return [:]
     },
     "catalog-extract-song": { request in
-        let mapping = try request["bindings"].pairs.map { ($0.0, try $0.1["costume"].integer) }
         let (data, refs) = try extractSong(request.bytes("data"), request["original_id"].pvID,
                                           request["runtime_id"].pvID, source: request["source"].text,
-                                          bindings: Dictionary(uniqueKeysWithValues: mapping))
+                                          bindings: request.bindings)
         try data.write(to: request.output)
         return ["refs": .object(refs.map { ($0.key, .string($0.value)) })]
     },
