@@ -195,3 +195,39 @@ private struct JSONReader {
         throw invalid
     }
 }
+
+package let tables = try! JSON.parse(Data(tablesJSON.utf8), name: "tables")
+
+extension JSON {
+    package var integer: Int {
+        get throws {
+            guard case .int(let n) = self else { throw ModKitError("expected integer") }
+            return n
+        }
+    }
+
+    package var boolean: Bool {
+        get throws {
+            guard case .bool(let b) = self else { throw ModKitError("expected boolean") }
+            return b
+        }
+    }
+
+    package var items: [JSON] {
+        get throws {
+            guard case .array(let a) = self else { throw ModKitError("expected array") }
+            return a
+        }
+    }
+
+    package var pairs: [(String, JSON)] {
+        get throws {
+            guard case .object(let fields) = self else { throw ModKitError("expected object") }
+            return fields
+        }
+    }
+
+    package var fields: [String: String] {
+        get throws { try Dictionary(uniqueKeysWithValues: pairs.map { ($0.0, try $0.1.text) }) }
+    }
+}

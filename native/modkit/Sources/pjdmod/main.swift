@@ -30,7 +30,7 @@ let operations: [String: Operation] = [
 
 do {
     let name = CommandLine.arguments.dropFirst().first ?? ""
-    guard let operation = operations[name] else { throw ModKitError("unknown operation \(name)") }
+    guard let operation = operations[name] ?? catalogCommands[name] else { throw ModKitError("unknown operation \(name)") }
     let input = FileHandle.standardInput.readDataToEndOfFile()
     let request: JSON = input.isEmpty ? [:] : try JSON.parse(input, name: "stdin")
     try FileHandle.standardOutput.write(operation(request).canonical())
