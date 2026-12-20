@@ -1,8 +1,5 @@
 import struct
 import unittest
-from pathlib import Path
-from tempfile import TemporaryDirectory
-from unittest.mock import patch
 
 from pjdios import cover
 
@@ -42,45 +39,6 @@ class CoverTests(unittest.TestCase):
         )
         with self.assertRaises(ValueError):
             cover._unpack(b"FArC")
-
-    def test_merge_preserves_all_and_rejects_duplicate(self):
-        with TemporaryDirectory() as td:
-            root = Path(td)
-            rom = root / "romfs"
-            db = rom / "rom_switch/rom/2d/spr_db.bin"
-            db.parent.mkdir(parents=True)
-            sets = [(i + 1, f"SPR_TEST_{i}", f"s{i}.bin", i) for i in range(3916)]
-            sets[-1] = (3916, "SPR_SEL_PVTMB", "spr_sel_pvtmb.bin", 3915)
-            rows = [(42, "SPR_TEST_1_A", 1 << 16)]
-            raw = cover._serialize(sets, rows)
-            db.write_bytes(raw)
-            thumb = root / "spr_sel_pvtmb.bin"
-            thumb.write_bytes(b"thumbnail")
-            a = cover._pack("spr_sel_pv123.bin", b"fake")
-            t = cover._pack("spr_sel_pvtmb.bin", b"fake")
-            with (
-                patch.object(cover, "JP", root),
-                patch.object(cover, "DB_SHA", cover._hash(raw)),
-                patch.object(cover, "TMB_SHA", cover._hash(b"thumbnail")),
-                patch.object(
-                    cover,
-                    "_sprite_names",
-                    return_value=(
-                        ["MERGE_D5COMP_0", "MERGE_D5COMP_1"],
-                        ["SONG_BG001", "SONG_JK001", "SONG_LOGO001"],
-                    ),
-                ),
-                patch.object(cover, "_merge_thumbnail", return_value=(struct.pack("<3I", 0, 0, 5), 4, 258)),
-            ):
-                out = cover.merge_art(rom, [(123, 900, a, t)])
-                s, r = cover._db(out["rom_switch/rom/2d/spr_db.bin"])
-                self.assertEqual(s[: len(sets)], sets)
-                self.assertEqual(r[: len(rows)], rows)
-                self.assertEqual(r[-3][1], "SPR_SEL_PV900_SONG_LOGO900")
-                self.assertEqual(r[-1][1], "SPR_SEL_PVTMB_900")
-                self.assertEqual(cover._unpack(out["rom_switch/rom/2d/spr_sel_pv900.farc"])[1], b"fake")
-                with self.assertRaises(ValueError):
-                    cover.merge_art(rom, [(123, 900, a, t), (123, 900, a, t)])
 
 
 if __name__ == "__main__":

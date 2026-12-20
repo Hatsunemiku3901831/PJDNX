@@ -4,7 +4,7 @@ import zlib
 
 typealias Operation = (JSON) throws -> JSON
 
-let operations: [String: Operation] = [
+let primitives: [String: Operation] = [
     "version": { _ in ["tables": .string(tablesDigest), "zlib": .string(String(cString: zlibVersion()))] },
     "json-canonical": { request in
         try JSON.read(request["in"].text).save(request["out"].text)
@@ -28,9 +28,12 @@ let operations: [String: Operation] = [
     "toml": { try ["value": toml($0.input)] },
 ]
 
+let operations = Dictionary(uniqueKeysWithValues:
+    [primitives, catalogCommands, chartCommands, mediaCommands, artCommands].flatMap { $0 })
+
 do {
     let name = CommandLine.arguments.dropFirst().first ?? ""
-    guard let operation = operations[name] ?? catalogCommands[name] ?? chartCommands[name] ?? mediaCommands[name] else { throw ModKitError("unknown operation \(name)") }
+    guard let operation = operations[name] else { throw ModKitError("unknown operation \(name)") }
     let input = FileHandle.standardInput.readDataToEndOfFile()
     let request: JSON = input.isEmpty ? [:] : try JSON.parse(input, name: "stdin")
     try FileHandle.standardOutput.write(operation(request).canonical())

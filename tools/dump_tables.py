@@ -5,7 +5,7 @@ from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from pjdios import geometry, import_charts, rewind_review
+from pjdios import cover, geometry, import_charts, rewind_review
 from pjdios.common import ROOT, canonical
 from pjdios.songs import dsc
 from pjdios.module_ids import MAPPING
@@ -22,7 +22,12 @@ def main():
         "format": "pjdios-tables/1",
         "DATABASE": DATABASE, "FIELD": FIELD, "LIST": LIST,
         "MAPPING": MAPPING,
+        "thumbnail_group": 3915, "eden_entries": 32812,
         "duration_policy": "ceil(max(chart ticks/100000, OGG duration)*30)/30; extends by less than one frame",
+        "cover": {key: getattr(cover, key) for key in (
+            "DB_SHA", "TMB_SHA", "SET_CAPACITY", "WIDE_CAPACITY", "TEXTURE", "TILES_PER_PAGE",
+            "JP_ATLAS", "EDAN_ATLAS", "JP_SETS", "EDAN_SETS",
+        )},
         "dsc": {
             "_ARGC": dsc._ARGC, "_HEADERS": sorted(dsc._HEADERS),
             "_BUTTONS": sorted(dsc._BUTTONS), "_MOVIE_COMMANDS": sorted(dsc._MOVIE_COMMANDS),

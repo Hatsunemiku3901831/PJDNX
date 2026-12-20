@@ -3,10 +3,10 @@
 import re
 import struct
 import tomllib
-import zlib
 from hashlib import sha256
 from pathlib import Path
 
+from . import modkit
 from .common import NS, PRIVATE, STEAM, check_plain, digest, require, save
 from .cover import _db, _str
 from .eden import checked_file, parse_catalog
@@ -28,83 +28,30 @@ MAIN_BUILD = "e2c90615267660a5a9d164454fdc99ca1c348268000000000000000000000000"
 
 def farc(blob, members=None):
     """Read named members of the plaintext classic directory; report all member names."""
-    signature = blob[:4]
-    require(len(blob) >= 12 and signature in (b"FArc", b"FArC"), "expected plain classic FArc/FArC")
-    size, alignment = struct.unpack_from(">2I", blob, 4)
-    offset, end = 12, size + 8
-    require(12 < end <= len(blob) and alignment > 0, "invalid FArc directory bounds")
-    result = {}
-    fmt = struct.Struct(">3I" if signature == b"FArC" else ">2I")
-    while offset < end:
-        nul = blob.find(b"\0", offset, end)
-        require(offset < nul and nul + 1 + fmt.size <= end, "truncated FArc member entry")
-        name = blob[offset:nul].decode("ascii")
-        require(name not in result, "duplicate FArc member")
-        start, packed, *logical = fmt.unpack_from(blob, nul + 1)
-        offset = nul + 1 + fmt.size
-        require(end <= start <= start + packed <= len(blob), "invalid FArc member bounds")
-        result[name] = None
-        if members is not None and name not in members:
-            continue
-        raw = blob[start : start + packed]
-        if logical and logical[0]:
-            require(logical[0] <= 128 * 1024 * 1024, "FArC logical size exceeds probe limit")
-            stream = zlib.decompressobj(31)
-            try:
-                raw = stream.decompress(raw, logical[0] + 1)
-            except zlib.error as error:
-                raise ValueError("invalid FArC gzip member") from error
-            require(
-                stream.eof
-                and not stream.unused_data
-                and not stream.unconsumed_tail
-                and len(raw) == logical[0],
-                "FArC member size mismatch",
-            )
-        result[name] = raw
-    return result
+    with modkit.scratch() as tmp:
+        (tmp / "blob").write_bytes(blob)
+        result = modkit.call("module-probe-farc", dict(blobPath=str(tmp / "blob"), out=str(tmp),
+                                                       members=None if members is None else sorted(members)))
+        return {name: None if i is None else (tmp / str(i)).read_bytes() for name, i in result["members"]}
 
 
 def properties(blob):
-    result = {}
-    for line in blob.decode("utf-8-sig").splitlines():
-        line = line.strip()
-        if not line or line.startswith("#"):
-            continue
-        key, separator, value = line.partition("=")
-        key = key.strip()
-        require(separator and key and key not in result, f"invalid or repeated property {key!r}")
-        result[key] = value.strip()
-    return result
+    with modkit.scratch() as tmp:
+        (tmp / "blob").write_bytes(blob)
+        return dict(modkit.call("module-probe-properties", dict(blobPath=str(tmp / "blob")))["entries"])
 
 
 def rows(entries, group, field):
-    pattern = re.compile(rf"{re.escape(group)}\.(\d+)\.{re.escape(field)}")
-    return {int(match[1]): value for key, value in entries.items() if (match := pattern.fullmatch(key))}
+    return dict(modkit.call("module-probe-rows", dict(entries=list(entries.items()), group=group, field=field))["rows"])
 
 
 def record(entries, group, index):
-    prefix = f"{group}.{index}."
-    return {key.removeprefix(prefix): value for key, value in entries.items() if key.startswith(prefix)}
+    return dict(modkit.call("module-probe-record", dict(
+        entries=list(entries.items()), group=group, index=index))["record"])
 
 
 def costume_data(entries, int_cos):
-    sets = []
-    item_indices = rows(entries, "item", "no")
-    for index, id_value in rows(entries, "cos", "id").items():
-        if int(id_value) != int_cos:
-            continue
-        cos = record(entries, "cos", index)
-        item_numbers = [int(cos[f"item.{i}"]) for i in range(int(cos["item.length"]))]
-        items = []
-        for number in item_numbers:
-            matches = [i for i, value in item_indices.items() if int(value) == number]
-            require(len(matches) == 1, f"COS {int_cos}: missing or ambiguous item {number}")
-            row = record(entries, "item", matches[0])
-            items.append({"index": matches[0], "number": number, "fields": row})
-        sets.append({"index": index, "items": items})
-    require(len(sets) < 2, f"ambiguous COS {int_cos}")
-    return sets
+    return modkit.call("module-probe-costume-data", dict(entries=list(entries.items()), int_cos=int_cos))["sets"]
 
 
 def object_db(blob, wanted, watched_ids=()):
