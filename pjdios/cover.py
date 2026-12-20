@@ -2,10 +2,10 @@
 
 import hashlib
 import struct
-import zlib
 from pathlib import Path
 
-from .common import JP, farc_gzip, require
+from . import modkit
+from .common import JP, require
 
 DB_SHA = "5f6c93dc6746e92dae70365e82523c95da4e8f52513ff0e7dd4c6c2f5e67a4a3"
 TMB_SHA = "696f5bb3a5d0d919bb866bfb98e5acd794900f0f890cdcda4cbc313cff58c73f"
@@ -94,37 +94,19 @@ def _serialize(sets, rows):
 
 
 def _unpack(b):
-    require(len(b) >= 24 and b[:4] == b"FArC", "expected plain FArC")
-    size, alignment = struct.unpack_from(">II", b, 4)
-    end = b.find(b"\0", 12)
-    require(end >= 12 and end + 13 == size + 8 <= len(b), "unsupported FArC directory")
-    off, packed, plain = struct.unpack_from(">III", b, end + 1)
-    require(off >= end + 13 and off + packed <= len(b), "bad FArC member bounds")
-    require(0 < plain <= 128 * 1024 * 1024, "unsupported FArC member")
-    stream = zlib.decompressobj(31)
-    try:
-        raw = stream.decompress(b[off : off + packed], plain + 1)
-    except zlib.error as error:
-        raise ValueError("invalid FArC gzip stream") from error
-    require(
-        stream.eof and not stream.unused_data and not stream.unconsumed_tail,
-        "incomplete or extra FArC member",
-    )
-    require(len(raw) == plain, "FArC size mismatch")
-    return b[12:end].decode("ascii"), raw
+    with modkit.scratch() as tmp:
+        source, out = tmp / "in", tmp / "out"
+        source.write_bytes(b)
+        result = modkit.call("farc-unpack", {"in": str(source), "out": str(out)})
+        return result["name"], out.read_bytes()
 
 
 def _pack(name, raw):
-    member = name.encode("ascii") + b"\0"
-    compressed = farc_gzip(raw)
-    offset = 12 + len(member) + 12
-    return (
-        b"FArC"
-        + struct.pack(">II", offset - 8, 1)
-        + member
-        + struct.pack(">III", offset, len(compressed), len(raw))
-        + compressed
-    )
+    with modkit.scratch() as tmp:
+        source, out = tmp / "in", tmp / "out"
+        source.write_bytes(raw)
+        modkit.call("farc-pack", {"name": name, "in": str(source), "out": str(out)})
+        return out.read_bytes()
 
 
 def _sprite_names(archive):

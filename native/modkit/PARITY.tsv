@@ -217,3 +217,10 @@ test_xpack.XProjection.test_title_audio_uses_offset	C	-	keep	-
 test_modkit.ModKitTests.test_tables	N	S0	keep	-
 test_modkit.ModKitTests.test_unknown_operation	N	S0	keep	-
 test_modkit.ModKitTests.test_version	N	S0	keep	-
+test_modkit.ModKitTests.test_fingerprint	N	S1	keep	-
+test_modkit.ModKitTests.test_floats	N	S1	keep	-
+test_modkit.ModKitTests.test_strict_json	N	S1	keep	-
+test_modkit.ModKitTests.test_relative	N	S1	keep	-
+test_modkit.ModKitTests.test_links	N	S1	keep	-
+test_modkit.ModKitTests.test_farc	N	S1	keep	-
+test_modkit.ModKitTests.test_toml	N	S1	keep	-

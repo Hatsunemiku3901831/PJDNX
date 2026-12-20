@@ -1,22 +1,51 @@
 import Foundation
 import PJDModKit
+import zlib
 
-typealias Object = [String: Any]
-typealias Operation = (Object) throws -> Object
+typealias Operation = (JSON) throws -> JSON
 
 let operations: [String: Operation] = [
-    "version": { _ in version() },
+    "version": { _ in ["tables": .string(tablesDigest), "zlib": .string(String(cString: zlibVersion()))] },
+    "json-canonical": { request in
+        try JSON.read(request["in"].text).save(request["out"].text)
+        return [:]
+    },
+    "fingerprint": { try ["sha256": .string(fingerprint($0["value"]))] },
+    "digest": { try ["sha256": .string(digest($0["path"].text))] },
+    "inventory": { try ["files": .array(inventory($0["root"].text).map(JSON.string))] },
+    "payload-files": { try ["files": payloadFiles($0["root"].text)] },
+    "safe-relative": { try ["path": .string(safeRelative($0["path"].text))] },
+    "checked-file": { try ["path": .string(checkedFile($0["root"].text, $0["relative"].text))] },
+    "farc-pack": { request in
+        try farcPack(request["name"].text, request.input).write(to: request.output)
+        return [:]
+    },
+    "farc-unpack": { request in
+        let (name, raw) = try farcUnpack(request.input)
+        try raw.write(to: request.output)
+        return ["name": .string(name)]
+    },
+    "toml": { try ["value": toml($0.input)] },
 ]
 
 do {
     let name = CommandLine.arguments.dropFirst().first ?? ""
     guard let operation = operations[name] else { throw ModKitError("unknown operation \(name)") }
     let input = FileHandle.standardInput.readDataToEndOfFile()
-    let request = input.isEmpty ? [:] : try JSONSerialization.jsonObject(with: input) as! Object
-    let response = try operation(request)
-    FileHandle.standardOutput.write(try JSONSerialization.data(withJSONObject: response))
+    let request: JSON = input.isEmpty ? [:] : try JSON.parse(input, name: "stdin")
+    try FileHandle.standardOutput.write(operation(request).canonical())
 } catch {
     let message = (error as? ModKitError)?.message ?? error.localizedDescription
     FileHandle.standardError.write(Data((message + "\n").utf8))
     exit(1)
+}
+
+extension JSON {
+    var input: Data {
+        get throws { try Data(contentsOf: URL(fileURLWithPath: self["in"].text)) }
+    }
+
+    var output: URL {
+        get throws { try URL(fileURLWithPath: self["out"].text) }
+    }
 }

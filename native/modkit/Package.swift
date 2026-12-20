@@ -9,7 +9,8 @@ let package = Package(
         .executable(name: "pjdmod", targets: ["pjdmod"]),
     ],
     targets: [
-        .target(name: "PJDModKit", linkerSettings: [.linkedLibrary("z")]),
+        .target(name: "TOMLDecoder", path: "Vendor/TOMLDecoder", exclude: ["LICENSE.md"]),
+        .target(name: "PJDModKit", dependencies: ["TOMLDecoder"], linkerSettings: [.linkedLibrary("z")]),
         .executableTarget(name: "pjdmod", dependencies: ["PJDModKit"]),
         .testTarget(name: "PJDModKitTests", dependencies: ["PJDModKit"]),
     ],
