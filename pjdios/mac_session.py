@@ -96,8 +96,11 @@ def session_sources(mod, *, ios, expansion=None):
         files["dm/host/" + filename] = (ROOT / "native" / name).read_text()
     registry = features.REGISTRIES[13 if expansion and expansion.wide else 12]
     ctx = registry.content(mod, "catalog", rows=rows, songs=songs, ios=ios, manifest=manifest,
-                           policy=policy, object=report["object"], masks=None)
+                           policy=policy, object=report["object"], masks=None, device=bool(expansion and expansion.device))
     features.merge(files, registry.host_sources(mod, ctx), "session")
+    if ctx["device"]:
+        from . import apple
+        features.merge(files, apple.devmods_sources(ios=ios), "devmods")
     observer = "dm/host/hle_pjd_observer.c"
     files[observer] = "#define PJD_OBSERVER_LOG 1\n" + files[observer]
     if ios:

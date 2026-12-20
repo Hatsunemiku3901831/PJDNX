@@ -14,19 +14,19 @@ def files(mod: Path) -> dict[str, bytes]:
         return {name: (tmp / str(i)).read_bytes() for i, name in enumerate(result["files"])}
 
 
-def host_sources(mod: Path) -> dict[str, str]:
+def host_sources(mod: Path, *, device=False) -> dict[str, str]:
     from .common import ROOT
 
     _, cells, extra = _plan(mod)
-    if not cells and not extra:
+    if not device and not cells and not extra:
         return {}
     code = (ROOT / "features/zh-hans/native/JP108.inc").read_text()
     code = code.replace("/* PJD_FONT_CELLS */", ",\n".join("{%d,%d,%d,%d}" % p for p in cells))
-    if extra:
+    if device or extra:
         fallback = (ROOT / "features/zh-hans/native/Fallback.inc").read_text()
         fallback = fallback.replace("/* PJD_EXTRA */", ", ".join(hex(ord(c)) for c in extra))
-        code = fallback + code.replace('    MLOG("[PJD font] weight',
-                                       '    pjd_extra_glyphs(encoder, dst, weight);\n    MLOG("[PJD font] weight')
+        anchor = '#if PJD_DEVMODS\n    MLOG("[PJD font] weight'
+        code = fallback + code.replace(anchor, '    pjd_extra_glyphs(encoder, dst, weight);\n' + anchor)
     return {"dm/gfx/nvn/PJDFont.inc": code}
 
 

@@ -26,6 +26,15 @@ def once(src, a, b):
     return src.replace(a, b)
 
 
+def devmods_sources(*, ios):
+    root = ROOT / "native/apple/devmods"
+    folders = {"host": "dm/host/", "nvn": "dm/gfx/nvn/"}
+    if ios:
+        folders["ios"] = IOS
+    return {dest + name: (root / folder / name).read_text()
+            for folder, dest in folders.items() for name in sorted(inventory(root / folder))}
+
+
 def host_changes():
     """Only per-workspace inputs. Fixed host adaptations live in native/runtime."""
     files = {IOS + "PJDA1.m": (ROOT / "native/apple/PJDA1.m").read_text()}

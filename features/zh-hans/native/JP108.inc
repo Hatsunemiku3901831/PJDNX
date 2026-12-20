@@ -26,10 +26,28 @@ static void pjd_font_upload(id encoder, id<MTLTexture> tex, const void *bytes) {
     int weight = slot & 1;
     id<MTLTexture> dst = atlas[weight], src = atlas[weight + 2];
     if (!src || !dst) return;
+#if PJD_DEVMODS
+    const char *layer = getenv("PJD_DEVICE_LAYER");
+    if (layer && *layer && !pjd_layer_font) {
+        static pjd_font_table table;
+        int line = pjd_read_font(layer, &table);
+        if (line) MDIE("PJD font: device tables/font.tsv line %d", line);
+        pjd_layer_font = &table;
+    }
+    const uint16_t (*active)[4] = pjd_layer_font ? pjd_layer_font->cells : cells;
+    size_t count = pjd_layer_font ? pjd_layer_font->cell_count : sizeof cells / sizeof cells[0];
+    for (unsigned i = 0; i < count; i++) {
+        const uint16_t *p = active[i];
+#else
     for (unsigned i = 0; i < sizeof cells / sizeof cells[0]; i++) {
         const uint16_t *p = cells[i];
+#endif
         enc_b_copy_texture(encoder, src, 0, 0, MTLOriginMake(p[0],p[1],0), MTLSizeMake(40,40,1),
                            dst, 0, 0, MTLOriginMake(p[2],p[3],0));
     }
+#if PJD_DEVMODS
+    MLOG("[PJD font] weight %d added %zu glyphs", weight, count);
+#else
     MLOG("[PJD font] weight %d added %zu glyphs", weight, sizeof cells / sizeof cells[0]);
+#endif
 }

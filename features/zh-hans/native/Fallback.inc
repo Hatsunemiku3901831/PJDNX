@@ -1,11 +1,22 @@
 // Runtime-only additions for lyric code points absent from both loaded 36 px maps.
 #include <CoreText/CoreText.h>
+#if PJD_DEVMODS
+#include "PJDFontTable.h"
+static const pjd_font_table *pjd_layer_font;
+#endif
 
 static void pjd_extra_glyphs(id encoder, id<MTLTexture> dst, int weight) {
     static const UniChar points[] = { /* PJD_EXTRA */ };
     CGColorSpaceRef gray = CGColorSpaceCreateDeviceGray();
+#if PJD_DEVMODS
+    const UniChar *active = pjd_layer_font ? pjd_layer_font->points : points;
+    size_t count = pjd_layer_font ? pjd_layer_font->point_count : sizeof points / sizeof points[0];
+    for (unsigned i = 0; i < count; i++) {
+        UniChar ch = active[i];
+#else
     for (unsigned i = 0; i < sizeof points / sizeof points[0]; i++) {
         UniChar ch = points[i];
+#endif
         CFStringRef string = CFStringCreateWithCharacters(NULL, &ch, 1);
         CTFontRef base = CTFontCreateWithName(weight ? CFSTR("PingFangSC-Semibold") :
                                               CFSTR("PingFangSC-Regular"), 35, NULL);

@@ -25,10 +25,11 @@ class EdanExpansion:
     additions: tuple[tuple[int, str, str], ...]
     from_jp: bool
     previews: int = 0
+    device: bool = False
 
     @property
     def wide(self):
-        return cover.wide_sprites(len(self.additions) + self.previews, from_jp=self.from_jp)
+        return self.device or cover.wide_sprites(len(self.additions) + self.previews, from_jp=self.from_jp)
 
 
 def prepare(variant):

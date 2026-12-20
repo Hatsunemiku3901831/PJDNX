@@ -19,9 +19,19 @@ static void pjd_attach_ensemble(void) {
     }
     if (!base || !build || strncmp(build, dm_main_build(), 32))
         die("PJDIOS: unexpected loaded main");
+#if PJD_DEVMODS
+    size_t attached;
+    int rc = pjd_eden_start_fixed(&session, base, getenv("PJD_EXTENSION_DB"), build,
+                                  manifest, object, &attached, pjd_eden_fatal);
+#else
     int rc = pjd_eden_start_fixed(&session, base, getenv("PJD_EXTENSION_DB"), build,
                                   manifest, object, pjd_eden_fatal);
+#endif
     if (rc) die("PJDIOS: fixed session rejected (%d)", rc);
+#if PJD_DEVMODS
+    LOG("PJDIOS: attached %zu songs, score gate 18, lyric gate 17, standard mode", attached);
+#else
     LOG("PJDIOS: attached %zu songs, score gate 18, lyric gate 17, standard mode",
         sizeof pjd_eden_extra / sizeof pjd_eden_extra[0]);
+#endif
 }

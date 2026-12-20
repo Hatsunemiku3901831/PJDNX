@@ -224,3 +224,5 @@ test_modkit.ModKitTests.test_relative	N	S1	keep	-
 test_modkit.ModKitTests.test_links	N	S1	keep	-
 test_modkit.ModKitTests.test_farc	N	S1	keep	-
 test_modkit.ModKitTests.test_toml	N	S1	keep	-
+test_device_layer.DeviceLayerTests.test_layer	N	D2	keep	-
+test_device_layer.DeviceLayerTests.test_tables	N	D2	keep	-

@@ -6,15 +6,16 @@ import subprocess
 import sys
 import tempfile
 
-from . import cn_font, features
+from . import apple, cn_font, features
 from .mac_inputs import images, prepare_images, export_nx, ROM
 from .metal import CHAIN
-from .mac_product import PRODUCTS, prepare, expected
+from .mac_product import EdanExpansion, PRODUCTS, prepare, expected
 from .mac_session import check_rewrite, measured_build, rewrite, session_sources
 from .common import (LANGUAGE, MAC_PIN, MODULES, PRIVATE, PROFILE, TITLE, digest, read,
                      require, runtime_id, save, stage, validate_mac_nx)
 
 RUN = PRIVATE / "mac/run"
+DIVA = PRIVATE / "devmods/mac"
 DATABASE = "JP108-user1-records.sqlite3"
 GFX = PRIVATE / "mac/graphics/result"
 LIB = f"mac/b-{CHAIN}.img"
@@ -30,23 +31,34 @@ def environment(folder, graphics, language=LANGUAGE):
                 DM_NVN_SHOT="90,300,900,1800:frame_%d.png", DM_FS="1")
 
 
-def run(host, graphics, seconds, resume=None, profile_memory=False, variant="baseline", language=LANGUAGE):
-    arm = rewrite(variant)
+def run(host, graphics, seconds, resume=None, profile_memory=False, variant="baseline", language=LANGUAGE,
+        *, expansion=None, layer=None):
+    arm = rewrite(variant, expansion=expansion)
     profile, shader = verified_inputs(graphics, arm, variant)
-    folder = Path(tempfile.mkdtemp(prefix="boot-", dir=RUN))
+    root = DIVA / "run" if expansion else RUN
+    if expansion:
+        root.mkdir(exist_ok=True)
+    folder = Path(tempfile.mkdtemp(prefix="boot-", dir=root))
     for name in ("temp", "save"):
         (folder / name).mkdir()
     (folder / "ctl").touch()
     env = environment(folder, graphics, language)
-    mod = prepare(variant)
-    manifest = digest(mod / "manifest.json")
-    require(manifest == expected(variant), "different deployment manifest")
+    if expansion:
+        mod, manifest = expansion.mod, expansion.manifest
+    else:
+        mod = prepare(variant)
+        manifest = digest(mod / "manifest.json")
+        require(manifest == expected(variant), "different deployment manifest")
     if variant != "baseline":
         env["DM_ROMFS_OVERLAY"] = str(mod / "romfs")
     if variant == "ensemble":
         env.update({key: str(value) for key, value in features.PRESENTATION.items()})
         env.update(PJD_EXTENSION_DB=str(folder / DATABASE), PJD_MANIFEST=manifest,
                    PJD_MAIN_BUILD=measured_build().hex(), PJD_OBJECT=digest(arm / "modules.o"))
+    if expansion:
+        env["DM_AUDIO_MUTE"] = "1"
+        if layer:
+            env.update(DM_ROMFS_OVERLAY=f"{layer / 'romfs'}:{mod / 'romfs'}", PJD_DEVICE_LAYER=str(layer))
     if resume:
         copy_save(resume, manifest, folder, variant)
     if profile_memory:
@@ -99,33 +111,41 @@ def copy_save(resume, manifest, folder, variant="baseline"):
         shutil.copyfile(source / "save" / name, folder / "save" / name)
 
 
-def host_root(variant):
+def host_root(variant, expansion=None):
+    if expansion:
+        return DIVA / "host-diva"
     return RUN / ("host" if variant == "baseline" else f"host-{variant}")
 
 
-def build(variant):
+def build(variant, expansion=None):
     validate_mac_nx()
-    with stage(host_root(variant)) as folder:
+    with stage(host_root(variant, expansion)) as folder:
         export_nx(folder)
         if variant != "baseline":
-            mod = prepare(variant)
-            files = session_sources(mod, ios=False) if variant == "ensemble" else cn_font.host_sources(mod)
+            mod = expansion.mod if expansion else prepare(variant)
+            files = session_sources(mod, ios=False, expansion=expansion) if variant == "ensemble" else cn_font.host_sources(mod)
             for rel, text in files.items():
                 (folder / rel).write_text(text)
         host = folder / "dm/host"
+        if expansion:
+            makefile = host / "Makefile"
+            makefile.write_text(apple.once(makefile.read_text(), "CFLAGS=-O2 -g -Wall",
+                                           "CFLAGS=-DPJD_DEVMODS=1 -O2 -g -Wall"))
         env = dict(PATH="/usr/bin:/bin", PYTHON=sys.executable, PYTHONDONTWRITEBYTECODE="1",
                    DM_GAMES_DIR=str(PROFILE.parent), DM_GAMES_FIRST="1", TMPDIR=str(folder))
-        with (RUN / f"make-{variant}.log").open("wb") as log:
+        build_log = DIVA / "make-diva.log" if expansion else RUN / f"make-{variant}.log"
+        with build_log.open("wb") as log:
             subprocess.run(["make", "-j6", f"GAME={TITLE}", "dmhost"], cwd=host, env=env,
                            stdout=log, stderr=subprocess.STDOUT, check=True)
         header = host / "gen/msl-macosx/host_msl_gen.h"
         require('#define HOST_MSL_COMPILER "none"' not in header.read_text(), "missing Metal toolchain")
-        save(folder / "build.json", host_identity(variant, host / "dmhost"))
+        save(folder / "build.json", host_identity(variant, host / "dmhost", expansion))
 
 
-def host_identity(variant, host):
+def host_identity(variant, host, expansion=None):
     return dict(upstream=MAC_PIN, runtime=runtime_id(), host=digest(host), profile=digest(PROFILE / "game.tsv"),
-                manifest=expected(variant), object=digest(rewrite(variant) / "modules.o"))
+                manifest=expansion.manifest if expansion else expected(variant),
+                object=digest(rewrite(variant, expansion=expansion) / "modules.o"))
 
 
 def main():
@@ -134,19 +154,32 @@ def main():
     parser.add_argument("--seconds", type=int, default=120)
     parser.add_argument("--resume", help="copy a previous boot-*/save pair into a fresh session")
     parser.add_argument("--profile-memory", action="store_true", help="use profile alias and stack sizes")
-    parser.add_argument("--variant", choices=PRODUCTS, default="baseline")
+    source = parser.add_mutually_exclusive_group()
+    source.add_argument("--variant", choices=PRODUCTS, default="baseline")
+    source.add_argument("--diva", type=Path)
+    parser.add_argument("--layer", type=Path)
     parser.add_argument("--language", choices=(LANGUAGE, "ja"), default=LANGUAGE)
     args = parser.parse_args()
+    if args.layer and (not args.diva or args.action != "run"):
+        parser.error("--layer 仅用于 run --diva")
+    expansion = None
+    if args.diva:
+        if args.action == "images" or args.resume or args.profile_memory or args.language != LANGUAGE:
+            parser.error("--diva 仅用于构建和运行独立的简中宿主")
+        mod = args.diva.absolute()
+        expansion = EdanExpansion(mod, digest(mod / "manifest.json"), (), False, device=True)
+        args.variant = "ensemble"
     if args.action == "images":
         prepare_images(RUN / "images")
     elif args.action == "build":
-        build(args.variant)
+        build(args.variant, expansion)
     else:
-        root = host_root(args.variant)
+        root = host_root(args.variant, expansion)
         host = root / "dm/host/dmhost"
         info = read(root / "build.json")
-        require(info == host_identity(args.variant, host), "rebuild the host")
-        return run(host, GFX, args.seconds, args.resume, args.profile_memory, args.variant, args.language)
+        require(info == host_identity(args.variant, host, expansion), "rebuild the host")
+        return run(host, GFX, args.seconds, args.resume, args.profile_memory, args.variant, args.language,
+                   expansion=expansion, layer=args.layer.absolute() if args.layer else None)
 
 
 if __name__ == "__main__":

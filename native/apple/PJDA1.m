@@ -5,6 +5,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include "PJDBuild.h"
+#if PJD_DEVMODS
+#import "PJDLayer.h"
+#endif
 #if PJD_ENSEMBLE
 extern bool pjd_measure_ensemble(const char *manifest);
 #elif !defined(PJD_ENSEMBLE)
@@ -117,6 +120,22 @@ bool pjd_boot(NSString *doc, NSString *bundle) {
         NSURL *support = [fm URLForDirectory:NSApplicationSupportDirectory inDomain:NSUserDomainMask
                           appropriateForURL:nil create:YES error:nil];
         if (!support) return false;
+#endif
+#if PJD_DEVMODS
+        unsetenv("PJD_DEVICE_LAYER");
+        NSString *mods = [support.path stringByAppendingPathComponent:@"Mods"];
+        NSString *reason;
+        NSString *layer = pjd_device_layer(mods, @PJD_MANIFEST_SHA, &reason);
+        if (layer) {
+            NSString *overlay = [NSString stringWithFormat:@"%@/romfs:%@", layer, rom];
+            if (setenv("DM_ROMFS_OVERLAY", overlay.fileSystemRepresentation, 1) ||
+                setenv("PJD_DEVICE_LAYER", layer.fileSystemRepresentation, 1)) return false;
+            fprintf(stderr, "PJDIOS: device layer %s\n", layer.lastPathComponent.UTF8String);
+        } else if (reason) {
+            fprintf(stderr, "[RED] devmods: %s\n", reason.UTF8String);
+            [reason writeToFile:[mods stringByAppendingPathComponent:@"boot-error.txt"]
+                     atomically:YES encoding:NSUTF8StringEncoding error:nil];
+        }
 #endif
 #if !defined(PJD_ENSEMBLE)
         if (pjd_open([support URLByAppendingPathComponent:@"PJDScores.sqlite3"].fileSystemRepresentation,
