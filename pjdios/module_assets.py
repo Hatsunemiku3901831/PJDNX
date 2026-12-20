@@ -55,14 +55,6 @@ def prepare():
     return lock(manifest)
 
 
-def assets(current, expected):
-    with modkit.scratch() as tmp:
-        (tmp / "current").write_bytes(current)
-        result = modkit.call("module-assets-assets", dict(
-            ready=str(READY), currentPath=str(tmp / "current"), expected=expected, out=str(tmp)))
-        return {name: (tmp / str(i)).read_bytes() for i, name in enumerate(result["files"])}
-
-
 def verify_tables(tables):
     with modkit.scratch() as tmp:
         paths = {}

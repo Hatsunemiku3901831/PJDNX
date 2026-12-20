@@ -8,10 +8,6 @@ extension JSON {
         get throws { try items.map { try ($0.items[0].text, $0.items[1]) } }
     }
 
-    var glyphs: [Int:Glyphs] {
-        get throws { try Dictionary(uniqueKeysWithValues: pairs.map { (Int($0.0)!, Glyphs(try $0.1.text.unicodeScalars)) }) }
-    }
-
     func fileData(_ key: String) throws -> [String:Data] {
         try urls(key).mapValues { try Data(contentsOf: $0) }
     }
@@ -27,10 +23,6 @@ let mergeCommands: [String: Operation] = [
     "edan-mods-discover": { request in
         try ["pending": .array(discoverInbox(request.url("mods"), scratch: request.url("scratch")))]
     },
-    "edan-mods-ready-song": { request in
-        try convertReady(request.url("folder"), pid: request["pid"].text, root: request.url("root"),
-                         slot: request["slot"].integer, lock: request["lock"].text)
-    },
     "edan-mods-plan": { request in
         let occupied = try Set(request["occupied"].items.map { try $0.integer } + request["reserved"].items.map { try $0.integer })
         let result = try songPlan(request["pending"].entryPairs, previous: request["previous"].items, preset: request["preset"].text,
@@ -41,15 +33,7 @@ let mergeCommands: [String: Operation] = [
         try request.mergeInputs.prepare(request.url("scratch"), selection: request["selection"],
                                         pending: request["pending"], media: request.url("media"), movies: request.url("movies"))
     },
-    "module-ids-costume-bindings": { request in
-        let entries = try request["song"].entryPairs.map { ($0.0, try $0.1.text) }
-        return try ["bindings": costumeBindings(entries, source: request["source"].text)]
-    },
     "module-assets-lock": { try ["lock": .string(fingerprint($0["doc"]))] },
-    "module-assets-assets": { request in
-        try storeFiles(moduleAssets(request.url("ready"), current: request.bytes("current"),
-                                    expected: request["expected"].text), request.output)
-    },
     "module-assets-verify-tables": { request in
         try verifyModuleTables(request.fileData("tablesPath"))
         return [:]
@@ -83,22 +67,8 @@ let mergeCommands: [String: Operation] = [
                                     parent: parent ?? request["parent"].text, font: [:])
         return ["rules": result.rules, "doc": result.doc]
     },
-    "cn-art-apply": { request in
-        let files = try request.mergeInputs.applySprites(request.url("mod"), wide: request["wide"].boolean,
-                                                         fromJP: request["from_jp"].boolean)
-        return ["files": .strings(files)]
-    },
-    "cn-font-tables": { request in
-        let groups = try fontTables(request.bytes("data"))
-        return ["tables": .object(groups.map { (String($0.key), .string(String(String.UnicodeScalarView($0.value.sorted())))) })]
-    },
-    "cn-font-coverage": { try fontCoverage($0["text"].glyphs, tables: $0["tables"].glyphs) },
     "cn-font-files": { request in
         try storeFiles(request.mergeInputs.chineseFont().plan(request.url("mod")).files(), request.output)
-    },
-    "cn-font-apply": { request in
-        let mod = try request.url("mod")
-        return try ["files": .strings(applyFont(request.mergeInputs.chineseFont().plan(mod).files(), to: mod))]
     },
     "cn-font-plan": { request in
         let plan = try request.mergeInputs.chineseFont().plan(request.url("mod"))

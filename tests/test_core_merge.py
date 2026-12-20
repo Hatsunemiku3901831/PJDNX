@@ -1,6 +1,6 @@
 import unittest
 
-from pjdios.core_merge import _classify, compare_fields, merge_record, parse_fields
+from pjdios.core_merge import _classify, compare_fields, parse_fields
 
 
 class CoreMergeTests(unittest.TestCase):
@@ -27,20 +27,6 @@ class CoreMergeTests(unittest.TestCase):
             ("conflict", "diff"),
         ]:
             self.assertIn(key, diff[bucket])
-
-    def test_unapproved_write_rejected_without_mutation(self):
-        base = {"title": "A", "mode": "standard"}
-        with self.assertRaises(ValueError):
-            merge_record(base, {"title": "B"})
-        with self.assertRaises(ValueError):
-            merge_record(base, {"new": "v"})
-        with self.assertRaises(ValueError):
-            merge_record(base, {"title": "C"}, overrides={"title": ("A", "B")})
-        self.assertEqual(base, {"title": "A", "mode": "standard"})
-        out = merge_record(
-            base, {"title": "B", "new": "v"}, allowed_additions={"new"}, overrides={"title": ("A", "B")}
-        )
-        self.assertEqual(out, {"title": "B", "mode": "standard", "new": "v"})
 
     def test_titles_never_assume_different_work(self):
         self.assertEqual(

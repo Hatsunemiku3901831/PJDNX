@@ -1,9 +1,5 @@
 """JP 1.0.8 checks and explicitly authorized, hash-bound MODS chart copies."""
 
-from pathlib import Path
-
-from . import modkit
-
 _URABOSS = "c524a17834144ef2448c66a99580c1e293b549453ccaa0266f74e613cbb8ea7c"
 _REVISED = {
     # PV3358 Hard and Extreme share the same 320-byte tail beyond PV_END.
@@ -52,23 +48,3 @@ _DOUBLE_END = frozenset({
     "e5b5174077c5dc0677c0cdb68f9980944ec7f5ff7a6ae75e6154733efc8e7351",  # 3347 EX
     "d4093525efefd306c7f93146ada7372bf67634259a438625f4a8ae4a24eb2f80",  # 3347 H
 })
-
-
-def revise_charts(files: dict[str, Path], folder: Path) -> list[dict]:
-    """Stage only the two reviewed PV3358 copies. Source files are never opened for writing."""
-    result = modkit.call("import-charts-revise-charts", dict(
-        files={ref: str(path) for ref, path in files.items()}, folder=str(folder)))
-    for edit in result["changes"]:
-        files[edit["ref"]] = folder / (edit["revisedSha256"] + ".dsc")
-    return result["changes"]
-
-
-def inspect_import(data: bytes, declared: int, *, source: str) -> dict:
-    """Keep the source DSC and every diagnostic. Only approve exact known cases."""
-    with modkit.scratch() as tmp:
-        (tmp / "data").write_bytes(data)
-        info = modkit.call("import-charts-inspect-import", dict(
-            dataPath=str(tmp / "data"), declared=declared, source=str(source)))
-    info["opcodes"] = dict(info["opcodes"])
-    info["approved_reviews"] = tuple(info["approved_reviews"])
-    return info

@@ -28,30 +28,10 @@ def one(blob, pv):
         return dict(modkit.call("core-audio-one", dict(blobPath=str(tmp / "blob"), pv=pv))["song"])
 
 
-def add_voices(blob, groups):
-    with modkit.scratch() as tmp:
-        (tmp / "blob").write_bytes(blob)
-        result = modkit.call("core-audio-add-voices", dict(
-            blobPath=str(tmp / "blob"), groups=[(pv, names, list(fields.items())) for pv, names, fields in groups],
-            dbPath=str(tmp / "db"), addedPath=str(tmp)))
-        return _voice_rows(tmp, result)
-
-
 def _voice_rows(tmp, result):
     return (tmp / "db").read_bytes(), {
         (tmp / f"k{i}").read_bytes(): (tmp / f"v{i}").read_bytes() for i in range(result["count"])
     }
-
-
-def check_rows(result, before, added):
-    with modkit.scratch() as tmp:
-        (tmp / "result").write_bytes(result)
-        (tmp / "before").write_bytes(before)
-        for i, (key, value) in enumerate(added.items()):
-            (tmp / f"k{i}").write_bytes(key)
-            (tmp / f"v{i}").write_bytes(value)
-        modkit.call("core-audio-check-rows", dict(
-            resultPath=str(tmp / "result"), beforePath=str(tmp / "before"), addedPath=str(tmp), count=len(added)))
 
 
 def prepare(wide):

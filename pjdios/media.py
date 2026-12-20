@@ -4,7 +4,6 @@ import json
 import shutil
 import subprocess
 from decimal import Decimal
-from fractions import Fraction
 from pathlib import Path
 
 from . import modkit
@@ -93,14 +92,6 @@ def inspect_usm(usm: Path, ogg: Path) -> dict:
         "ogg_streams": sound["streams"],
         "warning": "USM chunk timestamps are not independently validated",
     }
-
-
-def _audio(ogg):
-    return Fraction(modkit.call("media-audio", {"ogg": str(ogg)})["duration"])
-
-
-def _frames(ogg_duration, end_ticks):
-    return modkit.call("media-frames", dict(ogg_duration=str(ogg_duration), end_ticks=end_ticks))["frames"]
 
 
 def verify(movie: Path, ogg: Path, end_ticks: int) -> dict:

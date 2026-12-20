@@ -2,7 +2,6 @@ import Foundation
 import PJDModKit
 
 private extension JSON {
-    var properties: Properties { get throws { try entryPairs.map { ($0.0, try $0.1.text) } } }
     var macProduct: MacProduct {
         get throws { try MacProduct(self["variant"].text, parent: url("parent"), inputs: mergeInputs) }
     }
@@ -42,33 +41,10 @@ let presetCommands: [String:Operation] = [
         try data.write(to: request.output)
         return proof
     },
-    "core-merge-merge-record": { request in
-        let fields = try mergeRecord(request["base"].properties, incoming: request["incoming"].properties,
-                                     allowed: Set(request["allowed_additions"].strings.map { Data($0.utf8) }),
-                                     overrides: request["overrides"])
-        return ["record": orderedProperties(fields)]
-    },
     "voice-selection-read-pins": { try ["pins": .array(readPins($0["rows"].items))] },
     "voice-selection-approved": { try ["pins": .array(voiceFiles($0["wide"].boolean))] },
     "core-audio-ready": { try ["folder": .string(voicesReady($0.url("root"), wide: $0["wide"].boolean).path)] },
     "core-audio-one": { try ["song": orderedProperties(oneVoiceSong($0.bytes("blob"), pv: $0["pv"].integer))] },
-    "core-audio-add-voices": { request in
-        let groups = try request["groups"].items.map { group in
-            let row = try group.items
-            let names: [String]
-            if case .string(let name) = row[1] { names = [name] } else { names = try row[1].strings }
-            return try VoiceGroup(row[0].integer, names: names, fields: row[2].properties)
-        }
-        return try request.storeVoices(addVoices(request.bytes("blob"), groups: groups))
-    },
-    "core-audio-check-rows": { request in
-        let dir = try request.url("addedPath")
-        let rows = try (0..<request["count"].integer).map { i in
-            try (Data(contentsOf: dir.appendingPathComponent("k\(i)")), Data(contentsOf: dir.appendingPathComponent("v\(i)")))
-        }
-        try checkVoiceRows(request.bytes("result"), before: request.bytes("before"), added: rows)
-        return [:]
-    },
     "core-audio-voice-selection": { try voiceSelection($0["parent"].text, voices: $0["voices"].text) },
     "core-audio-source-set": { request in
         let (parent, db, added) = try request.mergeInputs.voiceSource(request.url("base"), root: request.url("root"),

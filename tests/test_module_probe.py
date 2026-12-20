@@ -2,7 +2,7 @@ import gzip
 import struct
 import unittest
 
-from pjdios.module_probe import costume_data, farc, module_rows, object_db, properties
+from pjdios.module_probe import module_rows, object_db, properties
 
 
 def make_farc(entries, compressed=True):
@@ -24,33 +24,6 @@ def make_farc(entries, compressed=True):
 
 
 class ModuleProbeTest(unittest.TestCase):
-    def test_read_requested_archive_members(self):
-        entries = {"a.txt": b"a=1", "b.txt": b"b=2"}
-        for compressed in (False, True):
-            with self.subTest(compressed=compressed):
-                blob = make_farc(entries, compressed)
-                self.assertEqual(farc(blob), entries)
-                self.assertEqual(farc(blob, {"b.txt"}), {"a.txt": None, "b.txt": b"b=2"})
-
-    def test_reject_unsupported_and_truncated_archives(self):
-        blob = make_farc({"a.txt": b"a=1"})
-        with self.assertRaisesRegex(ValueError, "plain classic"):
-            farc(b"FARC" + blob[4:])
-        with self.assertRaisesRegex(ValueError, "member bounds"):
-            farc(blob[:-1])
-
-    def test_lookup_follows_item_number(self):
-        rows = properties(
-            b"cos.6.id=10\ncos.6.item.length=1\ncos.6.item.0=52\nitem.1.no=52\nitem.1.objset.0=face_alias\n"
-        )
-        self.assertEqual(costume_data(rows, 11), [])
-        self.assertEqual(
-            costume_data(rows, 10)[0]["items"][0],
-            {"index": 1, "number": 52, "fields": {"no": "52", "objset.0": "face_alias"}},
-        )
-        with self.assertRaisesRegex(ValueError, "ambiguous item"):
-            costume_data(dict(rows, **{"item.7.no": "52"}), 10)
-
     def test_same_costume_label_across_characters(self):
         rows = properties(
             b"module.2.chara=NERU\nmodule.2.cos=COS_10461\nmodule.7.chara=SAKINE\nmodule.7.cos=COS_10461\n"

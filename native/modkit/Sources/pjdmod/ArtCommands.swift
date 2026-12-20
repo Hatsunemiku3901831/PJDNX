@@ -18,15 +18,6 @@ private extension JSON {
             }
         }
     }
-    var covers: [CoverInput] {
-        get throws {
-            try self["art"].items.map { item in
-                guard case let .int(src) = try item["source"], case let .int(dst) = try item["target"]
-                else { throw ModKitError("invalid or duplicate PV") }
-                return try (src, dst, item.bytes("archive"), item.bytes("thumbnail"))
-            }
-        }
-    }
 }
 
 private func rowList(_ rows: [SpriteRow]) -> JSON {
@@ -37,17 +28,8 @@ private func entryList(_ fields: Properties) -> JSON {
     .array(fields.map { .array([.string($0.0), .string($0.1)]) })
 }
 
-private func storeArt(_ files: [(String, Data)], _ folder: URL) throws -> JSON {
-    for (i, item) in files.enumerated() {
-        try item.1.write(to: folder.appendingPathComponent(String(i)))
-    }
-    return ["files": .array(files.map { .string($0.0) })]
-}
-
 let artCommands: [String: Operation] = [
     "cover-wide-sprites": { try ["wide": .bool(wideSprites($0["additional"].integer, fromJP: $0["from_jp"].boolean))] },
-    "cover-wide-rows": { try ["rows": rowList(wideRows($0.spriteRows))] },
-    "cover-hash": { try ["sha256": .string(sha256($0.bytes("b")))] },
     "cover-str": { try ["value": .string($0.bytes("b").ascii($0["o"].integer))] },
     "cover-db": { request in
         let db = try SpriteDB(request.bytes("b"), wide: request["wide"].boolean)
@@ -60,19 +42,6 @@ let artCommands: [String: Operation] = [
             return try SpriteGroup(g[0].integer, g[1].text, g[2].text, g[3].integer)
         }
         try SpriteDB(groups, request.spriteRows).serialized().write(to: request.output)
-        return [:]
-    },
-    "cover-crop-dxt5": { request in
-        let tile = try cropTile(request.bytes("block"), request.bytes("rect"))
-        try tile.block.write(to: request.output)
-        try tile.rect.write(to: request.url("newRectPath"))
-        return [:]
-    },
-    "cover-sheet": { request in
-        let tiles = try request["tiles"].items.map { try ($0.bytes("block"), $0.bytes("rect")) }
-        let (page, rects) = try sheet(tiles, request["texture"].integer)
-        try page.write(to: request.output)
-        try Data(rects.joined()).write(to: request.url("rectsPath"))
         return [:]
     },
     "cover-atlas": { request in
@@ -88,13 +57,6 @@ let artCommands: [String: Operation] = [
         try jpAtlas(request.url("jp")).write(to: request.output)
         return [:]
     },
-    "cover-merge-art": { request in
-        let db: Data?
-        if case .null = try request["sprite_dbPath"] { db = nil } else { db = try request.bytes("sprite_db") }
-        return try storeArt(mergeArt(request.url("romfs"), request.covers, jp: request.url("jp"),
-                                    wide: request["wide"].boolean, spriteDB: db), request.output)
-    },
-    "cover-extend-art": { try storeArt(extendArt($0.url("romfs"), $0.covers), $0.output) },
     "cover-art-limits": { request in
         let (reserved, room) = try artLimits(request.url("romfs"), fromJP: request["from_jp"].boolean)
         return ["reserved": .array(reserved.sorted().map(JSON.int)), "room": .int(room)]
@@ -103,15 +65,6 @@ let artCommands: [String: Operation] = [
         try checkExtension(request.url("romfs"), slots: request["slots"].items.map { try $0.integer },
                            wide: request["wide"].boolean, fromJP: request["from_jp"].boolean,
                            previews: request["previews"].integer)
-    },
-    "art-variants-inspect-farc": { request in
-        let data = try request.bytes("data")
-        return try Artwork(data).info(data)
-    },
-    "art-variants-decode-sprite": { request in
-        let (width, height, pixels) = try Artwork(request.bytes("data")).decode(request["name"].text)
-        try pixels.write(to: request.output)
-        return ["width": .int(width), "height": .int(height)]
     },
     "module-probe-farc": { request in
         let wanted: Set<String>?

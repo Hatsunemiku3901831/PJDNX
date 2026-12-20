@@ -19,10 +19,6 @@ class ReadySong:
     lock: str
     song: dict
 
-    def convert(self, slot, root, bindings):
-        return modkit.call("edan-mods-ready-song", dict(
-            folder=str(self.folder), pid=self.pid, root=str(root), slot=slot, lock=self.lock))
-
 
 def discover(mods, scratch):
     """Only top-level items in the designated inbox are candidates."""

@@ -66,7 +66,7 @@
 | 类别 | 路径 |
 | --- | --- |
 | 代码 | [audio_audit.py](../../pjdios/audio_audit.py) · [voice_probe.py](../../pjdios/voice_probe.py) · [voice_selection.py](../../pjdios/voice_selection.py) · [voice_tails.py](../../pjdios/voice_tails.py) · [core_audio.py](../../pjdios/core_audio.py) · [echo_alignment.py](../../pjdios/echo_alignment.py) · [timeline.py](../../pjdios/timeline.py) |
-| 测试 | [test_core_audio.py](../../tests/test_core_audio.py) · [test_echo_alignment.py](../../tests/test_echo_alignment.py) · [listen.cjs](../../tests/listen.cjs) |
+| 测试 | [test_echo_alignment.py](../../tests/test_echo_alignment.py) · [listen.cjs](../../tests/listen.cjs) |
 | 配置 | [core-voices.tsv](../../profiles/0100F3100DA46000/core-voices.tsv) |
 | 工具 | [listen.html](../../tools/listen.html) |
 | 证据 | [private/voices](../../private/voices) · [private/echo-alignment](../../private/echo-alignment) |

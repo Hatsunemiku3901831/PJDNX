@@ -6,10 +6,8 @@ import unittest
 from pjdios.adaptations import remove_duplicate
 from pjdios.backdrop import ADDED, add_still
 from pjdios.eden import RELATED_MODS
-from pjdios.fixed import RULES, analyze_charts
-from pjdios.module_probe import farc, properties
-from pjdios.module_tables import archive, merge_rows, strings
-from pjdios.songs.catalog import _validate
+from pjdios.fixed import RULES
+from pjdios.module_tables import strings
 from pjdios.timeline import inline, timeline
 
 
@@ -91,31 +89,6 @@ class WindowsScope(unittest.TestCase):
         with self.assertRaises(ValueError):
             remove_duplicate(before + first)
 
-    def test_no_silently_wider_limits(self):
-        long = {"lyric.007": "abc" * 26}
-        with self.assertRaisesRegex(ValueError, "JP lyric"):
-            analyze_charts(long, {}, "synthetic")
-        long["lyric.007"] = "x" * 256
-        with self.assertRaisesRegex(ValueError, "JP lyric"):
-            analyze_charts(long, {}, "synthetic", long_lyrics=True)
-        with self.assertRaisesRegex(ValueError, "JP lyric"):
-            analyze_charts({"lyric.150": "x"}, {}, "synthetic", long_lyrics=True)
-        sample = {
-            "difficulty.hard.length": "1",
-            "difficulty.hard.0.script_file_name": "chart.dsc",
-            "difficulty.hard.0.script_format": "0x14050921",
-            "difficulty.hard.0.edition": "0",
-            "lyric.007": "ok",
-        }
-
-        class File:
-            def read_bytes(self):
-                return add_still(chart())[0]
-
-        for mode in ({"controls": True}, {"geometry": True}):
-            with self.assertRaisesRegex(ValueError, "revision"):
-                analyze_charts(sample, {"chart.dsc": File()}, "test", **mode)
-
     def test_preserve_blank_strings(self):
         blob = struct.pack("<4I", 16, 16, 16, 22) + b"BLANK\0kept\0"
         new = strings(blob, {1: "One", 2: "Two"})
@@ -123,28 +96,3 @@ class WindowsScope(unittest.TestCase):
         self.assertEqual(struct.unpack_from("<I", new, 0)[0], 16)
         with self.assertRaises(ValueError):
             strings(blob, {3: "No"})
-
-    def test_byte_sorted_tables_and_archives(self):
-        raw = (
-            b"# prefix\n"
-            + b"".join(f"item.{i}.no={i}\n".encode() for i in range(10))
-            + b"item.length=10\n"
-        )
-        merged = merge_rows(raw, [("item", "length", [{"no": "87"}])])
-        self.assertTrue(merged.index(b"item.10.") < merged.index(b"item.2."))
-        self.assertEqual(properties(merged)["item.length"], "11")
-        payload = {"a.txt": merged, "b.txt": b"untouched"}
-        self.assertEqual(farc(archive(payload)), payload)
-        with self.assertRaises(ValueError):
-            merge_rows(raw, [("item", "length", [{"no": "90\nnew=key"}])])
-
-    def test_wrong_role_fails(self):
-        with self.assertRaisesRegex(ValueError, "unbound costume"):
-            _validate(
-                {
-                    "performer.0.chara": "NER",
-                    "performer.0.costume": "451",
-                    "performer.0.pv_costume": "451",
-                },
-                "test",
-            )

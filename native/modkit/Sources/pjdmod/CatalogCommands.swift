@@ -39,10 +39,6 @@ let catalogCommands: [String: Operation] = [
     },
     "catalog-disabled-script": { try ["value": .bool(disabledScript($0["song"].fields, $0["key"].text))] },
     "catalog-alternate-files": { try ["files": .array(alternateFiles($0["song"].fields).map(JSON.string))] },
-    "catalog-validate": { request in
-        try validateSong(request["song"].fields, request["where"].text)
-        return [:]
-    },
     "catalog-extract-song": { request in
         let (data, refs) = try extractSong(request.bytes("data"), request["original_id"].pvID,
                                           request["runtime_id"].pvID, source: request["source"].text,

@@ -30,10 +30,6 @@ def alternate_files(song):
     return modkit.call("catalog-alternate-files", dict(song=song))["files"]
 
 
-def _validate(song, where):
-    modkit.call("catalog-validate", dict(song=song, where=str(where)))
-
-
 def extract_song(
     data: bytes, original_id: int, runtime_id: int, *, source: str = "<pv_db>", bindings=None
 ) -> tuple[bytes, dict[str, str]]:

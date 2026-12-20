@@ -87,10 +87,6 @@ NEW_FILES = OBJECT_PATHS | (TABLE_PATHS - {SPR}) | PHYSICS_PATHS
 PILOT_KEYS = {(f"{p.lower()}-{n}/pv-{n}", slot) for p, n, slot in PILOT}
 
 
-def costume_bindings(song, source):
-    return modkit.call("module-ids-costume-bindings", dict(song=list(song.items()), source=source))["bindings"]
-
-
 def bind_movie_actor(data, song):
     with modkit.scratch() as tmp:
         (tmp / "data").write_bytes(data)

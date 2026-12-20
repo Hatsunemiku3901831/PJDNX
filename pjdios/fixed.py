@@ -82,16 +82,6 @@ def safe_file(path):
     return modkit.call("fixed-safe-file", dict(path=path))["role"]
 
 
-def load_pack(root, choice, *, bindings=None):
-    with modkit.scratch() as tmp:
-        result = modkit.call("fixed-load-pack", dict(
-            root=str(root), choice=choice, bindings=bindings or {}, partPath=str(tmp / "part"),
-            coverPath=str(tmp / "cover"), thumbsPath=str(tmp / "thumbs")))
-        paths = {key: (Path(file), sha) for key, (file, sha) in result["resources"].items()}
-        art = result["pv"], result["slot"], (tmp / "cover").read_bytes(), (tmp / "thumbs").read_bytes()
-        return (tmp / "part").read_bytes(), result["catalog"], paths, art
-
-
 def merge_inputs():
     from . import eden_preset, module_assets
     from .common import JP

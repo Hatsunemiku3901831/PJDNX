@@ -53,6 +53,7 @@ def main():
     parser.add_argument("--team", default=os.environ.get("PJD_TEAM"), help="覆盖本机已有的 EDAN 开发团队")
     parser.add_argument("--provision", action="store_true", help="允许 Xcode 更新开发描述文件")
     args = parser.parse_args()
+    subprocess.run(["swift", "build", "--package-path", "native/modkit", "-c", "release"], cwd=ROOT, check=True)
     validate_mac_nx()
     require(not args.rebuild or not (args.plan or args.check_inputs or args.content_only),
             "--rebuild 不能与预检、计划或仅生成内容同时使用")
@@ -149,8 +150,7 @@ def check_inputs(preset, mods):
             missing.append(f"{path}，请重新导入 {name}")
     if mods != DEFAULT_MODS and not mods.is_dir():
         missing.append(f"{mods}，请指定已有歌曲目录")
-    for package, commands in (("Xcode", ("xcodebuild", "xcrun")), ("XcodeGen", ("xcodegen",)),
-                              ("FFmpeg", ("ffmpeg", "ffprobe"))):
+    for package, commands in (("Xcode", ("xcodebuild", "xcrun", "swift")), ("XcodeGen", ("xcodegen",))):
         missing.extend(f"{name}，请安装 {package} 并加入 PATH" for name in commands if not shutil.which(name))
     if shutil.which("xcrun"):
         result = subprocess.run(["xcrun", "metal", "--version"], stdout=subprocess.PIPE,

@@ -7,7 +7,7 @@ from PIL import Image
 
 from . import modkit
 from .common import PRIVATE, stage
-from .media import _frames, verify
+from .media import verify
 
 
 def _cover(path):

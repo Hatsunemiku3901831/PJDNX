@@ -22,18 +22,9 @@ def wide_sprites(additional, *, from_jp=False):
     return modkit.call("cover-wide-sprites", dict(additional=additional, from_jp=from_jp))["wide"]
 
 
-def _wide_rows(rows):
-    return list(map(tuple, modkit.call("cover-wide-rows", {"rows": rows})["rows"]))
-
-
 def _put(path, data):
     path.write_bytes(data)
     return str(path)
-
-
-def _hash(b):
-    with modkit.scratch() as tmp:
-        return modkit.call("cover-hash", dict(bPath=_put(tmp / "data", b)))["sha256"]
 
 
 def _str(b, o):
@@ -76,55 +67,15 @@ def _atlas(b):
         return dict(b=b, **result)
 
 
-def _crop_dxt5(block, rect):
-    with modkit.scratch() as tmp:
-        modkit.call("cover-crop-dxt5", dict(blockPath=_put(tmp / "block", block), rectPath=_put(tmp / "rect", rect),
-                                            out=str(tmp / "out"), newRectPath=str(tmp / "new")))
-        return (tmp / "out").read_bytes(), (tmp / "new").read_bytes()
-
-
-def _sheet(tiles, texture):
-    with modkit.scratch() as tmp:
-        inputs = [dict(blockPath=_put(tmp / f"block{i}", block), rectPath=_put(tmp / f"rect{i}", rect))
-                  for i, (block, rect) in enumerate(tiles)]
-        modkit.call("cover-sheet", dict(tiles=inputs, texture=texture, out=str(tmp / "out"),
-                                        rectsPath=str(tmp / "rects")))
-        rects = (tmp / "rects").read_bytes()
-        return (tmp / "out").read_bytes(), [rects[i:i+40] for i in range(0, len(rects), 40)]
-
-
 def jp_atlas():
     with modkit.scratch() as tmp:
         modkit.call("cover-jp-atlas", dict(jp=str(JP), out=str(tmp / "out")))
         return (tmp / "out").read_bytes()
 
 
-def _art_files(op, romfs, art, **options):
-    with modkit.scratch() as tmp:
-        inputs, shared = [], {}
-        for i, (source, target, archive, thumb) in enumerate(art):
-            if id(thumb) not in shared:
-                shared[id(thumb)] = _put(tmp / f"t{i}", thumb)
-            inputs.append(dict(source=source, target=target, archivePath=_put(tmp / f"a{i}", archive),
-                               thumbnailPath=shared[id(thumb)]))
-        if "sprite_db" in options:
-            db = options.pop("sprite_db")
-            options["sprite_dbPath"] = None if db is None else _put(tmp / "db", db)
-        result = modkit.call(op, dict(romfs=str(romfs), art=inputs, out=str(tmp), **options))
-        return {name: (tmp / str(i)).read_bytes() for i, name in enumerate(result["files"])}
-
-
-def merge_art(romfs: Path, art: list[tuple[int, int, bytes, bytes]], *, wide=False, sprite_db=None) -> dict[str, bytes]:
-    return _art_files("cover-merge-art", romfs, art, jp=str(JP), wide=wide, sprite_db=sprite_db)
-
-
 def art_limits(romfs: Path, *, from_jp=False) -> tuple[set[int], int]:
     result = modkit.call("cover-art-limits", dict(romfs=str(romfs), from_jp=from_jp))
     return set(result["reserved"]), result["room"]
-
-
-def extend_art(romfs: Path, art: list[tuple[int, int, bytes, bytes]]) -> dict[str, bytes]:
-    return _art_files("cover-extend-art", romfs, art)
 
 
 def check_extension(romfs, slots, *, wide, from_jp=False, previews=0):

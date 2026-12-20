@@ -7,7 +7,6 @@ import re
 from collections import Counter, defaultdict
 from pathlib import Path
 
-from . import modkit
 from .common import INDEX, INDEX_HASH, NS, PRIVATE, STEAM, save
 from .eden import PV_LINE, TITLE_KEYS, checked_file, normalized_title
 
@@ -45,14 +44,6 @@ def compare_fields(left: dict, right: dict) -> dict:
             group = "identical" if av == bv else "conflict"
             result[group][key] = {"left": a, "right": b}
     return result
-
-
-def merge_record(
-    base: dict[str, str], incoming: dict[str, str], *, allowed_additions=frozenset(), overrides=None
-) -> dict[str, str]:
-    return dict(modkit.call("core-merge-merge-record", dict(
-        base=list(base.items()), incoming=list(incoming.items()),
-        allowed_additions=sorted(allowed_additions), overrides=overrides or {}))["record"])
 
 
 def _titles(row):
