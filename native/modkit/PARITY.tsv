@@ -149,8 +149,8 @@ test_registry.RegistryTests.test_overlap	B	-	keep	-
 test_registry.RegistryTests.test_requires_and_conflicts	B	-	keep	-
 test_registry.RegistryTests.test_versioned_dependency	B	-	keep	-
 test_registry.RegistryTests.test_wrong_build	B	-	keep	-
-test_roster_changes.ReviewedSongs.test_empty_time_never_with_gameplay	A	S3	keep	-
-test_roster_changes.ReviewedSongs.test_empty_time_requires_exact_bytes	A	S3	keep	-
+test_roster_changes.ReviewedSongs.test_empty_time_never_with_gameplay	A	S3	keep	PJDModKitTests.DSCTests/emptyTimeNeverWithGameplay()
+test_roster_changes.ReviewedSongs.test_empty_time_requires_exact_bytes	A	S3	keep	PJDModKitTests.DSCTests/emptyTimeRequiresExactBytes()
 test_roster_changes.ReviewedSongs.test_movie_role_matters_and_no_forced_costume	A	S8	keep	-
 test_scene_export.SceneExportTests.test_actor_role_change_requires_review	C	-	keep	-
 test_scene_export.SceneExportTests.test_audio_count_and_layout	C	-	keep	-
@@ -190,10 +190,10 @@ test_songs.CatalogTests.test_merge_and_lossless_prefix	A	S2	keep	PJDModKitTests.
 test_songs.CatalogTests.test_reject_corrupt_legacy_member	A	S2	keep	PJDModKitTests.CatalogTests/rejectCorruptLegacyMember()
 test_songs.CatalogTests.test_reject_reserved_duplicate_and_field_conflicts	A	S2	keep	PJDModKitTests.CatalogTests/rejectReservedDuplicateAndFieldConflicts()
 test_songs.CatalogTests.test_strict_extraction	A	S2	keep	PJDModKitTests.CatalogTests/strictExtraction()
-test_songs.DscTests.test_opaque_color_clear_and_native_reader_limit	A	S3	keep	-
-test_songs.DscTests.test_reject_broken_scripts_at_offset	A	S3	keep	-
-test_songs.DscTests.test_review_unobserved_target_and_lyric	A	S3	keep	-
-test_songs.DscTests.test_timestamps_and_mismatch	A	S3	keep	-
+test_songs.DscTests.test_opaque_color_clear_and_native_reader_limit	A	S3	keep	PJDModKitTests.DSCTests/opaqueColorClearAndNativeReaderLimit()
+test_songs.DscTests.test_reject_broken_scripts_at_offset	A	S3	keep	PJDModKitTests.DSCTests/rejectBrokenScriptsAtOffset()
+test_songs.DscTests.test_review_unobserved_target_and_lyric	A	S3	keep	PJDModKitTests.DSCTests/reviewUnobservedTargetAndLyric()
+test_songs.DscTests.test_timestamps_and_mismatch	A	S3	keep	PJDModKitTests.DSCTests/timestampsAndMismatch()
 test_static_movie.StaticTests.test_bad_archive	A	S9	keep	-
 test_static_movie.StaticTests.test_duration_ceil	A	S9	keep	-
 test_static_movie.StaticTests.test_failure_does_not_stage	A	S9	keep	-

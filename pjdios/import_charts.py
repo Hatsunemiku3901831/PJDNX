@@ -1,11 +1,8 @@
 """JP 1.0.8 checks and explicitly authorized, hash-bound MODS chart copies."""
 
-from hashlib import sha256
 from pathlib import Path
 
-from .common import require
-from .geometry import NOTICE
-from .songs.dsc import inspect_dsc
+from . import modkit
 
 _URABOSS = "c524a17834144ef2448c66a99580c1e293b549453ccaa0266f74e613cbb8ea7c"
 _REVISED = {
@@ -59,43 +56,19 @@ _DOUBLE_END = frozenset({
 
 def revise_charts(files: dict[str, Path], folder: Path) -> list[dict]:
     """Stage only the two reviewed PV3358 copies. Source files are never opened for writing."""
-    changes = []
-    for ref, path in sorted(files.items()):
-        if not ref.endswith(".dsc"):
-            continue
-        data = path.read_bytes()
-        original = sha256(data).hexdigest()
-        if original not in _REVISED:
-            continue
-        # Retain PV_END and the final END, with the entire playable prefix.
-        revised = data[:-324] + data[-4:]
-        edit = dict(pv=3358, endTicks=15290322, offset=len(data) - 324,
-                    removedBytes=320, removedTimes=8, removedTargetsAfterEnd=8)
-        revision = sha256(revised).hexdigest()
-        require(revision == _REVISED[original], f"{ref}: chart revision differs")
-        folder.mkdir(parents=True, exist_ok=True)
-        target = folder / f"{revision}.dsc"
-        target.write_bytes(revised)
-        files[ref] = target
-        changes.append(dict(ref=ref, originalSha256=original, revisedSha256=revision, **edit))
-    return changes
+    result = modkit.call("import-charts-revise-charts", dict(
+        files={ref: str(path) for ref, path in files.items()}, folder=str(folder)))
+    for edit in result["changes"]:
+        files[edit["ref"]] = folder / (edit["revisedSha256"] + ".dsc")
+    return result["changes"]
 
 
 def inspect_import(data: bytes, declared: int, *, source: str) -> dict:
     """Keep the source DSC and every diagnostic. Only approve exact known cases."""
-    revision = sha256(data).hexdigest()
-    double_end = revision in _DOUBLE_END
-    # The strict single-end parser sees the first PV_END, all TIME commands
-    # and END. This in-memory view never replaces the original chart or hash.
-    view = data[:-8] + data[-4:] if double_end else data
-    info = inspect_dsc(view, declared, source=source, movie_only=True)
-    approved = set()
-    if double_end:
-        info["opcodes"][32] = 2
-        approved.add("missing or ambiguous movie playback")
-    if revision in _GEOMETRY:
-        approved.add(NOTICE)
-    if revision in _FLIGHT:
-        approved.add("TARGET_FLYING_TIME outside observed range")
-    info["approved_reviews"] = tuple(s for s in info["review"] if s.rsplit(": ", 1)[-1] in approved)
+    with modkit.scratch() as tmp:
+        (tmp / "data").write_bytes(data)
+        info = modkit.call("import-charts-inspect-import", dict(
+            dataPath=str(tmp / "data"), declared=declared, source=str(source)))
+    info["opcodes"] = dict(info["opcodes"])
+    info["approved_reviews"] = tuple(info["approved_reviews"])
     return info
