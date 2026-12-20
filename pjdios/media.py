@@ -7,7 +7,8 @@ from decimal import Decimal
 from fractions import Fraction
 from pathlib import Path
 
-from .common import MACOS, PRIVATE, digest, require
+from . import modkit
+from .common import MACOS, PRIVATE, require
 
 if MACOS:
     FFMPEG = Path(shutil.which("ffmpeg") or "ffmpeg")
@@ -95,77 +96,12 @@ def inspect_usm(usm: Path, ogg: Path) -> dict:
 
 
 def _audio(ogg):
-    obj = _probe(ogg)
-    streams = obj["streams"]
-    require(
-        len(streams) == 1
-        and streams[0]["codec_type"] == "audio"
-        and streams[0]["codec_name"] == "vorbis",
-        "expected one Vorbis stream",
-    )
-    s = streams[0]
-    require("duration_ts" in s and "time_base" in s, "missing precise OGG duration")
-    duration = int(s["duration_ts"]) * Fraction(s["time_base"])
-    require(duration > 0, "invalid OGG duration")
-    _decode(ogg, "a")
-    return duration
+    return Fraction(modkit.call("media-audio", {"ogg": str(ogg)})["duration"])
 
 
 def _frames(ogg_duration, end_ticks):
-    require(
-        isinstance(end_ticks, int) and not isinstance(end_ticks, bool) and end_ticks > 0,
-        "invalid chart end",
-    )
-    duration = max(ogg_duration, Fraction(end_ticks, 100000))
-    return (duration.numerator * 30 + duration.denominator - 1) // duration.denominator
+    return modkit.call("media-frames", dict(ogg_duration=str(ogg_duration), end_ticks=end_ticks))["frames"]
 
 
 def verify(movie: Path, ogg: Path, end_ticks: int) -> dict:
-    duration = _audio(ogg)
-    expected = _frames(duration, end_ticks)
-    obj = _probe(movie)
-    streams = obj["streams"]
-    require(
-        len(streams) == 1 and streams[0]["codec_type"] == "video",
-        "movie must have one video and no audio",
-    )
-    s = streams[0]
-    require(
-        s["codec_name"] == "h264"
-        and s.get("pix_fmt") == "yuv420p"
-        and (s["width"], s["height"]) == (1280, 720)
-        and s["avg_frame_rate"] == "30/1",
-        "unexpected movie format",
-    )
-    frames = _probe(movie, True).get("frames", [])
-    require(len(frames) == expected, "movie frame count differs")
-    for i, f in enumerate(frames):
-        require(
-            "best_effort_timestamp_time" in f
-            and abs(Fraction(f["best_effort_timestamp_time"]) - Fraction(i, 30)) <= Fraction(1, 1000000),
-            "movie timestamp differs",
-        )
-    _decode(movie, "v")
-    return {
-        "status": "verified",
-        "movie_sha256": digest(Path(movie)),
-        "ogg_sha256": digest(Path(ogg)),
-        "end_ticks": end_ticks,
-        "ogg_duration": str(duration),
-        "frames": expected,
-        "frame_rate": "30/1",
-        "duration": str(Fraction(expected, 30)),
-        "duration_policy": "ceil(max(chart ticks/100000, OGG duration)*30)/30; extends by less than one frame",
-        "video": {
-            k: s.get(k)
-            for k in (
-                "codec_name",
-                "profile",
-                "pix_fmt",
-                "width",
-                "height",
-                "avg_frame_rate",
-                "nb_frames",
-            )
-        },
-    }
+    return modkit.call("media-verify", dict(movie=str(movie), ogg=str(ogg), end_ticks=end_ticks))

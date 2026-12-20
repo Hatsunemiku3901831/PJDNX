@@ -22,6 +22,7 @@ def main():
         "format": "pjdios-tables/1",
         "DATABASE": DATABASE, "FIELD": FIELD, "LIST": LIST,
         "MAPPING": MAPPING,
+        "duration_policy": "ceil(max(chart ticks/100000, OGG duration)*30)/30; extends by less than one frame",
         "dsc": {
             "_ARGC": dsc._ARGC, "_HEADERS": sorted(dsc._HEADERS),
             "_BUTTONS": sorted(dsc._BUTTONS), "_MOVIE_COMMANDS": sorted(dsc._MOVIE_COMMANDS),
