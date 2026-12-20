@@ -184,3 +184,62 @@ struct CatalogTests {
         } catch let error as ModKitError { #expect(error.message.contains("unbound costume")) }
     }
 }
+
+extension CatalogTests {
+    @Test func longSourceNumbers() throws {
+        let f = try Fixture(large: true)
+        let mods = f.root.appendingPathComponent("mods")
+        let ids = [12345, 12345678]
+        let tex = texture(4, 4, 2, Data.words(Array(repeating: 0xff0000ff, count: 16)))
+        let rect = rectangle(0, 0, 0, 4, 4, 4, 4)
+        let chart: [Int32] = [0x14050921,1,0,25,67,1,68,1,58,1200,6,1,120000,86000,-360,220000,500,-2,1,100000,32,0]
+        for pv in ids {
+            let dir = mods.appendingPathComponent("pack\(pv)")
+            try bytes("name = \"Sample\(pv)\"\n").writeFile(dir.appendingPathComponent("config.toml"))
+            let fields = song.replacingOccurrences(of: "pv_111", with: "pv_\(pv)")
+            try bytes(fields).writeFile(dir.appendingPathComponent("rom/mod_pv_db.txt"))
+            try chart.withUnsafeBytes { try Data($0).writeFile(dir.appendingPathComponent("rom/script/pv_\(pv)_easy.dsc")) }
+            try sine.writeFile(dir.appendingPathComponent("rom/sound/song/pv_\(pv).ogg"))
+            let cover = spriteData([("MERGE_D5COMP_0",tex), ("MERGE_D5COMP_1",tex)],
+                                   ["BG","JK","LOGO"].map { ("SONG_\($0)\(pv)",rect) })
+            try farcPack("spr_sel_pv\(pv).bin", cover).writeFile(dir.appendingPathComponent("rom/2d/spr_sel_pv\(pv).farc"))
+            let thumbs = spriteData([("TEX",texture(132,68,9,Data(count:132*68)))],
+                                    [(String(pv),rectangle(0,2,2,128,64,132,68))])
+            try farcPack("spr_sel_pvtmb.bin", thumbs).writeFile(dir.appendingPathComponent("rom/2d/spr_sel_pvtmb.farc"))
+        }
+        let inbox = try discoverInbox(mods, scratch: f.root)
+        #expect(try inbox.map { try $0["pv"].integer } == ids)
+        var loaded = [LoadedPack]()
+        for (i, entry) in inbox.enumerated() {
+            let folder = try URL(fileURLWithPath: entry["folder"].text)
+            let item = try #require(discoverSongs(folder).first)
+            let job = try SongConversion(item, slot: .int(983+i), root: f.root, bindings: [:])
+            let choice = try job.convert(media: f.root.appendingPathComponent("media"),
+                                         movies: f.root.appendingPathComponent("movies"),
+                                         out: f.root.appendingPathComponent("ready/songs/\(item.pid)"))
+            loaded.append(try loadPack(f.root, choice: choice))
+        }
+        let catalog = try f.merge(loaded.map(\.part), list: true)
+        let songs = try parsePV(catalog[databasePath]!, "merged").songs
+        var groups = (0..<3916).map { SpriteGroup($0+1, "SPR_TEST_\($0)", "s\($0).bin", $0) }
+        groups[3915] = SpriteGroup(3916, "SPR_SEL_PVTMB", "spr_sel_pvtmb.bin", 3915)
+        let db = SpriteDB(groups, [SpriteRow(42, "SPR_TEST_1_A", 1 << 16)])
+        let atlas = spriteData((0..<4).map { ("MERGE_D5COMP_\($0)",tex) }, (0..<258).map { ("old\($0)",rect) })
+        let files = try Dictionary(uniqueKeysWithValues: appendArt(db, atlas, loaded.map(\.art), jpShape, wide: false))
+        let sprites = try SpriteDB(files["rom_switch/rom/2d/spr_db.bin"]!)
+        for (i, source) in ids.enumerated() {
+            let slot = 983+i
+            #expect(songs[slot]?["difficulty.easy.0.script_file_name"] == "rom/script/pv_\(slot)_easy.dsc")
+            #expect(songs[slot]?["movie_file_name"] == "rom/movie/pv_\(slot).mp4")
+            #expect(songs[slot]?["song_file_name"] == "rom/sound/song/pv_\(slot).ogg")
+            let file = try #require(files["rom_switch/rom/2d/spr_sel_pv\(slot).farc"])
+            #expect(try farcUnpack(file).0 == "spr_sel_pv\(slot).bin")
+            #expect(try Artwork(file).sprites.map(\.name) == ["SONG_BG\(source)","SONG_JK\(source)","SONG_LOGO\(source)"])
+            #expect(sprites.groups[3916+i].file == "spr_sel_pv\(slot).bin")
+            for kind in ["BG", "JK", "LOGO"] {
+                #expect(sprites.rows.contains { $0.name == "SPR_SEL_PV\(slot)_SONG_\(kind)\(slot)" })
+            }
+            #expect(sprites.rows.contains { $0.name == "SPR_SEL_PVTMB_\(slot)" })
+        }
+    }
+}

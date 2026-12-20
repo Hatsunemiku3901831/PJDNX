@@ -29,7 +29,7 @@ def main():
         if command == "build":
             sub.add_argument("--fresh-movies", action="store_true")
         if command == "check":
-            sub.add_argument("--allow", choices=["movies"])
+            sub.add_argument("--allow", choices=["movies", "source-pv"])
             sub.add_argument("reference", type=run_path, nargs="?", default="base")
     args = parser.parse_args()
     if args.command == "build":
@@ -121,6 +121,9 @@ def check(run, reference, *, allow=None):
                 if allow == "movies" and path.endswith(".json"):
                     if movie_independent(root / path) == movie_independent(base / path):
                         continue
+                if allow == "source-pv" and path.endswith(".json"):
+                    if source_pv_independent(root / path) == source_pv_independent(base / path):
+                        continue
                 offset = first_difference(root / path, base / path)
                 reason = f"bytes {here[path][0]}/{there[path][0]} first difference at {offset}"
             else:
@@ -133,6 +136,26 @@ def check(run, reference, *, allow=None):
         for value, channel, path, index in sorted(errors, reverse=True)[:3]:
             print(f"{path} frame {index} {channel} MAE {value:.8f}", file=sys.stderr)
     return int(failed)
+
+
+def source_pv_independent(path):
+    def normalize(item):
+        if isinstance(item, dict):
+            return {key: normalize(value) for key, value in item.items() if key != "maxSourcePV"}
+        if isinstance(item, list):
+            return [normalize(value) for value in item]
+        return item
+
+    data = read(path)
+    if path.name == "manifest.json":
+        data.pop("rules", None)
+        data.get("apple", {}).pop("parent", None)
+        data.get("files", {}).pop("rules/active.json", None)
+    elif path.name == "selection.json":
+        data.pop("features", None)
+    elif path.name == "verified.json":
+        data.pop("manifest", None)
+    return canonical(normalize(data))
 
 
 def movie_independent(path):

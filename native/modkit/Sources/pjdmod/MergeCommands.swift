@@ -25,8 +25,7 @@ private func storeFiles(_ files: [String:Data], _ root: URL) throws -> JSON {
 
 let mergeCommands: [String: Operation] = [
     "edan-mods-discover": { request in
-        let entries = try request["entries"].entryPairs.map { ($0.0, URL(fileURLWithPath: try $0.1.text)) }
-        return try ["pending": .array(discoverPackages(entries))]
+        try ["pending": .array(discoverInbox(request.url("mods"), scratch: request.url("scratch")))]
     },
     "edan-mods-ready-song": { request in
         try convertReady(request.url("folder"), pid: request["pid"].text, root: request.url("root"),

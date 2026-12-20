@@ -28,7 +28,7 @@
   "gates": [],
   "env": {},
   "options": {
-    "maxSourcePV": 9999
+    "maxSourcePV": 2147483647
   },
   "reservedSlots": [
     67,

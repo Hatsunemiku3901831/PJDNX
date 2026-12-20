@@ -1,6 +1,6 @@
 import Foundation
 
-private let maxSourcePV = try! featureMods["SongIDPatch"]["maxSourcePV"].integer
+let maxSourcePV = try! featureMods["SongIDPatch"]["maxSourcePV"].integer
 private let reservedSlots = Set(try! featureConfig["reservedSlots"].items.map { try $0.integer })
 let edenPacks = try! baseTables["EDEN"].items
 

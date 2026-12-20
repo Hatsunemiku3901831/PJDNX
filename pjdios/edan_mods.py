@@ -2,12 +2,9 @@
 
 from dataclasses import dataclass
 from pathlib import Path
-import shutil
-from zipfile import ZipFile
 
-from . import cover, eden_preset, features, fixed, modkit, song_import
-from .common import INDEX_HASH, check_plain, require
-from .eden import safe_relative
+from . import cover, eden_preset, fixed, modkit, song_import
+from .common import INDEX_HASH
 from .mac_product import EdanExpansion
 from .songs import reserved_ids
 
@@ -27,41 +24,10 @@ class ReadySong:
             folder=str(self.folder), pid=self.pid, root=str(root), slot=slot, lock=self.lock))
 
 
-def _unzip(archive, target):
-    with ZipFile(archive) as z:
-        for member in z.infolist():
-            if member.is_dir() or member.filename.startswith("__MACOSX/"):
-                continue
-            rel = safe_relative(member.filename)
-            if rel.lower().endswith(".usm"):
-                # The fixed edition uses a silent MP4 of the jacket; never stage a PC movie.
-                continue
-            path = target / rel
-            path.parent.mkdir(parents=True, exist_ok=True)
-            with z.open(member) as src, path.open("xb") as dst:
-                shutil.copyfileobj(src, dst)
-
-
 def discover(mods, scratch):
     """Only top-level items in the designated inbox are candidates."""
-    check_plain(mods)
-    require(mods.is_dir(), f"歌曲输入目录无效：{mods}")
-    entries = []
-    for entry in sorted(mods.iterdir()):
-        if entry.name in (".DS_Store", ".gitkeep", "__MACOSX") or entry.name.startswith("._"):
-            continue
-        check_plain(entry)
-        folder = entry
-        if entry.suffix.lower() == ".dll":
-            raise ValueError(features.dll_message([entry.name], entry.name))
-        if entry.is_file():
-            require(entry.suffix.lower() == ".zip", f"{entry.name} 需要先解压成完整歌曲包目录")
-            folder = scratch / "archives" / entry.stem
-            folder.mkdir(parents=True)
-            _unzip(entry, folder)
-        entries.append((entry.name, str(folder)))
     pending = {}
-    for row in modkit.call("edan-mods-discover", dict(entries=entries))["pending"]:
+    for row in modkit.call("edan-mods-discover", dict(mods=str(mods), scratch=str(scratch)))["pending"]:
         item = dict(pid=row["pid"], pv=row["pv"], folder=Path(row["folder"]), song=row["song"])
         song = ReadySong(**item, lock=row["lock"]) if "lock" in row else song_import.DmlSong(**item)
         pending[song.pid] = (row["label"], song)

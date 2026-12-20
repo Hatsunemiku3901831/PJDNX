@@ -23,7 +23,7 @@ extension Artwork {
             try require(names == ["MERGE_D5COMP_0","MERGE_D5COMP_1"] && sprites.count == 3, "unsupported cover layout")
         }
         let suffix = sprites[0].dropFirst(7)
-        try require(suffix.wholeMatch(of: #/[0-9]{3,4}/#) != nil &&
+        try require(suffix.wholeMatch(of: #/[0-9]{3,}/#) != nil &&
                     sprites == ["BG","JK","LOGO"].map { "SONG_" + $0 + suffix }, "unsupported cover sprite order")
         return (names, sprites)
     }
@@ -110,7 +110,7 @@ func appendArt(_ base: SpriteDB, _ thumb: Data, _ art: [CoverInput], _ shape: [I
 
     var output = [(String, Data)](), seen = Set<Int>(), thumbs = [(Int,Int,String)](), shared = [String: Data]()
     for (source, target, archive, thumbnail) in art {
-        try require((0...9999).contains(source) && (0...9999).contains(target) && seen.insert(target).inserted,
+        try require((0...maxSourcePV).contains(source) && (0...9999).contains(target) && seen.insert(target).inserted,
                     "invalid or duplicate PV")
         let code = label(target), src = label(source)
         let (member, payload) = try farcUnpack(archive)
