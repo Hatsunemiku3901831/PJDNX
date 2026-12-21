@@ -46,6 +46,9 @@ def devmods_project(text, *, package, base):
     text = once(text, sqlite, sqlite + "\n      - package: PJDModKit")
     main = "      - path: Gen/main/main.c"
     text = once(text, main, f"      - path: {base}\n        type: folder\n        buildPhase: resources\n" + main)
+    properties = "      properties:"
+    text = once(text, properties, properties +
+                '\n        BGTaskSchedulerPermittedIdentifiers: ["$(PRODUCT_BUNDLE_IDENTIFIER).modimport"]')
     in_place = "        LSSupportsOpeningDocumentsInPlace: true"
     return once(text, in_place, in_place + """
         CFBundleDocumentTypes:

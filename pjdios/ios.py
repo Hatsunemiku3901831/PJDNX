@@ -257,6 +257,8 @@ def verify_app(app, arm, variant, identifier, proof, signed, *, devmods=False):
         archives = {"public.zip-archive", "org.7-zip.7-zip-archive", "com.rarlab.rar-archive"}
         require(archives.issubset(info["CFBundleDocumentTypes"][0]["LSItemContentTypes"]),
                 "安装包内的 MOD 压缩包文档类型不全")
+        require(f"{identifier}.modimport" in info["BGTaskSchedulerPermittedIdentifiers"],
+                "安装包内缺少 MOD 导入后台任务标识")
         base = app / "DeviceBase"
         tables = read(base / "base.json")
         files = {"files/" + name: row for name, row in tables["files"].items()}

@@ -213,6 +213,13 @@ int front_ios_boot_ok(void) { return g_boot_ok; }
 @interface App : UIResponder <UIApplicationDelegate>
 @end
 @implementation App
+#if PJD_DEVMODS
+- (BOOL)application:(UIApplication *)a didFinishLaunchingWithOptions:(NSDictionary<UIApplicationLaunchOptionsKey, id> *)options {
+    extern void pjd_devmods_launch(void);
+    pjd_devmods_launch();
+    return YES;
+}
+#endif
 - (UISceneConfiguration *)application:(UIApplication *)a configurationForConnectingSceneSession:(UISceneSession *)s options:(UISceneConnectionOptions *)o {
     return [[UISceneConfiguration alloc] initWithName:[s.role isEqualToString:UIWindowSceneSessionRoleExternalDisplayNonInteractive] ? @"TV" : @"Default" sessionRole:s.role];   // a TV (front_ios.m DmTVSceneDelegate)
 }
@@ -226,6 +233,7 @@ int front_ios_boot_ok(void) { return g_boot_ok; }
 @property (strong, nonatomic) UIWindow *window;
 @end
 #if PJD_DEVMODS
+extern void pjd_devmods_hooks(void (*focus)(int), void (*quit)(void));
 extern void pjd_devmods_start(void);
 extern void pjd_devmods_open(NSSet<UIOpenURLContext *> *contexts);
 extern void pjd_devmods_active(void);
@@ -236,6 +244,7 @@ extern void pjd_devmods_active(void);
     self.window.rootViewController = front_ios_root();
     [self.window makeKeyAndVisible];
 #if PJD_DEVMODS
+    pjd_devmods_hooks(front_ios_focus_event, dm_session_events_end_quit);
     pjd_devmods_start();
     pjd_devmods_open(o.URLContexts);
 #endif

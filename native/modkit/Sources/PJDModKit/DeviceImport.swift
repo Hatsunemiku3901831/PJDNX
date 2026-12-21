@@ -152,7 +152,7 @@ extension DeviceLibrary {
     }
 }
 
-private func importReason(_ error: Error) -> String {
+func importReason(_ error: Error) -> String {
     (error as? ModKitError)?.message ?? error.localizedDescription
 }
 

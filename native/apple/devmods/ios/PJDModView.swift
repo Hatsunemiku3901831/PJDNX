@@ -1,0 +1,173 @@
+import PJDModKit
+import SwiftUI
+
+struct PJDModView: View {
+    @ObservedObject var manager: PJDModManager
+    @State private var deleting: DevicePack?
+
+    var body: some View {
+        NavigationStack {
+            List {
+                if let error = manager.page.bootError {
+                    Text(error).foregroundStyle(.red)
+                }
+                if !manager.pending.isEmpty {
+                    Section(DeviceText.pending) {
+                        ForEach(manager.pending, id: \.url) { item in
+                            ModLine(line: DeviceText.pendingRow(item))
+                                .swipeActions {
+                                    if item.inbox {
+                                        Button(DeviceText.discard, role: .destructive) { manager.discard(item) }
+                                    }
+                                }
+                        }
+                        Button(DeviceText.importAll) { manager.importAll() }
+                    }
+                }
+                if !manager.page.packs.isEmpty {
+                    Section(DeviceText.installed) {
+                        ForEach(manager.page.packs, id: \.id) { pack in
+                            HStack {
+                                NavigationLink {
+                                    PackDetails(pack: pack)
+                                } label: {
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        Text(pack.title).font(.headline)
+                                        Text(pack.subtitle).font(.subheadline).foregroundStyle(.secondary)
+                                    }
+                                }
+                                Toggle(pack.title, isOn: Binding(get: { pack.enabled },
+                                                                 set: { manager.toggle(pack, enabled: $0) }))
+                                    .labelsHidden()
+                            }
+                            .swipeActions(allowsFullSwipe: false) {
+                                Button(DeviceText.delete, role: .destructive) { deleting = pack }
+                            }
+                        }
+                    }
+                } else if manager.pending.isEmpty {
+                    Text(DeviceText.empty).foregroundStyle(.secondary)
+                }
+            }
+            .safeAreaInset(edge: .bottom) {
+                VStack(spacing: 8) {
+                    Button(DeviceText.apply) { manager.apply() }
+                        .buttonStyle(.borderedProminent)
+                        .controlSize(.large)
+                        .disabled(!manager.page.canApply)
+                    if !manager.page.canApply {
+                        Text(DeviceText.unchanged).font(.footnote).foregroundStyle(.secondary)
+                    }
+                }
+                .padding()
+                .frame(maxWidth: .infinity)
+                .background(.bar)
+            }
+            .navigationTitle(DeviceText.title)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(DeviceText.done) { manager.close() }
+                        .disabled(manager.importing || manager.applying)
+                }
+            }
+            .disabled(manager.applying || manager.importing)
+            .overlay {
+                if manager.applying {
+                    ProgressView("正在生成…")
+                        .padding(30)
+                        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18))
+                }
+            }
+            .navigationDestination(isPresented: $manager.showingImport) {
+                ImportView(manager: manager)
+            }
+            .alert(deleting?.confirm ?? "", isPresented: Binding(get: { deleting != nil },
+                                                                 set: { if !$0 { deleting = nil } }), presenting: deleting) { pack in
+                Button(DeviceText.delete, role: .destructive) { manager.delete(pack) }
+                Button(DeviceText.cancel, role: .cancel) {}
+            } message: { _ in
+                Text(DeviceText.keepScores)
+            }
+            .alert("已应用", isPresented: $manager.applied) {
+                Button("退出游戏") { manager.quit() }
+                Button("稍后", role: .cancel) {}
+            } message: {
+                Text("重启游戏后生效。")
+            }
+            .alert("应用失败", isPresented: Binding(get: { manager.applyError != nil },
+                                                 set: { if !$0 { manager.applyError = nil } }), presenting: manager.applyError) { _ in
+                Button("好", role: .cancel) {}
+            } message: { reason in
+                Text("\(reason)\n没有任何改动。")
+            }
+        }
+    }
+}
+
+private struct ModLine: View {
+    let line: DeviceLine
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(line.title).font(.headline)
+            Text(line.subtitle).font(.subheadline).foregroundStyle(.secondary)
+        }
+    }
+}
+
+private struct PackDetails: View {
+    let pack: DevicePack
+
+    var body: some View {
+        List {
+            Section {
+                ForEach(pack.info, id: \.self) { Text($0) }
+            }
+            Section(pack.heading) {
+                ForEach(pack.songs.indices, id: \.self) { ModLine(line: pack.songs[$0]) }
+            }
+        }
+        .navigationTitle(pack.title)
+    }
+}
+
+private struct ImportView: View {
+    @ObservedObject var manager: PJDModManager
+
+    var body: some View {
+        List {
+            if manager.importing {
+                VStack(alignment: .leading, spacing: 12) {
+                    Text(manager.source).font(.headline)
+                    if let step = manager.step {
+                        Text(step.title).monospacedDigit()
+                        Text(step.subtitle).monospacedDigit().foregroundStyle(.secondary)
+                    }
+                }
+                .padding(.vertical, 8)
+            } else {
+                ForEach(manager.results.indices, id: \.self) { index in
+                    let row = manager.results[index]
+                    if row.details.isEmpty {
+                        Text(row.title)
+                    } else {
+                        DisclosureGroup(row.title) {
+                            ForEach(row.details.indices, id: \.self) { Text(row.details[$0]) }
+                        }
+                    }
+                }
+            }
+        }
+        .navigationTitle(manager.importing ? DeviceText.importing : DeviceText.results)
+        .navigationBarBackButtonHidden(true)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                if manager.importing {
+                    Button(DeviceText.cancel) { manager.cancel() }
+                } else {
+                    Button(DeviceText.done) { manager.showingImport = false }
+                }
+            }
+        }
+    }
+}

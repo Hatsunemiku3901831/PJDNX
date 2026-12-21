@@ -17,6 +17,8 @@ CHANGES = {
         "      - sdk: libsqlite3.tbd\n      - package: PJDModKit",
     "      - path: Gen/main/main.c":
         f"      - path: {BASE}\n        type: folder\n        buildPhase: resources\n      - path: Gen/main/main.c",
+    "      properties:":
+        '      properties:\n        BGTaskSchedulerPermittedIdentifiers: ["$(PRODUCT_BUNDLE_IDENTIFIER).modimport"]',
     "        LSSupportsOpeningDocumentsInPlace: true":
         """        LSSupportsOpeningDocumentsInPlace: true
         CFBundleDocumentTypes:

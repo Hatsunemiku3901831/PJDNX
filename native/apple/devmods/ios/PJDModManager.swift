@@ -1,0 +1,229 @@
+import BackgroundTasks
+import PJDModKit
+import SwiftUI
+import UIKit
+
+private var focusGame: (@convention(c) (Int32) -> Void)!
+private var quitGame: (@convention(c) () -> Void)!
+private var controller: UIHostingController<PJDModView>?
+private var awaitingScene = false
+private let taskID = Bundle.main.bundleIdentifier! + ".modimport"
+private let importTitle = "导入 MOD"
+
+@_cdecl("pjd_devmods_hooks")
+public func pjdDevModsHooks(_ focus: @escaping @convention(c) (Int32) -> Void,
+                            _ quit: @escaping @convention(c) () -> Void) {
+    focusGame = focus
+    quitGame = quit
+}
+
+@_cdecl("pjd_devmods_launch")
+public func pjdDevModsLaunch() {
+    let center = NotificationCenter.default
+    center.addObserver(forName: pjdPendingChanged, object: nil, queue: .main) { _ in
+        pendingChanged()
+    }
+    center.addObserver(forName: UIScene.didActivateNotification, object: nil, queue: .main) { _ in
+        if awaitingScene { pendingChanged() }
+    }
+    BGTaskScheduler.shared.register(forTaskWithIdentifier: taskID, using: .main) { task in
+        if let manager = controller?.rootView.manager, manager.importing {
+            manager.attach(task as! BGContinuedProcessingTask)
+        } else {
+            task.setTaskCompleted(success: true)
+        }
+    }
+}
+
+private func pendingChanged() {
+    awaitingScene = false
+    let items = pjdPending()
+    if let manager = controller?.rootView.manager {
+        manager.pending = items
+    } else if !items.isEmpty {
+        pjdShowMods()
+    }
+}
+
+func pjdShowMods() {
+    let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+    guard let scene = scenes.first(where: { $0.session.role == .windowApplication && $0.activationState == .foregroundActive }) else {
+        // A cold share can finish before the scene has delivered the game's focus events.
+        awaitingScene = true
+        return
+    }
+    focusGame(0)
+    focusGame(1)
+    pjdLogMemory("modui open")
+    let view = UIHostingController(rootView: PJDModView(manager: PJDModManager()))
+    view.modalPresentationStyle = .fullScreen
+    controller = view
+    scene.keyWindow!.rootViewController!.present(view, animated: false)
+}
+
+final class PJDModManager: ObservableObject {
+    private let library: DeviceLibrary
+    private let queue = DispatchQueue(label: "pjd.devmods.library")
+    private var background: BGContinuedProcessingTask?
+    private var cancellation: Progress?
+    private var songProgress: (Int64, Int64)?
+    @Published var page: DeviceManagement
+    @Published var pending = pjdPending()
+    @Published var showingImport = false
+    @Published var importing = false
+    @Published var source = ""
+    @Published var step: DeviceLine?
+    @Published var results = [DeviceResultRow]()
+    @Published var applying = false
+    @Published var applied = false
+    @Published var applyError: String?
+
+    init() {
+        let root = Bundle.main.resourceURL!
+        library = try! DeviceLibrary(mods: pjdInbox.mods, base: root.appendingPathComponent("DeviceBase"),
+                                     mod: root.appendingPathComponent("MOD"))
+        page = try! library.management()
+    }
+
+    func close() {
+        controller!.dismiss(animated: false) {
+            controller = nil
+            pjdLogMemory("modui close")
+            focusGame(2)
+            focusGame(3)
+        }
+    }
+
+    func quit() {
+        quitGame()
+        exit(0)
+    }
+
+    func toggle(_ pack: DevicePack, enabled: Bool) {
+        try! library.setEnabled(pack.id, enabled: enabled)
+        page = try! library.management()
+    }
+
+    func delete(_ pack: DevicePack) {
+        try! library.delete(pack.id)
+        page = try! library.management()
+    }
+
+    func discard(_ item: DevicePending) {
+        try! pjdInbox.finish(item, failure: nil)
+        rescan()
+    }
+
+    private func rescan() {
+        pjdDevModsActive()
+        pending = pjdPending()
+    }
+
+    func apply() {
+        applying = true
+        let mounted = ProcessInfo.processInfo.environment["PJD_DEVICE_LAYER"].map { URL(fileURLWithPath: $0).lastPathComponent } ?? ""
+        queue.async {
+            let failure: String?
+            do {
+                try self.library.apply(mounted: mounted)
+                failure = nil
+            } catch {
+                failure = DeviceText.reason(error)
+            }
+            pjdLogMemory("modapply")
+            DispatchQueue.main.async {
+                self.applying = false
+                if let failure {
+                    self.applyError = failure
+                } else {
+                    self.page = try! self.library.management()
+                    self.applied = true
+                }
+            }
+        }
+    }
+
+    func importAll() {
+        let items = pending, flag = Progress(totalUnitCount: 0)
+        cancellation = flag
+        results = []
+        importing = true
+        beginSource(items[0], index: 1, count: items.count)
+        showingImport = true
+        queue.async { [inbox = pjdInbox] in
+            var rows = [DeviceResultRow]()
+            for (i, item) in items.enumerated() {
+                if i > 0 {
+                    DispatchQueue.main.async { self.beginSource(item, index: i + 1, count: items.count) }
+                }
+                let report = autoreleasepool { self.receive(item, inbox: inbox, flag: flag) }
+                rows += report.rows
+                if report.cancelled { break }
+                try! inbox.finish(item, failure: report.failure)
+            }
+            DispatchQueue.main.async { [rows] in
+                self.background?.setTaskCompleted(success: !flag.isCancelled)
+                self.background = nil
+                self.cancellation = nil
+                self.results = rows
+                self.importing = false
+                self.rescan()
+                self.page = try! self.library.management()
+            }
+        }
+        let request = BGContinuedProcessingTaskRequest(identifier: taskID, title: importTitle, subtitle: "准备中")
+        request.strategy = .fail
+        do {
+            try BGTaskScheduler.shared.submit(request)
+        } catch {
+            fputs("PJDIOS: import without background task: \(error.localizedDescription)\n", stderr)
+        }
+    }
+
+    func cancel() {
+        cancellation?.cancel()
+    }
+
+    private func beginSource(_ item: DevicePending, index: Int, count: Int) {
+        source = DeviceText.source(item.name, index: index, count: count)
+        step = nil
+        songProgress = nil
+    }
+
+    private func receive(_ item: DevicePending, inbox: DeviceInbox, flag: Progress) -> DeviceImportReport {
+        let values = try! inbox.mods.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
+        let media = inbox.mods.appendingPathComponent("tmp/" + UUID().uuidString)
+        try! FileManager.default.createDirectory(at: media, withIntermediateDirectories: false)
+        defer { try! FileManager.default.removeItem(at: media) }
+        let imported = ISO8601DateFormatter().string(from: Date())
+        let start = ProcessInfo.processInfo.systemUptime
+        return try! library.importReport(item.url, available: Int(values.volumeAvailableCapacityForImportantUsage!),
+                                         media: media, imported: imported, progress: { stage, done, total, written in
+            if stage == "转制" || stage == "试合并" {
+                pjdLogMemory("modimport \(stage) \(done)/\(total)")
+            }
+            let line = DeviceText.progress(stage, done: done, total: total, written: written,
+                                           seconds: ProcessInfo.processInfo.systemUptime - start)
+            DispatchQueue.main.async {
+                self.step = line
+                self.songProgress = stage == "解包" ? nil : (Int64(done), Int64(total))
+                self.updateBackground(line)
+            }
+        }, cancelled: { flag.isCancelled })
+    }
+
+    func attach(_ task: BGContinuedProcessingTask) {
+        background = task
+        let flag = cancellation!
+        task.expirationHandler = { flag.cancel() }
+        if let step { updateBackground(step) }
+    }
+
+    private func updateBackground(_ line: DeviceLine) {
+        if let (done, total) = songProgress {
+            background?.progress.totalUnitCount = total
+            background?.progress.completedUnitCount = done
+        }
+        background?.updateTitle(importTitle, subtitle: line.title)
+    }
+}
