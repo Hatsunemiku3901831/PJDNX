@@ -4,7 +4,7 @@ let maxSourcePV = try! featureMods["SongIDPatch"]["maxSourcePV"].integer
 private let reservedSlots = Set(try! featureConfig["reservedSlots"].items.map { try $0.integer })
 let edenPacks = try! baseTables["EDEN"].items
 
-private func folders(_ root: URL) throws -> [URL] {
+func folders(_ root: URL) throws -> [URL] {
     try checkPlain(root.path)
     if ["config.toml", "pack.json"].contains(where: {
         (try? root.appendingPathComponent($0).resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true
@@ -21,14 +21,15 @@ private func folders(_ root: URL) throws -> [URL] {
     return results
 }
 
-private func inspectFolder(_ folder: URL) throws -> [JSON] {
+func inspectFolder(_ folder: URL, declaration: JSON? = nil) throws -> [JSON] {
     let names = Set(try inventory(folder.path))
     if !names.contains("pack.json") {
         return try discoverSongs(folder).map { ["pid": .string($0.pid), "pv": .int($0.pv), "song": .fields($0.song)] }
     }
     try require(!names.contains("config.toml"), "同一目录混放了 DML 和 A1 包")
     let docs = try JSON.object(["pack.json", "songs.json", "files.json"].map {
-        ($0, try JSON.read(folder.appendingPathComponent($0).path))
+        if $0 == "pack.json", let declaration { return ($0, declaration) }
+        return ($0, try JSON.read(folder.appendingPathComponent($0).path))
     })
     let pack = try docs["pack.json"], rows = try docs["songs.json"].items, pid = try pack["id"].text
     try require(pack["format"].text == "a1-song-pack/1" && rows.count == 1

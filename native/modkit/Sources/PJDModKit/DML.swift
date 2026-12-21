@@ -62,9 +62,9 @@ func identityPrefix(_ identity: String) -> String {
     return "mods-\(name)-\(sha256(Data(identity.utf8)).prefix(8))"
 }
 
-package func sources(_ folder: URL) throws -> (JSON, [URL]) {
+package func sources(_ folder: URL, config parsed: JSON? = nil) throws -> (JSON, [URL]) {
     try checkPlain(folder.path)
-    let config = try toml(Data(contentsOf: URL(fileURLWithPath: checkedFile(folder.path, "config.toml"))))
+    let config = try parsed ?? toml(Data(contentsOf: URL(fileURLWithPath: checkedFile(folder.path, "config.toml"))))
     guard case .bool(true) = config.get("enabled") ?? .bool(true) else {
         throw ModKitError("\(folder.lastPathComponent) 在 config.toml 中已停用，请移出 MODS 或启用")
     }
@@ -122,14 +122,18 @@ package struct DMLSong {
     let config: JSON, roots: [URL], sourceHash: String, fragment: Data, keys: [String]
 }
 
-package func discoverSongs(_ folder: URL) throws -> [DMLSong] {
-    let (config, roots) = try sources(folder)
+func packagePrefix(_ folder: URL, config: JSON) -> String {
     func setting(_ key: String, _ fallback: String) -> String {
         guard let value = config.get(key), value.truth else { return fallback }
         return value.pythonString
     }
     let identity = setting("id", setting("name", folder.lastPathComponent) + "\0" + setting("author", ""))
-    let prefix = identityPrefix(identity)
+    return identityPrefix(identity)
+}
+
+package func discoverSongs(_ folder: URL, metadata: (JSON,String)? = nil) throws -> [DMLSong] {
+    let (config, roots) = try sources(folder, config: metadata?.0)
+    let prefix = metadata?.1 ?? packagePrefix(folder, config: config)
     let files = try existingFile(roots, "rom/mod_pv_db.txt")
     try require(!files.isEmpty, "missing rom/mod_pv_db.txt")
     var seen = Set<Int>(), result = [DMLSong]()

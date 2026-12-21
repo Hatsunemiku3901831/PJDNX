@@ -7,7 +7,7 @@ package struct LoadedPack {
     package let art: CoverInput
 }
 
-package func loadPack(_ root: URL, choice: JSON, bindings: [String:Int] = [:]) throws -> LoadedPack {
+package func loadPack(_ root: URL, choice: JSON, bindings: [String:Int] = [:], checkMedia: Bool = true) throws -> LoadedPack {
     let pid = try choice["id"].text
     try require(pid.wholeMatch(of: #/[a-z][a-z0-9_-]{0,62}/#) != nil && Set(choice.pairs.map(\.0)) == ["id","slot","lock"],
                 "invalid selection \(pid)")
@@ -56,8 +56,10 @@ package func loadPack(_ root: URL, choice: JSON, bindings: [String:Int] = [:]) t
     let charts = try analyzeCharts(ordered, files: blobs, name: pid, longLyrics: wide, geometry: geometry, controls: controls)
     try require(charts.canonical() == item["charts"].canonical() &&
                 item["title"].text.utf8.elementsEqual(song["song_name"]!.utf8), "\(pid): chart metadata")
-    let report = try verifyMedia(blobs[movie]!,blobs[audio]!,chartEnd(charts))
-    try require(item["media"].canonical() == report.canonical(), "\(pid): media fingerprint changed")
+    if checkMedia {
+        let report = try verifyMedia(blobs[movie]!,blobs[audio]!,chartEnd(charts))
+        try require(item["media"].canonical() == report.canonical(), "\(pid): media fingerprint changed")
+    }
     let logical = refs.mapValues { "rom_switch/" + $0 }
     var catalog: [(String,JSON)] = [
         ("key",.string("\(pid)/pv-\(pv)")), ("title",.string(song["song_name"]!)),
@@ -69,7 +71,8 @@ package func loadPack(_ root: URL, choice: JSON, bindings: [String:Int] = [:]) t
     for (ref, name) in resources {
         if let dst = logical[ref] { mapped[dst] = try (blobs[ref]!,files[name]!["sha256"].text) }
     }
-    let art = try (pv,slot,Data(contentsOf:blobs["cover"]!),Data(contentsOf:blobs["thumbs"]!))
+    // Mapped for the same reason as in verifyMedia; the covers stay alive until they are merged.
+    let art = try (pv,slot,Data(contentsOf:blobs["cover"]!, options: .alwaysMapped),Data(contentsOf:blobs["thumbs"]!, options: .alwaysMapped))
     return LoadedPack(part:part,catalog:.object(catalog),resources:mapped,art:art)
 }
 

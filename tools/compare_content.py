@@ -2,6 +2,7 @@
 """构建、逐文件核对或删除一次设备 MOD 对照运行。"""
 
 import argparse
+from datetime import UTC, datetime
 from fractions import Fraction
 import json
 from pathlib import Path
@@ -25,7 +26,7 @@ ROOTS = {"eden144": "preset/MOD", **{key: f"{key}/content" for key in ("dingzhen
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
-    for command in ("build", "check", "drop", "device"):
+    for command in ("build", "check", "drop", "device", "library"):
         sub = commands.add_parser(command)
         sub.add_argument("name", type=run_path)
         if command == "build":
@@ -33,6 +34,9 @@ def main():
         if command == "check":
             sub.add_argument("--allow", choices=["movies", "source-pv"])
             sub.add_argument("reference", type=run_path, nargs="?", default="base")
+    sub = commands.add_parser("layer")
+    sub.add_argument("layer", type=Path)
+    sub.add_argument("reference", type=Path)
     args = parser.parse_args()
     if args.command == "build":
         build(args.name, fresh_movies=args.fresh_movies)
@@ -40,6 +44,10 @@ def main():
         return check(args.name, args.reference, allow=args.allow)
     elif args.command == "device":
         return check_device(args.name)
+    elif args.command == "library":
+        return check_library(args.name)
+    elif args.command == "layer":
+        return check_layer(args.layer, args.reference)
     else:
         if args.name.name.casefold() == "base":
             parser.error("不能删除基准 base")
@@ -156,6 +164,122 @@ def device_result(item, errors, summary):
     if not errors:
         print(f"PASS {item} {summary}", flush=True)
     return bool(errors)
+
+
+def check_library(run):
+    def call(lib, op, **args):
+        return modkit.call("device-" + op, dict(mods=str(lib), base=str(run / "base"),
+                                               mod=str(run / "diva/MOD"), **args))
+
+    def insert(lib, source, media=song_import.MEDIA):
+        return call(lib, "import", source=str(source), available=shutil.disk_usage(lib).free,
+                    media=str(media), imported=datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"))
+
+    dingzip = INPUTS / "dingzhen/Dingzhen+Song+Pack.zip"
+    doatzip = INPUTS / "doatz/Doatz+Song+Pack.zip"
+    try:
+        both = files(run / "both/layer")
+        dingzhen = files(run / "dingzhen/layer")
+    except (OSError, ValueError) as exc:
+        return device_result("library a1", {run: str(exc)}, "")
+    for step in ("a1", "b1", "a2", "a3", "a4", "c1"):
+        lib = run / f"lib-{step[0]}"
+        layers = lib / "Layers"
+        layer = layers / step[1]
+        try:
+            if step.endswith("1"):
+                lib.mkdir()
+            if step == "a1":
+                ding_id = imported_pack(insert(lib, dingzip), 8)
+                doatz_id = imported_pack(insert(lib, doatzip), 103)
+            elif step == "b1":
+                insert(lib, doatzip)
+                insert(lib, dingzip)
+            elif step == "a2":
+                call(lib, "disable", id=ding_id)
+            elif step == "a3":
+                call(lib, "enable", id=ding_id)
+                call(lib, "delete", id=doatz_id)
+            elif step == "a4":
+                insert(lib, doatzip)
+            else:
+                media = run / "movies"
+                media.mkdir()
+                insert(lib, dingzip, media)
+                insert(lib, doatzip, media)
+            call(lib, "apply", mounted="1" if step in ("a2", "a3") else "")
+            if step == "c1":
+                return check_layer(layer, run / "both/layer", "library c1")
+            if step == "a2":
+                here = list(inventory(layer))
+                errors = {}
+                rows = (layer / "tables/roster.tsv").read_text().splitlines()
+                if len(rows) != 103:
+                    errors["tables/roster.tsv"] = f"{len(rows)} rows, expected 103"
+            else:
+                here = files(layer)
+                errors = device_diffs(here, dingzhen if step == "a3" else both)
+            if step == "a1":
+                ledger = (lib / "ledger.json").read_bytes()
+            if step in ("a2", "a3") and not (layers / "1").is_dir():
+                errors["Layers/1"] = "missing"
+            if step == "a3" and (layers / "2").exists():
+                errors["Layers/2"] = "not removed"
+            if step == "a4":
+                if set(layers.iterdir()) != {layer}:
+                    errors["Layers"] = "expected only 4"
+                if (lib / "ledger.json").read_bytes() != ledger:
+                    errors["ledger.json"] = "bytes differ from a1"
+        except (OSError, ValueError) as exc:
+            return device_result("library " + step, {lib: str(exc)}, "")
+        if device_result("library " + step, errors, f"{len(here)} files"):
+            return 1
+
+
+def imported_pack(report, expected):
+    require(report["rejected"] is None, f"{report['source']} {report['rejected']}")
+    pack, = report["packs"]
+    require(pack["result"] != "rejected", f"{pack['id']} {pack.get('reason')}")
+    songs = pack["songs"]
+    require(len(songs) == expected, f"{pack['id']} {len(songs)} songs, expected {expected}")
+    for song in songs:
+        require(song["status"] == "ok", f"{song['id']} {song.get('reason')}")
+    return pack["id"]
+
+
+def layer_manifest(path):
+    doc = read(path)
+    doc["files"] = {name: row for name, row in doc["files"].items() if not name.endswith(".mp4")}
+    return canonical(doc)
+
+
+def check_layer(root, reference, item="layer"):
+    try:
+        here, there = dict.fromkeys(inventory(root)), dict.fromkeys(inventory(reference))
+        rows = (reference / "tables/roster.tsv").read_text().splitlines()
+        packages = {int(slot): key.split("/")[0] for slot, key, *_ in (row.split("\t") for row in rows)}
+    except (OSError, ValueError) as exc:
+        return device_result(item, {root: str(exc)}, "")
+    errors = device_diffs(here, there)
+    movies = 0
+    for path in sorted(here.keys() & there.keys(), key=str.encode):
+        left, right = root / path, reference / path
+        try:
+            if path.startswith("romfs/rom_switch/rom/movie/") and path.endswith(".mp4"):
+                slot = int(left.stem.removeprefix("pv_"))
+                check_movie(left, right, packages[slot], [])
+                movies += 1
+            elif path == "layer.json":
+                if layer_manifest(left) != layer_manifest(right):
+                    errors[path] = "manifest differs"
+            elif digest(left) != digest(right):
+                errors[path] = "bytes differ"
+        except (OSError, ValueError, KeyError, subprocess.CalledProcessError) as exc:
+            errors[path] = str(exc)
+    summary = f"{len(here)} files"
+    if item == "layer":
+        summary += f" {movies} movies"
+    return device_result(item, errors, summary)
 
 
 def build(run, *, fresh_movies=False):

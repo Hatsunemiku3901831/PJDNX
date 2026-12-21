@@ -4,7 +4,8 @@ import Foundation
 private let unexpectedFormat = ModKitError("unexpected movie format")
 
 package func verifyMedia(_ movie: URL, _ ogg: URL, _ ticks: @autoclosure () throws -> Int) throws -> JSON {
-    let sound = try Data(contentsOf: ogg)
+    // Mapped, not copied: a freed heap copy of a whole file keeps counting against the process.
+    let sound = try Data(contentsOf: ogg, options: .alwaysMapped)
     let duration = try audioDuration(sound)
     let endTicks = try ticks()
     let expected = try frameCount(duration, endTicks)
@@ -12,7 +13,7 @@ package func verifyMedia(_ movie: URL, _ ogg: URL, _ ticks: @autoclosure () thro
     guard asset.tracks.count == 1, let track = asset.tracks.first, track.mediaType == .video else {
         throw ModKitError("movie must have one video and no audio")
     }
-    let bytes = try Data(contentsOf: movie)
+    let bytes = try Data(contentsOf: movie, options: .alwaysMapped)
     let video = try movieFormat(track, bytes)
     guard video.count == expected else { throw ModKitError("movie frame count differs") }
     try decodeMovie(asset, track, expected)

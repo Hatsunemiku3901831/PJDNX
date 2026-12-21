@@ -24,7 +24,7 @@ package func discoverInbox(_ mods: URL, scratch: URL) throws -> [JSON] {
     return try discoverPackages(entries)
 }
 
-func extractArchive(_ file: URL, to root: URL) throws {
+func extractArchive(_ file: URL, to root: URL, member: (Int?, Int) throws -> Void = { _, _ in }) throws {
     let input = try FileHandle(forReadingFrom: file)
     defer { try? input.close() }
     let data = try input.read(upToCount: 65536) ?? Data()
@@ -52,10 +52,11 @@ func extractArchive(_ file: URL, to root: URL) throws {
     }
     try input.seek(toOffset: 0)
     guard archive_read_open_fd(reader, input.fileDescriptor, 65536) == ARCHIVE_OK else { throw readError() }
-    var index = 0, entry: OpaquePointer?
+    var index = 0, written = 0, entry: OpaquePointer?
     var block = [UInt8](repeating: 0, count: 65536)
     while true {
         let status = archive_read_next_header(reader, &entry)
+        try member(status == ARCHIVE_EOF ? nil : Int(archive_filter_bytes(reader, -1)), written)
         if status == ARCHIVE_EOF { break }
         guard let entry else { throw readError() }
         try require(archive_entry_is_encrypted(entry) == 0, "不支持加密包 \(file.lastPathComponent)")
@@ -85,6 +86,7 @@ func extractArchive(_ file: URL, to root: URL) throws {
             guard length >= 0 else { throw readError() }
             if length == 0 { break }
             try out.write(contentsOf: block[..<length])
+            written += length
         }
         try out.close()
     }

@@ -89,8 +89,8 @@ extension MergeInputs {
                            rules: packRules["RULES"].merging(["offlineTestOnly": .bool(true)]), songs: [])
     }
 
-    func collect(_ root: URL, product: inout Product, choices: [JSON], bindings: JSON, labels: [String:String])
-        throws -> Additions {
+    func collect(_ root: URL, product: inout Product, choices: [JSON], bindings: JSON, labels: [String:String],
+                 sources: [String:URL] = [:]) throws -> Additions {
         var known = [String:String](), additions = Additions()
         for row in product.songs {
             let identity = try SongIdentity(row)
@@ -101,7 +101,11 @@ extension MergeInputs {
             let pid = try choice["id"].text, refs = bindings.get(pid)
             let loaded: LoadedPack
             do {
-                loaded = try loadPack(root, choice: choice, bindings: refs?.costumes ?? [:])
+                // verifyMedia's AVFoundation objects are autoreleased and keep the movie open; drain them per song.
+                // Songs already in the library had their media verified on import; declarations still hashes every file.
+                loaded = try autoreleasepool {
+                    try loadPack(sources[pid] ?? root, choice: choice, bindings: refs?.costumes ?? [:], checkMedia: sources[pid] != nil)
+                }
             } catch {
                 let reason = (error as? ModKitError)?.message ?? error.localizedDescription
                 throw ModKitError("歌曲 \(pid) 校验失败，\(reason)")

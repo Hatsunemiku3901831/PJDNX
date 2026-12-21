@@ -73,7 +73,7 @@ package struct DeviceBase {
     }
 }
 
-private func ledgerRows(_ rows: [JSON]) throws -> JSON {
+func ledgerRows(_ rows: [JSON]) throws -> JSON {
     let entries = try rows.map { try ($0["slot"].integer, $0["id"].text) }
     return .array(entries.sorted { $0.0 < $1.0 }.map { ["slot": .int($0.0), "id": .string($0.1)] })
 }

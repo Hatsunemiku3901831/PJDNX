@@ -5,14 +5,20 @@ package func sha256(_ data: Data) -> String {
     SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
 }
 
-package func digest(_ path: String) throws -> String {
+// FileHandle hands back autoreleased chunks; drain each one, or a whole import keeps every byte it hashed.
+private func hashFile(_ path: String) throws -> (bytes: Int, sha256: String) {
     let file = try FileHandle(forReadingFrom: URL(fileURLWithPath: path))
     defer { try? file.close() }
-    var hash = SHA256()
-    while let chunk = try file.read(upToCount: 1024 * 1024) {
+    var hash = SHA256(), bytes = 0
+    while let chunk = try autoreleasepool(invoking: { try file.read(upToCount: 1024 * 1024) }) {
+        bytes += chunk.count
         hash.update(data: chunk)
     }
-    return hash.finalize().map { String(format: "%02x", $0) }.joined()
+    return (bytes, hash.finalize().map { String(format: "%02x", $0) }.joined())
+}
+
+package func digest(_ path: String) throws -> String {
+    try hashFile(path).sha256
 }
 
 package func fingerprint(_ value: JSON) throws -> String {
@@ -48,8 +54,8 @@ package func inventory(_ root: String) throws -> [String] {
 }
 
 package func record(_ path: String) throws -> JSON {
-    let bytes = try Data(contentsOf: URL(fileURLWithPath: path))
-    return ["bytes": .int(bytes.count), "sha256": .string(sha256(bytes))]
+    let (bytes, sum) = try hashFile(path)
+    return ["bytes": .int(bytes), "sha256": .string(sum)]
 }
 
 package func payloadFiles(_ root: String) throws -> JSON {

@@ -2,28 +2,54 @@ import Foundation
 
 extension DeviceBase {
     package func compose(_ root: URL, mod: URL, out: URL, choices: [JSON], bindings: JSON, labels: [String:String]) throws -> String {
-        let manifest = try Data(contentsOf: mod.appendingPathComponent("manifest.json"))
-        let parent = try JSON.parse(manifest, name: "manifest.json")
-        let layer = try DeviceLayer(out, base: sha256(manifest), files: parent["files"])
-        var product = try Product(parent: inputs.preset, rom: inputs.preset.appendingPathComponent("romfs"), assets: [:],
-                                  doc: parent, rules: JSON.read(inputs.preset.appendingPathComponent("rules/active.json").path),
-                                  songs: JSON.read(inputs.preset.appendingPathComponent("catalog/songs.json").path).items)
+        try DeviceCatalog(self, mod: mod).compose(root, out: out, choices: choices, bindings: bindings, labels: labels)
+    }
+}
+
+// A whole import uses the same signed catalog for every trial.
+struct DeviceCatalog {
+    let inputs: MergeInputs
+    let mod: URL
+    let manifest: String
+    let product: Product
+    let romfs: Set<Data>
+    let font: ChineseFont
+    let sprites: SharedSprites
+}
+
+extension DeviceCatalog {
+    init(_ base: DeviceBase, mod: URL) throws {
+        let inputs = base.inputs, data = try Data(contentsOf: mod.appendingPathComponent("manifest.json"))
+        let parent = try Product(parent: inputs.preset, rom: inputs.preset.appendingPathComponent("romfs"), assets: [:],
+                                 doc: JSON.parse(data, name: "manifest.json"),
+                                 rules: JSON.read(inputs.preset.appendingPathComponent("rules/active.json").path),
+                                 songs: JSON.read(inputs.preset.appendingPathComponent("catalog/songs.json").path).items)
+        try self.init(inputs: inputs, mod: mod, manifest: sha256(data), product: parent,
+                      romfs: Set(base.doc["romfs"].strings.map { Data($0.utf8) }), font: inputs.chineseFont(), sprites: .jp)
+    }
+
+    func compose(_ root: URL, out: URL, choices: [JSON], bindings: JSON, labels: [String:String],
+                 sources: [String:URL] = [:]) throws -> String {
+        let layer = try DeviceLayer(out, base: manifest, files: product.doc["files"])
+        var merged = product
         let sorted = try choices.sorted { try $0["slot"].integer < $1["slot"].integer }
-        let additions = try inputs.collect(root, product: &product, choices: sorted, bindings: bindings, labels: labels)
-        let romfs = Set(try doc["romfs"].strings.map { Data($0.utf8) })
-        if !sorted.isEmpty {
-            let patch = try inputs.mergedTables(product, additions, wide: true)
-            try layer.write(patch, media: additions.media, romfs: romfs)
-        }
-        let font = try inputs.chineseFont().plan(sorted.isEmpty ? inputs.preset : out, catalog: product.songs) { path in
+        let additions = try inputs.collect(root, product: &merged, choices: sorted, bindings: bindings, labels: labels,
+                                           sources: sources)
+        let chart: (String) -> URL = { path in
             let name = "romfs/" + path
             return (layer.original[Data(name.utf8)] == nil ? out : mod).appendingPathComponent(name)
         }
-        if !sorted.isEmpty {
-            try layer.localize(inputs, product: product, choices: sorted, romfs: romfs, font: font)
+        let plan: FontPlan
+        if sorted.isEmpty {
+            plan = try font.plan(inputs.preset, catalog: merged.songs, chartURL: chart)
+        } else {
+            let patch = try inputs.mergedTables(merged, additions, wide: true)
+            try layer.write(patch, media: additions.media, romfs: romfs)
+            plan = try font.plan(out, catalog: merged.songs, chartURL: chart)
+            try layer.localize(self, product: merged, choices: sorted, font: plan)
             _ = try checkExtension(out.appendingPathComponent("romfs"), slots: additions.identities.map(\.slot), wide: true)
         }
-        try layer.tables(additions.identities, rows: Array(product.songs.suffix(sorted.count)), font: font)
+        try layer.tables(additions.identities, rows: Array(merged.songs.suffix(sorted.count)), font: plan)
         return try layer.finish()
     }
 }
@@ -58,14 +84,15 @@ struct DeviceLayer {
         }
     }
 
-    func localize(_ inputs: MergeInputs, product: Product, choices: [JSON], romfs: Set<Data>, font: FontPlan) throws {
+    func localize(_ base: DeviceCatalog, product: Product, choices: [JSON], font: FontPlan) throws {
+        let inputs = base.inputs, romfs = base.romfs
         let parent = try product.doc["files"]
         let catalog = try JSON.array(product.songs).stored.fileRecord
         let merged = try parent.merging(payloadFiles(out.path)).merging(["catalog/songs.json": catalog])
         let source = try product.doc.merging(["files": merged, "packs": .array(product.doc["packs"].items + choices)])
         let files = try font.files()
         let overlay = try localized("ensemble", source: source, active: product.rules, parent: sha256(source.stored), font: files)
-        _ = try SharedSprites.jp.apply(out, rom: inputs.rom, jp: inputs.jp, wide: true, fromJP: false) { archive in
+        _ = try base.sprites.apply(out, rom: inputs.rom, jp: inputs.jp, wide: true, fromJP: false) { archive in
             let path = "romfs/" + switchRoot + "2d/" + archive
             return !romfs.contains(Data(("rom_switch_cn/rom/2d/" + archive).utf8)) && merged.get(path) != nil
         }
