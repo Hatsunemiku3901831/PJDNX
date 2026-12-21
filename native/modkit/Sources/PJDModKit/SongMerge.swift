@@ -48,7 +48,11 @@ extension MergeInputs {
     private func merge(_ root: URL, selection: JSON, labels: [String:String]) throws -> JSON {
         let choices = try selection["packs"].items, bindings = try selection["moduleBindings"]
         var product = try baseProduct(selection, bindings: bindings, labels: labels)
-        let additions = try collect(root, product: &product, choices: choices, bindings: bindings, labels: labels)
+        // Every song in a Mac build is new to it, so collect still decodes all of their media.
+        var sources = [String:URL]()
+        for choice in choices { sources[try choice["id"].text] = root }
+        let additions = try collect(root, product: &product, choices: choices, bindings: bindings, labels: labels,
+                                    sources: sources)
         let wide = wideSprites(choices.count + product.previews, fromJP: product.fromJP)
         let patch = try mergedTables(product, additions, wide: wide)
         let mod = root.appendingPathComponent("MOD")

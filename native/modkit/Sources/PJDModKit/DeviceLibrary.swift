@@ -16,8 +16,9 @@ extension DeviceLibrary {
         let packs = try packages()
         let selected = try DeviceSelection(enabledSongs(packs))
         let current = root.appendingPathComponent("current")
-        let previous = try exists(current) ? JSON.read(current.path)["selection"].text : fingerprint(.array([]))
         let error = root.appendingPathComponent("boot-error.txt")
+        // After a boot error no layer is mounted, and current may be the very file the host could not read.
+        let previous = try exists(current) && !exists(error) ? JSON.read(current.path)["selection"].text : fingerprint(.array([]))
         return try ["packs": .array(packs), "pending": .bool(fingerprint(.array(selected.choices)) != previous),
                     "bootError": exists(error) ? .string(String(contentsOf: error, encoding: .utf8)) : .null]
     }

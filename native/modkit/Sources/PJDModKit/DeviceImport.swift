@@ -76,17 +76,20 @@ extension DeviceLibrary {
             let row: JSON = ["id": .string(song.id), "original": .int(song.original), "slot": slots[song.id]!,
                              "title": .string(song.fields["song_name"] ?? "")]
             do {
-                let entry = try autoreleasepool {
-                    try song.convert(row, folder: pack.folder, work: work, media: media)
+                let entry: JSON
+                do {
+                    entry = try autoreleasepool {
+                        try song.convert(row, folder: pack.folder, work: work, media: media)
+                    }
+                } catch {
+                    written += try conversionBytes(song.id, work: work)
+                    throw error
                 }
-                for part in ["ready/songs", "converted", "movies"] {
-                    let output = work.appendingPathComponent(part + "/" + song.id)
-                    if exists(output) { written += try deviceSize(output, directory: true) }
-                }
+                written += try conversionBytes(song.id, work: work)
                 let revision = try entry["revision"].text
                 if let other = revisions[revision] { throw ModKitError("\(song.id) 与 \(other) 的谱面完全重复") }
                 progress("试合并", index, songs.count, written)
-                written += try trial([entry], work: work, sources: [song.id:work])
+                try trial([entry], work: work, sources: [song.id:work], written: &written)
                 revisions[revision] = "\(song.id)/pv-\(song.original)"
                 sources[song.id] = work
                 pack.rows.append(entry)
@@ -97,7 +100,7 @@ extension DeviceLibrary {
         try require(!cancelled(), "已取消")
         try require(!sources.isEmpty, "没有合格的歌曲")
         progress("试合并", songs.count, songs.count, written)
-        written += try trial(enabledSongs(others) + pack.rows, work: work, sources: sources)
+        try trial(enabledSongs(others) + pack.rows, work: work, sources: sources, written: &written)
         try require(!cancelled(), "已取消")
         let accepted = try pack.rows.filter { try $0["status"].text == "ok" }
         let retained = try previous.filter { try sources[$0["id"].text] == nil }
@@ -123,14 +126,28 @@ extension DeviceLibrary {
         return old == nil ? "imported" : "updated"
     }
 
-    private func trial(_ songs: [JSON], work: URL, sources: [String:URL]) throws -> Int {
+    private func conversionBytes(_ id: String, work: URL) throws -> Int {
+        var bytes = 0
+        for part in ["ready/songs", "converted", "movies"] {
+            let output = work.appendingPathComponent(part + "/" + id)
+            if exists(output) { bytes += try deviceSize(output, directory: true) }
+        }
+        return bytes
+    }
+
+    private func trial(_ songs: [JSON], work: URL, sources: [String:URL], written: inout Int) throws {
         let output = work.appendingPathComponent("trial")
         defer { try? FileManager.default.removeItem(at: output) }
-        return try autoreleasepool {
-            let selection = try DeviceSelection(songs)
-            _ = try catalog.compose(root, out: output, choices: selection.choices, bindings: selection.bindings,
-                                    labels: selection.labels, sources: sources)
-            return try deviceSize(output, directory: true)
+        try autoreleasepool {
+            do {
+                let selection = try DeviceSelection(songs)
+                _ = try catalog.compose(root, out: output, choices: selection.choices, bindings: selection.bindings,
+                                        labels: selection.labels, sources: sources)
+            } catch {
+                if exists(output) { written += try deviceSize(output, directory: true) }
+                throw error
+            }
+            written += try deviceSize(output, directory: true)
         }
     }
 }
