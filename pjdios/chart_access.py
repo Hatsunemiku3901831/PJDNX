@@ -14,7 +14,9 @@ DLC_DB = re.compile(r"dlc/([^/]+)/romfs/rom_switch_dlc/[^/]+/rom/[^/]+_pv_db\.tx
 
 
 def extra_masks(rows):
-    return modkit.call("chart-access-extra-masks", dict(rows=rows))["masks"]
+    # pjdmod answers with sorted keys; verify_linked reads the masks in row order.
+    masks = modkit.call("chart-access-extra-masks", dict(rows=rows))["masks"]
+    return {row["key"]: masks[row["key"]] for row in rows}
 
 
 def native_masks():

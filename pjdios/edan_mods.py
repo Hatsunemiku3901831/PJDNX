@@ -8,7 +8,7 @@ from .common import INDEX_HASH
 from .mac_product import EdanExpansion
 from .songs import reserved_ids
 
-PRESETS = {"jp": INDEX_HASH, "eden144": eden_preset.MANIFEST}
+PRESETS = {"jp": INDEX_HASH, "eden144": eden_preset.MANIFEST, "diva": eden_preset.MANIFEST}
 
 
 @dataclass(frozen=True)

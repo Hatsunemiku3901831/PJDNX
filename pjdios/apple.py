@@ -35,6 +35,19 @@ def devmods_sources(*, ios):
             for folder, dest in folders.items() for name in sorted(inventory(root / folder))}
 
 
+def devmods_project(text, *, package, base):
+    text = once(text, 'SWIFT_ACTIVE_COMPILATION_CONDITIONS: "${PJD_SWIFT_FLAGS}"',
+                'SWIFT_ACTIVE_COMPILATION_CONDITIONS: "${PJD_SWIFT_FLAGS} PJD_DEVMODS"')
+    flags = "OTHER_CFLAGS: $(inherited) -mcpu=apple-m1"
+    text = once(text, flags, flags + " -DPJD_DEVMODS=1")
+    targets = "targets:\n  DmIOS:"
+    text = once(text, targets, f"packages:\n  PJDModKit:\n    path: {package}\n" + targets)
+    sqlite = "      - sdk: libsqlite3.tbd"
+    text = once(text, sqlite, sqlite + "\n      - package: PJDModKit")
+    main = "      - path: Gen/main/main.c"
+    return once(text, main, f"      - path: {base}\n        type: folder\n        buildPhase: resources\n" + main)
+
+
 def host_changes():
     """Only per-workspace inputs. Fixed host adaptations live in native/runtime."""
     files = {IOS + "PJDA1.m": (ROOT / "native/apple/PJDA1.m").read_text()}

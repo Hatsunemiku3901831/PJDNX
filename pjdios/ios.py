@@ -11,16 +11,17 @@ import subprocess
 import sys
 from pathlib import Path
 
-from . import apple, cn_font, cover, embed, features, ios_pad, mac_arm, mac_session, metal
+from . import apple, cn_font, cover, eden_preset, embed, features, ios_pad, mac_arm, mac_session, metal
 from .common import (
-    LANGUAGE, MAC_PIN, MODULES, PRIVATE, PROFILE, TITLE, VERSION,
+    LANGUAGE, MAC_PIN, MODULES, PRIVATE, PROFILE, ROOT, TITLE, VERSION,
     digest, inventory, read, require, runtime_id, save, stage, tool_env, validate_mac_nx,
 )
-from .fixed import fingerprint, validate_output
+from .fixed import fingerprint, record, validate_output
 from .mac_product import PRODUCTS, expected, prepare
 from .mac_inputs import AOC, IMAGE_INDEX, ROM, clone, export_nx, images, prepare_images
 
 OUT = PRIVATE / "mac/ios"
+DIVA = "歌姬计划"
 GRAPHICS = metal.ROOT / "result"
 
 
@@ -64,13 +65,13 @@ def main():
 
 def prepare_project(work, arm, variant, identifier, team, *, expansion=None):
     inputs(work, variant, expansion=expansion)
-    env = environment(work, arm, variant, identifier, team)
+    env = environment(work, arm, variant, identifier, team, expansion=expansion)
     run(work, env, "prepare", ["/bin/bash", work / "src/dm/ios/tools/build_ipa.sh", "--prepare-xcode"])
     return env
 
 
-def verify_build(work, app, arm, variant, identifier, proof, signed, device):
-    verify_app(app, arm, variant, identifier, proof, signed)
+def verify_build(work, app, arm, variant, identifier, proof, signed, device, *, devmods=False):
+    verify_app(app, arm, variant, identifier, proof, signed, devmods=devmods)
     if signed:
         proof["provisioning"] = provisioning(app, identifier, device)
     proof["bytes"] = sum((app / rel).stat().st_size for rel in inventory(app))
@@ -116,6 +117,11 @@ def inputs(work, variant, *, expansion=None):
     edits[apple.IOS + "PJDBuild.h"] = build_header(manifest, doc, count, combined)
     with stage(work / "src") as src:
         export_nx(src)
+        if expansion and expansion.device:
+            clone(expansion.base, src / "dm/pjd/DeviceBase")
+            project = "dm/ios/project.yml"
+            edits[project] = apple.devmods_project((src / project).read_text(), package=ROOT / "native/modkit",
+                                                   base=work / "src/dm/pjd/DeviceBase")
         for rel, text in edits.items():
             (src / rel).parent.mkdir(parents=True, exist_ok=True)
             (src / rel).write_text(text, encoding="utf-8", newline="\n")
@@ -157,14 +163,15 @@ def validate_artifacts(arm, variant, *, expansion=None):
                 imageIndex=IMAGE_INDEX, chain=metal.CHAIN)
 
 
-def environment(work, arm, variant, identifier, team):
+def environment(work, arm, variant, identifier, team, *, expansion=None):
     env = {k: v for k, v in tool_env().items() if not k.startswith("DMSH_")
            and k not in ("PROGRAMS_TSV", "SDKROOT", "V", "IOSOUT", "FONT_PY", "STD_FONT")}
     env.update(GAME=TITLE, W=str(work), DM_GAMES_DIR=str(work / "src/dm/games"), GFXAPI="nvn",
                DM_PYTHON=sys.executable, PATCHED=str(arm), MSL_IOS=str(GRAPHICS / "ios"),
                ROMFS=str(work / "data" / ROM), AOC=str(work / "data/aoc"),
                DM_XCODE_DERIVED_DATA=str(work / "derived"), DM_APP_VERSION=VERSION, DM_ENTITLEMENTS="",
-               DM_DISPLAY_NAME=PRODUCTS[variant][0], DM_BUNDLE_ID=identifier, DM_LANG=LANGUAGE,
+               DM_DISPLAY_NAME=DIVA if expansion and expansion.device else PRODUCTS[variant][0],
+               DM_BUNDLE_ID=identifier, DM_LANG=LANGUAGE,
                DM_LAUNCHER="0", DM_NETWORK="off", DM_SAVED_CHOICES="0", DM_PSO_GPUS="none",
                PJD_RUNTIME_ID=runtime_id(), PJD_BUILD_NUMBER=ios_pad.BUILD_NUMBER if variant == "ensemble" else VERSION,
                PJD_SWIFT_FLAGS="PJD_ENSEMBLE" if variant == "ensemble" else "",
@@ -187,7 +194,7 @@ def run(work, env, name, cmd):
 def compile_app(work, env, variant, args):
     destination = f"platform=iOS,id={args.device}" if args.device else "generic/platform=iOS"
     cmd = ["xcodebuild", "-project", work / "xcode/DmIOS.xcodeproj", "-scheme",
-           f"{PRODUCTS[variant][0]} ({TITLE})", "-configuration", "Release",
+           f"{env['DM_DISPLAY_NAME']} ({TITLE})", "-configuration", "Release",
            "-destination", destination, "-derivedDataPath", work / "derived",
            "-jobs", "6", "ONLY_ACTIVE_ARCH=YES", "ARCHS=arm64"]
     sign = args.action == "sign"
@@ -200,7 +207,7 @@ def compile_app(work, env, variant, args):
     run(work, env, "sign" if sign else "build", [*cmd, "build"])
 
 
-def verify_app(app, arm, variant, identifier, proof, signed):
+def verify_app(app, arm, variant, identifier, proof, signed, *, devmods=False):
     info = plistlib.loads((app / "Info.plist").read_bytes())
     if variant == "ensemble":
         require(info.get("CADisableMinimumFrameDurationOnPhone") is True,
@@ -209,7 +216,7 @@ def verify_app(app, arm, variant, identifier, proof, signed):
                 and LANGUAGE in info["CFBundleLocalizations"], "wrong EDAN control layout or language")
     require(info["CFBundleIdentifier"] == identifier and info["DMTitleID"] == TITLE and
             info["CFBundleShortVersionString"] == VERSION and info["DMChain"] == proof["chain"] and
-            info["DMLanguage"] == LANGUAGE and info["CFBundleDisplayName"] == PRODUCTS[variant][0] and
+            info["DMLanguage"] == LANGUAGE and info["CFBundleDisplayName"] == (DIVA if devmods else PRODUCTS[variant][0]) and
             info["DMCommit"] == proof["runtime"] and "DMPrewarmUploadURL" not in info,
             "wrong app identity or embedded endpoint")
     settings = read(app / "dm/launcher.json")["settings"]
@@ -219,15 +226,15 @@ def verify_app(app, arm, variant, identifier, proof, signed):
                     ("mods", "romfs", "dm/env.txt", "dm/variant", "dm/pso_manifest.tsv.gz", "jit")),
             "foreign mount, prewarm or runtime settings")
     doc = validate_output(app / "MOD", proof["manifest"])
-    if "extension" in doc:
+    if devmods or "extension" in doc:
         wide = arm in (mac_arm.WIDE, mac_arm.TIMED_WIDE)
         bits = doc["extension"]["spriteSetBits"]
         from_jp = doc["extension"].get("base") == "jp"
         start = 0 if from_jp else PRODUCTS["ensemble"][1]
         slots = [p["slot"] for p in doc["packs"][start:]]
         previews = doc["extension"].get("modulePreviews", 0)
-        require(bits == (13 if wide else 12) and wide == cover.wide_sprites(len(slots) + previews, from_jp=from_jp),
-                "安装包内的精灵表和读取器版本不匹配")
+        expected_wide = devmods or cover.wide_sprites(len(slots) + previews, from_jp=from_jp)
+        require(bits == (13 if wide else 12) and wide == expected_wide, "安装包内的精灵表和读取器版本不匹配")
         sprites = cover.check_extension(app / "MOD/romfs", slots, wide=wide, from_jp=from_jp, previews=previews)
         proof["sprites"] = dict(setBits=bits, **sprites)
         proof["customSongs"] = len(slots)
@@ -246,6 +253,16 @@ def verify_app(app, arm, variant, identifier, proof, signed):
             rel = f"{role}.{table}.tsv"
             require(digest(app / "dm" / rel) == digest(arm / rel), f"wrong runtime table: {rel}")
     executable = (app / "DmIOS").read_bytes()
+    if devmods:
+        base = app / "DeviceBase"
+        tables = read(base / "base.json")
+        files = {"files/" + name: row for name, row in tables["files"].items()}
+        require(tables["preset"] == eden_preset.MANIFEST and
+                files == {name: record(base / name) for name in inventory(base) if name != "base.json"},
+                "安装包内的设备基础表不匹配")
+        proof["deviceBase"] = digest(base / "base.json")
+        require(b"PJDIOS: device layer" in executable and b"PJDIOS: modkit" in executable,
+                "设备层或 PJDModKit 未链入应用")
     if variant == "ensemble":
         mods = read(app / "MOD/rules/active.json")["functionMods"]
         require(mods == features.MODS and fingerprint(mods).encode() in executable,

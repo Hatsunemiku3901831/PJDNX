@@ -122,6 +122,7 @@ bool pjd_boot(NSString *doc, NSString *bundle) {
         if (!support) return false;
 #endif
 #if PJD_DEVMODS
+        extern NSString *pjd_modkit_version(void); fprintf(stderr, "PJDIOS: modkit %s\n", pjd_modkit_version().UTF8String);
         unsetenv("PJD_DEVICE_LAYER");
         NSString *mods = [support.path stringByAppendingPathComponent:@"Mods"];
         NSString *reason;

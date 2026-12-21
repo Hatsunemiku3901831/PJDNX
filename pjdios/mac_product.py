@@ -26,6 +26,7 @@ class EdanExpansion:
     from_jp: bool
     previews: int = 0
     device: bool = False
+    base: Path | None = None
 
     @property
     def wide(self):
