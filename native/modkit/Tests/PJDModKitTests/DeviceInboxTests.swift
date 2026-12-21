@@ -1,0 +1,89 @@
+import Foundation
+import Testing
+@testable import PJDModKit
+
+final class DeviceInboxTests {
+    private let fm = FileManager.default
+    private let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    private let inbox: URL, tmp: URL, folder: URL
+    private let start = Date(timeIntervalSince1970: 1_700_000_000)
+    private var store: DeviceInbox
+
+    init() throws {
+        let mods = root.appendingPathComponent("Mods"), documents = root.appendingPathComponent("Documents")
+        inbox = mods.appendingPathComponent("Inbox")
+        tmp = mods.appendingPathComponent("tmp")
+        folder = documents.appendingPathComponent("MOD 导入")
+        store = DeviceInbox(mods: mods, documents: documents)
+        try store.start()
+    }
+
+    deinit { try? fm.removeItem(at: root) }
+
+    @Test func receiveFile() throws {
+        let source = root.appendingPathComponent("pack.zip")
+        #expect(throws: (any Error).self) { try store.receive(source) }
+        #expect(try fm.contentsOfDirectory(atPath: inbox.path).isEmpty)
+        #expect(try fm.contentsOfDirectory(atPath: tmp.path).isEmpty)
+
+        let bytes = Data([1, 2, 3])
+        try bytes.write(to: source)
+        try store.receive(source)
+        let uuid = try #require(fm.contentsOfDirectory(atPath: inbox.path).first)
+        #expect(UUID(uuidString: uuid) != nil)
+        #expect(try Data(contentsOf: inbox.appendingPathComponent("\(uuid)/pack.zip")) == bytes)
+        #expect(try fm.contentsOfDirectory(atPath: tmp.path).isEmpty)
+    }
+
+    @Test func listAndFinishInbox() throws {
+        let newer = inbox.appendingPathComponent("00000000-0000-4000-8000-000000000001")
+        let older = inbox.appendingPathComponent("00000000-0000-4000-8000-000000000002")
+        try Data([1]).writeFile(newer.appendingPathComponent("a.zip"))
+        try Data([2]).writeFile(older.appendingPathComponent("z.zip"))
+        try fm.setAttributes([.creationDate: start], ofItemAtPath: older.path)
+        let items = try store.list()
+        try #require(items.map(\.name) == ["z.zip", "a.zip"])
+        try store.finish(items[0], failure: nil)
+        #expect(!fm.fileExists(atPath: older.path))
+    }
+
+    @Test func scanCandidates() throws {
+        for path in ["a.ZIP", "b.7z", "c.rar", "dir/file.txt", "skip.txt", ".hidden.zip",
+                     "已导入/old.zip", "未通过/bad.zip"] {
+            try Data([1]).writeFile(folder.appendingPathComponent(path))
+        }
+        _ = try store.scan(at: start)
+        let names = try store.scan(at: start.addingTimeInterval(3)).items.map(\.name)
+        #expect(names.sorted() == ["a.ZIP", "b.7z", "c.rar", "dir"])
+    }
+
+    @Test func waitForStableSize() throws {
+        let changing = folder.appendingPathComponent("changing.zip")
+        try Data([1]).write(to: folder.appendingPathComponent("stable.zip"))
+        try Data([1]).write(to: changing)
+        try fm.setAttributes([.modificationDate: start], ofItemAtPath: changing.path)
+        _ = try store.scan(at: start)
+        try Data([1, 2]).write(to: changing)
+        try fm.setAttributes([.modificationDate: start], ofItemAtPath: changing.path)
+        let early = try store.scan(at: start.addingTimeInterval(2))
+        #expect(early.items.isEmpty)
+        let ready = try store.scan(at: start.addingTimeInterval(3))
+        #expect(ready.items.map(\.name) == ["stable.zip"])
+        let both = try store.scan(at: start.addingTimeInterval(5))
+        #expect(both.items.map(\.name).sorted() == ["changing.zip", "stable.zip"])
+    }
+
+    @Test func finishFolderItems() throws {
+        for path in ["new.zip", "same.zip", "已导入/same.zip", "bad.rar"] {
+            try Data([1]).write(to: folder.appendingPathComponent(path))
+        }
+        _ = try store.scan(at: start)
+        let items = try store.scan(at: start.addingTimeInterval(3)).items
+        for item in items {
+            try store.finish(item, failure: item.name == "bad.rar" ? "文件损坏" : nil)
+        }
+        #expect(try inventory(folder.path) == ["已导入/new.zip", "已导入/same (2).zip", "已导入/same.zip",
+                                               "未通过/bad.rar", "未通过/bad.rar.txt"])
+        #expect(try Data(contentsOf: folder.appendingPathComponent("未通过/bad.rar.txt")) == Data("文件损坏".utf8))
+    }
+}

@@ -17,6 +17,20 @@ CHANGES = {
         "      - sdk: libsqlite3.tbd\n      - package: PJDModKit",
     "      - path: Gen/main/main.c":
         f"      - path: {BASE}\n        type: folder\n        buildPhase: resources\n      - path: Gen/main/main.c",
+    "        LSSupportsOpeningDocumentsInPlace: true":
+        """        LSSupportsOpeningDocumentsInPlace: true
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: MOD 压缩包
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes: [public.zip-archive, org.7-zip.7-zip-archive, com.rarlab.rar-archive]
+        UTImportedTypeDeclarations:
+          - UTTypeIdentifier: com.rarlab.rar-archive
+            UTTypeDescription: RAR 压缩包
+            UTTypeConformsTo: [public.data, public.archive]
+            UTTypeTagSpecification:
+              public.filename-extension: [rar]
+              public.mime-type: [application/vnd.rar]""",
 }
 
 

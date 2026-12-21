@@ -254,6 +254,9 @@ def verify_app(app, arm, variant, identifier, proof, signed, *, devmods=False):
             require(digest(app / "dm" / rel) == digest(arm / rel), f"wrong runtime table: {rel}")
     executable = (app / "DmIOS").read_bytes()
     if devmods:
+        archives = {"public.zip-archive", "org.7-zip.7-zip-archive", "com.rarlab.rar-archive"}
+        require(archives.issubset(info["CFBundleDocumentTypes"][0]["LSItemContentTypes"]),
+                "安装包内的 MOD 压缩包文档类型不全")
         base = app / "DeviceBase"
         tables = read(base / "base.json")
         files = {"files/" + name: row for name, row in tables["files"].items()}

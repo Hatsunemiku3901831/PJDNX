@@ -45,7 +45,21 @@ def devmods_project(text, *, package, base):
     sqlite = "      - sdk: libsqlite3.tbd"
     text = once(text, sqlite, sqlite + "\n      - package: PJDModKit")
     main = "      - path: Gen/main/main.c"
-    return once(text, main, f"      - path: {base}\n        type: folder\n        buildPhase: resources\n" + main)
+    text = once(text, main, f"      - path: {base}\n        type: folder\n        buildPhase: resources\n" + main)
+    in_place = "        LSSupportsOpeningDocumentsInPlace: true"
+    return once(text, in_place, in_place + """
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: MOD 压缩包
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes: [public.zip-archive, org.7-zip.7-zip-archive, com.rarlab.rar-archive]
+        UTImportedTypeDeclarations:
+          - UTTypeIdentifier: com.rarlab.rar-archive
+            UTTypeDescription: RAR 压缩包
+            UTTypeConformsTo: [public.data, public.archive]
+            UTTypeTagSpecification:
+              public.filename-extension: [rar]
+              public.mime-type: [application/vnd.rar]""")
 
 
 def host_changes():

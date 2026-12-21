@@ -225,16 +225,37 @@ int front_ios_boot_ok(void) { return g_boot_ok; }
 @interface SceneDelegate : UIResponder <UIWindowSceneDelegate>
 @property (strong, nonatomic) UIWindow *window;
 @end
+#if PJD_DEVMODS
+extern void pjd_devmods_start(void);
+extern void pjd_devmods_open(NSSet<UIOpenURLContext *> *contexts);
+extern void pjd_devmods_active(void);
+#endif
 @implementation SceneDelegate
 - (void)scene:(UIScene *)scene willConnectToSession:(UISceneSession *)session options:(UISceneConnectionOptions *)o {
     self.window = [[UIWindow alloc] initWithWindowScene:(UIWindowScene *)scene];
     self.window.rootViewController = front_ios_root();
     [self.window makeKeyAndVisible];
+#if PJD_DEVMODS
+    pjd_devmods_start();
+    pjd_devmods_open(o.URLContexts);
+#endif
 }
+#if PJD_DEVMODS
+- (void)scene:(UIScene *)scene openURLContexts:(NSSet<UIOpenURLContext *> *)contexts {
+    pjd_devmods_open(contexts);
+}
+#endif
 - (void)sceneWillResignActive:(UIScene *)s { front_ios_focus_event(0); }
 - (void)sceneDidEnterBackground:(UIScene *)s { front_ios_focus_event(1); }
 - (void)sceneWillEnterForeground:(UIScene *)s { front_ios_focus_event(2); }
+#if PJD_DEVMODS
+- (void)sceneDidBecomeActive:(UIScene *)s {
+    front_ios_focus_event(3);
+    pjd_devmods_active();
+}
+#else
 - (void)sceneDidBecomeActive:(UIScene *)s { front_ios_focus_event(3); }
+#endif
 @end
 
 int main(int argc, char **argv) {
