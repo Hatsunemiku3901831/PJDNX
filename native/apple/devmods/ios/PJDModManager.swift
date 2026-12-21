@@ -151,18 +151,25 @@ final class PJDModManager: ObservableObject {
         beginSource(items[0], index: 1, count: items.count)
         showingImport = true
         queue.async { [inbox = pjdInbox] in
-            var rows = [DeviceResultRow]()
+            var rows = [DeviceResultRow](), cancelled = false
             for (i, item) in items.enumerated() {
                 if i > 0 {
                     DispatchQueue.main.async { self.beginSource(item, index: i + 1, count: items.count) }
                 }
-                let report = autoreleasepool { self.receive(item, inbox: inbox, flag: flag) }
+                let result = autoreleasepool { self.receive(item, inbox: inbox, flag: flag) }
+                let report = DispatchQueue.main.sync {
+                    if flag.isCancelled { return DeviceImportReport(cancelled: item.name) }
+                    try! inbox.finish(item, failure: result.failure)
+                    return result
+                }
                 rows += report.rows
-                if report.cancelled { break }
-                try! inbox.finish(item, failure: report.failure)
+                if report.cancelled {
+                    cancelled = true
+                    break
+                }
             }
-            DispatchQueue.main.async { [rows] in
-                self.background?.setTaskCompleted(success: !flag.isCancelled)
+            DispatchQueue.main.async { [rows, cancelled] in
+                self.background?.setTaskCompleted(success: !cancelled)
                 self.background = nil
                 self.cancellation = nil
                 self.results = rows

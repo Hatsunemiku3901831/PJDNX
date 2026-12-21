@@ -112,7 +112,7 @@ public struct DeviceImportReport {
     public let failure: String?
     public let cancelled: Bool
 
-    init(cancelled name: String) {
+    public init(cancelled name: String) {
         rows = [DeviceResultRow(title: "\(name)：已取消", details: [])]
         cancelled = true
         failure = nil
