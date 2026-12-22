@@ -83,12 +83,14 @@ package func convertReady(_ folder: URL, pid: String, root: URL, slot: Int, lock
     let files = FileManager.default.enumerator(atPath: folder.path)!
     for case let path as String in files {
         let name = (path as NSString).lastPathComponent
+        let source = folder.appendingPathComponent(path)
+        let directory = try source.resourceValues(forKeys: [.isDirectoryKey]).isDirectory == true
         if name == ".DS_Store" || name.hasPrefix("._") {
-            files.skipDescendants()
+            if directory { files.skipDescendants() }
             continue
         }
-        let source = folder.appendingPathComponent(path), dest = target.appendingPathComponent(path)
-        if try source.resourceValues(forKeys: [.isDirectoryKey]).isDirectory == true {
+        let dest = target.appendingPathComponent(path)
+        if directory {
             try FileManager.default.createDirectory(at: dest, withIntermediateDirectories: false)
         } else {
             try FileManager.default.copyItem(at: source, to: dest)

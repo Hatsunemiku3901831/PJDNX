@@ -3,6 +3,7 @@ import Foundation
 package let fontPath = "romfs/" + switchRoot + "fontmap.farc"
 private let fontHash = try! baseTables["FONT_SHA"].text
 private let fallbackGlyphs = Set(try! baseTables["EXTRA"].text.unicodeScalars)
+private let selectedTextPattern = #/pv_([0-9]+)\.(song_name|lyric\.([0-9]+))=(.*)/#.matchingSemantics(.unicodeScalar)
 
 package typealias Glyphs = Set<Unicode.Scalar>
 
@@ -59,7 +60,7 @@ private func selectedText(_ mod: URL, catalog: [JSON]?, chartURL: ((String) -> U
     guard let text = String(data: db, encoding: .utf8) else { throw ModKitError("invalid UTF-8 \(databasePath)") }
     let separators = CharacterSet.newlines.union(CharacterSet(charactersIn: "\u{1c}\u{1d}\u{1e}"))
     for line in text.components(separatedBy: separators) where line.hasPrefix("pv_") {
-        guard let match = line.wholeMatch(of: #/pv_([0-9]+)\.(song_name|lyric\.([0-9]+))=(.*)/#.matchingSemantics(.unicodeScalar)),
+        guard let match = line.wholeMatch(of: selectedTextPattern),
               let slot = Int(match.1), let ids = slots[slot] else { continue }
         if let lyric = match.3, !ids.contains(Int(lyric)!) { continue }
         let key = match.3 == nil ? "song_name" : "lyric"

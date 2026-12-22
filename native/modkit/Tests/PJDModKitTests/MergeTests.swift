@@ -6,6 +6,21 @@ let repo = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingL
     .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
 
 struct MergeTests {
+    @Test func readyCopyIgnoresFinderMetadata() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let folder = root.appendingPathComponent("source")
+        for name in ["pack.json", "charts/easy.dsc", "charts/hard.dsc", "audio/song.ogg"] {
+            try Data(name.utf8).writeFile(folder.appendingPathComponent(name))
+        }
+        let expected = try inventory(folder.path)
+        for name in ["charts/.DS_Store", "audio/._a", "._dir/ignored"] {
+            try Data(name.utf8).writeFile(folder.appendingPathComponent(name))
+        }
+        _ = try convertReady(folder, pid: "sample", root: root, slot: 983, lock: "fixture")
+        #expect(try inventory(root.appendingPathComponent("ready/songs/sample").path) == expected)
+    }
+
     @Test func sourceIDsAndCharacterScopedCostumes() throws {
         let data = Data("""
         pv_9999.difficulty.easy.0.edition=0
