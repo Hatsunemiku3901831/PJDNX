@@ -22,7 +22,7 @@ python3.12 -m venv .venv
   --atlas "/path/spr_sel_pvtmb.bin" --control "/path/control/RomFS"
 ```
 
-普通 DML 目录、ZIP 或 a1-song-pack/1 放入 `MODS/`，留空即可使用原曲库与内置功能。先设置自己的 `PJD_BUNDLE_PREFIX` 和 `PJD_TEAM`，再执行下列命令。
+普通 DML 目录、压缩包（ZIP、7z、RAR）或 a1-song-pack/1 放入 `MODS/`，留空即可使用原曲库与内置功能。先设置自己的 `PJD_BUNDLE_PREFIX` 和 `PJD_TEAM`，再执行下列命令。
 
 ```sh
 .venv/bin/python -B tools/build_edan.py --check-inputs
