@@ -12,6 +12,17 @@ extension DeviceLibrary {
         try self.init(root: mods, base: tables, catalog: DeviceCatalog(tables, mod: mod))
     }
 
+    public static func removeUnusedLayers(mods: URL, mounted: String) throws {
+        let layers = mods.appendingPathComponent("Layers")
+        guard !exists(mods.appendingPathComponent("boot-error.txt")), exists(layers) else { return }
+        let current = mods.appendingPathComponent("current")
+        let selected = try exists(current) ? JSON.read(current.path)["layer"].text : ""
+        let fm = FileManager.default
+        for name in try fm.contentsOfDirectory(atPath: layers.path) where name != mounted && name != selected {
+            try fm.removeItem(at: layers.appendingPathComponent(name))
+        }
+    }
+
     package func list() throws -> JSON {
         let packs = try packages()
         let selected = try DeviceSelection(enabledSongs(packs))
@@ -165,10 +176,10 @@ struct DeviceUpdate {
     }
 
     mutating func removePack(_ pack: JSON) throws {
-        try remove("Packs/" + pack["id"].text)
         for song in try pack["songs"].items where try song["status"].text == "ok" {
             try remove("ready/songs/" + song["id"].text)
         }
+        try remove("Packs/" + pack["id"].text)
     }
 
     func undo() throws {

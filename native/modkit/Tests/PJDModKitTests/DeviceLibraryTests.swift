@@ -152,6 +152,39 @@ struct DeviceLibraryTests {
         #expect(layers.sorted() == ["1", "3"])
     }
 
+    @Test func startupKeepsMountedAndCurrentLayers() throws {
+        let layers = try makeLayers()
+        try JSON.object([("layer", .string("3"))]).save(f.mods.appendingPathComponent("current").path)
+        try DeviceLibrary.removeUnusedLayers(mods: f.mods, mounted: "1")
+        #expect(try fm.contentsOfDirectory(atPath: layers.path).sorted() == ["1", "3"])
+    }
+
+    @Test func startupSkipsCleanupAfterBootError() throws {
+        let layers = try makeLayers()
+        try Data("bad".utf8).write(to: f.mods.appendingPathComponent("current"))
+        try Data("error".utf8).write(to: f.mods.appendingPathComponent("boot-error.txt"))
+        try DeviceLibrary.removeUnusedLayers(mods: f.mods, mounted: "1")
+        #expect(try fm.contentsOfDirectory(atPath: layers.path).sorted() == ["1", "2", "3"])
+    }
+
+    @Test func startupClearsUnusedLayers() throws {
+        let layers = try makeLayers()
+        try DeviceLibrary.removeUnusedLayers(mods: f.mods, mounted: "")
+        #expect(try fm.contentsOfDirectory(atPath: layers.path).isEmpty)
+    }
+
+    @Test func startupWithoutLayers() throws {
+        try DeviceLibrary.removeUnusedLayers(mods: f.mods, mounted: "")
+    }
+
+    private func makeLayers() throws -> URL {
+        let layers = f.mods.appendingPathComponent("Layers")
+        for name in ["1", "2", "3"] {
+            try fm.createDirectory(at: layers.appendingPathComponent(name), withIntermediateDirectories: true)
+        }
+        return layers
+    }
+
     private func receive(_ source: URL, available: Int = .max) throws -> JSON {
         try f.library.importSource(source, available: available, media: f.media, imported: imported)
     }

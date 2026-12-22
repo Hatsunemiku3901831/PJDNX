@@ -23,6 +23,8 @@ private func notifyPending(received: Bool) {
 @_cdecl("pjd_devmods_start")
 public func pjdDevModsStart() {
     try! pjdInbox.start()
+    let mounted = ProcessInfo.processInfo.environment["PJD_DEVICE_LAYER"].map { URL(fileURLWithPath: $0).lastPathComponent } ?? ""
+    try! DeviceLibrary.removeUnusedLayers(mods: pjdInbox.mods, mounted: mounted)
 }
 
 @_cdecl("pjd_devmods_open")

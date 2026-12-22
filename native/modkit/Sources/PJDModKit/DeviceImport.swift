@@ -110,13 +110,13 @@ extension DeviceLibrary {
             try update.save(["format": .string("pjdios-device-ledger/1"), "songs": ledgerRows(retained + accepted)],
                             as: "ledger.json")
             if let old { try update.removePack(old) }
+            let directory = work.appendingPathComponent("pack")
+            try doc.save(directory.appendingPathComponent("pack.json").path)
+            try update.move(directory, to: "Packs/" + pack.id)
             for song in accepted {
                 let path = try "ready/songs/" + song["id"].text
                 try update.move(work.appendingPathComponent(path), to: path)
             }
-            let directory = work.appendingPathComponent("pack")
-            try doc.save(directory.appendingPathComponent("pack.json").path)
-            try update.move(directory, to: "Packs/" + pack.id)
             try update.saveDisabled(disabledIDs().subtracting([pack.id]))
             for name in ["ledger.json", "mods.json", "Packs/" + pack.id + "/pack.json"] {
                 written += try deviceSize(root.appendingPathComponent(name), directory: false)
