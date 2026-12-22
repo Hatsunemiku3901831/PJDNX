@@ -21,6 +21,7 @@
 - **EDAN 触控** iOS 宿主使用中文齿轮菜单和可编辑的 PS 对称按键，继续由 GameController 处理外设。2026-12-20 起双摇杆不绘制，左右半屏中按键以外的落点即为对应摇杆的中心。已通过 iOS 编译、夹具和回归，并签名原位装到 iPad，三份存档装前装后一致，游戏内效果待核对。[操作与接线](../../PROJECT/host/TOUCH_LAYOUT.md)
 - **EDAN 键盘** ensemble 构建时校验并编入键位表，核验时比对可执行文件内的摘要。Mac 原生夹具已验证按钮、双滑与重置，255 首版已[签名回读](../../PROJECT/host/MAC_IOS.md#edan-1083)。[键位与接线](../../PROJECT/host/KEYBOARD.md)
 - **仓内运行层** 现行 Apple 主线使用 [native/runtime](../../native/runtime)，含工具、原件摘要和本地改动记录。来源为 703b16ba，Windows 77c6b875 只作历史回读。见[集成与实测](../../PROJECT/host/NXNATIVE_IMPORT.md)及[迁移时的基线复核](../../PROJECT/host/MAC_BASELINE.md)。
+- **歌姬计划** 新应用（后缀 `diva`）带 PJD_DEVMODS 构建，签名内是 Eden 预设加零首、13 位精灵组，启动时核对并挂载设备端合成的歌曲层。Mac 运行预检通过（2026-12-21）；真机签名装机、导入两包、重启生效和游戏内核对通过，内存峰值 1,628 MiB（2026-12-22）。此后的修补（管理页开着时切后台再回来，游戏保持暂停）真机未验证。
 
 ## 已定结论与规则
 
@@ -54,7 +55,7 @@
 **Apple 套件与真机**
 
 - 规则：早期套件和 `private/unpacked/apple-nxnative` 只对应原版与双曲实验，两套上游源码都不得直接当作当前 144 首宿主。[MACOS](../../PROJECT/workspace/MACOS.md)
-- 规则：应用内只挂载固定内容，不导入 PC 文件。Xcode 资源阶段在签名前拷贝 MOD。三个目标用不同 bundle ID 后缀和独立容器，测试时保持同一前缀，不覆盖其他版本的安装或用户存档。[APPLE](../../PROJECT/host/history/APPLE.md)
+- 规则：原版、双曲、EDAN 三个目标的应用内只挂载固定内容，不导入 PC 文件。“歌姬计划”另挂一层设备端合成的歌曲层，来源只有用户在设备上导入的歌曲包，启动时逐文件核对，不通过就只用固定内容。Xcode 资源阶段在签名前拷贝 MOD。各目标用不同 bundle ID 后缀和独立容器，测试时保持同一前缀，不覆盖其他版本的安装或用户存档。[APPLE](../../PROJECT/host/history/APPLE.md)
 - 开发签名使用自己的团队和与应用标识匹配的描述文件。具体选项见 [Apple 构建](../../PROJECT/host/MAC_IOS.md)。Xcode 直装只计诊断结果。
 - 规则：构建不请求 `increased-memory-limit`，签名核验拒绝带该授权的应用。描述文件可以保留这项能力。这台 iPad 的单进程上限为 5 GiB，启动余量只比 4.81 GB 的切换线高 0.18 GB。若系统下调默认上限，使启动余量低于切换线，游戏内存将改用磁盘文件。这条路径在 DIVA 上尚未经过真机验证。
 - 真机按原版、双曲、整合版的顺序测试。Documents/log.txt 中 PJDIOS open 记录实际读取，PJDIOS: attached 只说明注册了观察点。

@@ -34,7 +34,7 @@
 
 ## 环境要求
 
-- Apple Silicon Mac，安装 Xcode（含 iPhoneOS SDK 和 Metal Toolchain）、[XcodeGen](https://github.com/yonaskolb/XcodeGen)、FFmpeg / FFprobe 和 Python 3.12。已验证的组合为 macOS 26.7.4、Xcode 27.3、iPhoneOS SDK 27.3、Metal 32023.928、XcodeGen 2.49.1 和 Python 3.12.0。
+- Apple Silicon Mac，安装 Xcode（含 iPhoneOS SDK、Metal Toolchain 和 Swift）、[XcodeGen](https://github.com/yonaskolb/XcodeGen) 和 Python 3.12。FFmpeg / FFprobe 只在全部回归和内容对照工具里用，构建不需要。已验证的组合为 macOS 26.7.4、Xcode 27.3、iPhoneOS SDK 27.3、Metal 32023.928、XcodeGen 2.49.1 和 Python 3.12.0。
 - 自己的 Apple 开发团队，以及包含目标设备的开发描述文件。
 - 足够的磁盘空间。本体与 DLC 明文约 21 GB，IPA 与游戏内容同一量级，可超过 20 GB，构建时还要同时容纳新旧安装包和中间文件。
 - 着色器译器 `dmsh_xlate` 和 `spirv-cross` 已作为 macOS 可执行文件随运行层提供，无需另装。

@@ -12,6 +12,7 @@
 - **回读与源件比对** Windows 阶段完成 [modules 回读](../../private/MOD/reports/modules-readback.json) 与 [ensemble 增量回读](../../private/MOD/reports/ensemble-readback.json)。[源件比对](../../private/probe/source-parity.json) 绕过 `ready/` 回到 Steam 原件：144 份封面内层与 252 条音轨相同，295 份 DSC 字节相同，6 份 Edit、21 份 X、9 份精灵背景、1 份歌词重编号按改动边界核对。级别：真实输入检查。[EXPERIMENTS](../../PROJECT/catalog/history/EXPERIMENTS.md) · [CORE_REQUIREMENTS](../../PROJECT/catalog/history/CORE_REQUIREMENTS.md)
 - **macOS 复验** 迁移后用标准库核对 221 + 144 条 GM、332 张谱和 91 个 Core 字段；selected 与 modules 在内存回读，结果与迁移前报告一致。级别：真实输入检查。[MACOS](../../PROJECT/workspace/MACOS.md)
 - **覆盖范围** 14 个曲包 182 条中进入测试 144 条，[38 条待处理](../../private/windows-report/remaining.tsv)，另见 Windows 阶段的[离线核对页](../../private/windows-report/index.html)和[试听页](../../private/windows-report/listen.html)。Mac 已从同一原生菜单读取新增歌曲。简体中文 Apple 组合增加三个资源路径，签名包共 922 个清单成员。GM 行数与各难度实际曲数见 [实测](../../PROJECT/catalog/MAC_COUNTS.md)。
+- **内核** 歌曲包的检查、转制与合并由 Swift 内核 PJDModKit（[native/modkit](../../native/modkit)）完成，Mac 经 pjdmod 调用，Python 里对应的实现已删。五套真实输入的产物与基准逐字节相同，新生成的静态影片按帧数、时间戳和画面核对（2026-12-22）。
 
 ## 已定结论与规则
 

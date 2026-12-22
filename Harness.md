@@ -6,7 +6,7 @@
 
 ## 首次构建
 
-只需检出本仓库，[运行层](native/runtime)和两份着色器译器已在仓内。在 Apple Silicon 的 macOS 上准备 Xcode、iPhoneOS SDK、Metal Toolchain、XcodeGen、FFmpeg 和 Python 3.12，从项目根建立虚拟环境。
+只需检出本仓库，[运行层](native/runtime)和两份着色器译器已在仓内。在 Apple Silicon 的 macOS 上准备 Xcode（含 Swift）、iPhoneOS SDK、Metal Toolchain、XcodeGen 和 Python 3.12，从项目根建立虚拟环境。FFmpeg 只在全部回归和内容对照工具里用，构建不需要。
 
 ```sh
 python3.12 -m venv .venv
