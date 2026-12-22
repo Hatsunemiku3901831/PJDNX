@@ -17,20 +17,39 @@
 - **静态背景** 新增歌曲使用本曲封面生成的无声静态影片，音乐走独立音轨。原版 USM 影片尚不支持。
 - **可选 Eden 144 预设** `--preset eden144` 从本地准备的标准素材重建 144 首的固定组合，含三套衣装和 Core 另唱，再追加自选歌曲。
 
-内容在 Mac 上一次确定。设备只读取签名包内的 `MOD/`，不扫描或热加载外部文件，换歌需要重新构建、签名和安装。文档中把这类整合版称为 EDAN。
+`jp` 和 `eden144` 预设的内容在 Mac 上一次确定。设备只读取签名包内的 `MOD/`，不扫描或热加载外部文件，换歌需要重新构建、签名和安装。文档中把这类整合版称为 EDAN。要在设备上换歌，用下面 0.2 新增的“歌姬计划”。
+
+## 更新内容
+
+### 0.2 设备端集成 MOD 管理器
+
+新增独立应用“歌姬计划”，直接在设备上导入和管理歌曲包，换歌不必再回到 Mac 重新构建、签名和安装。应用内置原版、20 份 DLC 和 Eden 144 预设，与 EDAN 使用不同的应用标识和存档，可以并存。
+
+- **导入** 在“文件”App 里把 ZIP、7z 或 RAR 分享给“歌姬计划”，或者把压缩包、解压后的文件夹放进它的“MOD 导入”文件夹。一个包里只有部分歌曲合格时，导入合格的，其余逐首列出原因。
+- **管理** 从游戏内的齿轮菜单打开“MOD 管理”，可以启用、停用、删除歌曲包，查看每首歌的曲号、难度或未通过的原因。重新导入同一个包即为更新。点“应用更改”并重启游戏后生效，删除歌曲包会保留成绩。
+- **检查** 设备与 Mac 共用同一个 Swift 内核 [PJDModKit](native/modkit)，对[歌曲包](#歌曲包)的要求相同。每次启动逐文件核对导入的内容，不通过就只用签名包内的内容。
+- **限制** 导入时需要约三倍于压缩包的可用空间。游戏字库缺字时的补字空间共 1,080 格，Eden 144 预设已占 864 格，标题和歌词缺字较多的包可能被拒。
+- **验收** 已在 iPad Pro 11 英寸（第四代）上核对从“MOD 导入”文件夹导入两个 ZIP 包（共 111 首），以及启用、停用、删除后重导、演奏和成绩接续。分享后直接导入、7z 与 RAR 歌曲包、部分合格和更新只在 Mac 上验过，此后的几处修补还没有装到 iPad 上核对。
+
+完成[首次构建](#首次构建)后，先生成 Eden 预设（素材见[构建选项](#构建选项)），再构建“歌姬计划”。IPA 写到 `private/devmods/ios/diva/release/PJDIOS-DIVA.ipa`。
+
+```sh
+.venv/bin/python -B tools/build_edan.py --preset eden144 --content-only
+.venv/bin/python -B tools/build_edan.py --preset diva --team <开发团队 ID>
+```
 
 ## 项目状态
 
-开发中，尚未完成 iPad 上的游戏内验收。各级验收分开记录，前一级通过不能代替后一级。
+开发中，iPad 上的游戏内验收只完成了一部分。各级验收分开记录，前一级通过不能代替后一级。
 
 | 级别 | 现状 |
 | --- | --- |
-| Apple 构建 | 原版、双曲对照和整合版都完成过 iOS 编译、链接、开发签名和包内回读 |
+| Apple 构建 | 原版、双曲对照、整合版和“歌姬计划”都完成过 iOS 编译、链接、开发签名和包内回读 |
 | Mac 运行 | 三种组合都在 Mac 上从原菜单运行过，核对了新增歌曲、简中、另唱、衣装、长歌词，以及超过 300 条成绩的写入与复读 |
-| iPad 真机 | 原版已安装到 iPad Pro 11 英寸（第四代）。离线启动、游戏内效果、输入延迟和单 IPA 的安装限制待核对 |
+| iPad 真机 | 在 iPad Pro 11 英寸（第四代）上，整合版的单个 IPA 可以原位升级并保留存档，触控演奏四首歌，画面约 120 FPS。“歌姬计划”的情况见[更新内容](#更新内容)。断网启动与重开、触控到判定的延迟、外接手柄和键盘，以及原版和双曲版待核对 |
 | 单仓库 | Apple 构建主线直接使用仓内运行层，不需要外部 NXNative 检出。用全新克隆加私有输入从零构建全部组合尚未验收 |
 
-功能性 MOD 与曲库分离后，单曲的内容生成已通过，完整的 Eden 144 重建和新一轮 Xcode 编译尚未重跑。正式 PV、Edit 与 F 2nd 场景、其余衣装和部分待处理歌曲仍未支持。逐项现状见各[领域入口卡](#文档)。
+功能性 MOD 与曲库分离后，Eden 144 预设已从标准素材完整重建，清单与原锁一致，整合版也重新完成了编译、签名和打包。正式 PV、Edit 与 F 2nd 场景、其余衣装和部分待处理歌曲仍未支持。逐项现状见各[领域入口卡](#文档)。
 
 ## 环境要求
 
@@ -48,13 +67,13 @@ python3.12 -m venv .venv
 .venv/bin/python -B -m pip install -r tools/requirements-macos.txt
 ```
 
-再准备下列输入。它们都被 Git 忽略，路径相对项目根。
+再准备下列输入，并用 [import_inputs.py](tools/import_inputs.py) 导入明文，命令见 Harness。`private/` 和 `MODS/` 都被 Git 忽略。
 
-| 位置 | 内容 |
+| 输入 | 内容 |
 | --- | --- |
-| `private/inputs/NSPJDRE/` | JP 1.0.8 明文目录，含 `code/updated/exefs`、`game/romfs`、`dlc`，以及 Harness 列出的两个展开成员 |
-| `private/jp108/` | 冻结的内容索引 `pjd-content.index.json`，以及 `control.nacp` 和 `icon.jpg` |
-| `MODS/` | 自己的歌曲包，目录或压缩包（ZIP、7z、RAR） |
+| JP 1.0.8 明文 | 已合并更新的 RomFS、更新版 ExeFS、20 个 DLC 的 RomFS、解码后的图集和更新包 control 区，位置不限，导入时只读。各目录的要求见[输入准备](docs/cards/workspace.md#输入准备) |
+| `private/jp108/` | 导入生成的内容索引 `pjd-content.index.json`、定位文件和三份自备件，不用手动准备 |
+| `MODS/` | 自己的歌曲包，目录或压缩包（ZIP、7z、RAR），可以留空 |
 
 内容索引按 [common.py](pjdios/common.py) 中固定的 SHA-256 校验，标题、版本和 DLC 清单也逐项核对。然后预检、从明文重建并生成 Xcode 工程，最后编译、签名和打包：
 
@@ -70,8 +89,9 @@ python3.12 -m venv .venv
 
 | 参数 | 作用 |
 | --- | --- |
-| `--preset jp` | 默认。只用本体、DLC 和自选歌曲，`MODS/` 为空时报错并保留上次成功的产物 |
+| `--preset jp` | 默认。只用本体、DLC 和自选歌曲，`MODS/` 为空时只构建原版加内置功能 |
 | `--preset eden144` | 先从 `private/MOD/ready/` 的标准素材重建 Eden 144 组合，再追加自选歌曲，`MODS/` 可以为空 |
+| `--preset diva` | 构建在设备上导入歌曲包的“歌姬计划”，不读 `MODS/`，需要先生成 Eden 144 预设，步骤见[更新内容](#更新内容) |
 | `--check-inputs` | 只检查运行层、输入路径和工具 |
 | `--plan` | 只列出本次歌曲、运行号和剩余容量，不转制、不编译 |
 | `--content-only` | 只生成并校验 MOD 内容，不需要 ARM64 对象、Metal 库或签名 |
@@ -81,7 +101,7 @@ python3.12 -m venv .venv
 | `--team <ID>` | 指定开发团队，也可设置环境变量 `PJD_TEAM` |
 | `--provision` | 允许 Xcode 更新开发描述文件，默认只用本机已有材料 |
 
-两种预设使用不同的应用标识和工作区（`jp-mods`、`edan-mods`），数据容器和存档互不影响。参数以 `--help` 为准，输入格式、Eden 预设所需素材和产物位置从 [catalog](PROJECT/catalog/README.md) 入口卡进入。
+三种预设使用不同的应用标识和工作区（`jp-mods`、`edan-mods`、`diva`），数据容器和存档互不影响。参数以 `--help` 为准，输入格式、Eden 预设所需素材和产物位置从 [catalog](docs/cards/catalog.md) 入口卡进入。
 
 ## 歌曲包
 
@@ -113,37 +133,38 @@ MODS/
 .venv/bin/python -B tools/check_index.py
 ```
 
-第一条是自选模式的轻量回归，不读取任何私有数据。第二条是全部回归，需要 PATH 上的 FFmpeg，少数用例依赖本机的私有输入。第三条检查文档骨架、本地链接、代码归属和文档行数，修改文档或增删源码文件后运行。
+第一条是自选模式的轻量回归，不读取任何私有数据。第二条是全部回归，需要 PATH 上的 FFmpeg 和已编译的 Swift 内核（运行一次构建入口就会编译），少数用例依赖本机的私有输入。第三条检查文档骨架、本地链接、代码归属和文档行数，修改文档或增删源码文件后运行。
 
 ## 目录结构
 
 | 路径 | 内容 |
 | --- | --- |
-| [native/runtime](native/runtime) | 内置的 NXNative 运行层：装载器与 Horizon 服务、NVN 到 Metal 的图形层、iOS 工程模板、着色器工具和第三方库。来源提交、原始摘要和 16 处本地改动记录在 [ORIGIN.json](native/runtime/ORIGIN.json) |
-| [native](native) 其余目录 | 编进宿主的适配器：`apple`（触控、键盘和启动校验）、`scores` 与 `extension`（SQLite 成绩库和扩展记录）、`lyrics`（长歌词）、`eden`（固定会话）、`font`（字形补全） |
-| [pjdios](pjdios) | 主机端 Python 工具：输入校验、镜像与 ARM64 改写、歌曲导入与合并、媒体、成绩与歌词绑定、iOS 工程生成与回读。[common.py](pjdios/common.py) 统一解析路径与版本 |
+| [native/runtime](native/runtime) | 内置的 NXNative 运行层：装载器与 Horizon 服务、NVN 到 Metal 的图形层、iOS 工程模板、着色器工具和第三方库。来源提交、原始摘要和本地改动记录在 [ORIGIN.json](native/runtime/ORIGIN.json) |
+| [native](native) 其余目录 | 编进宿主的适配器 `apple`（启动校验，以及设备端 MOD 的入口、管理界面和歌曲层）和 `eden`（固定会话）。`modkit` 是检查、转制和合并歌曲包的 Swift 内核，Mac 与设备共用 |
+| [features](features) | 内置功能插件：扩展成绩、四位源曲号、衣装映射、原生高刷、长歌词、难度开放、达成率显示、简中、触控、键盘和扩展精灵表 |
+| [pjdios](pjdios) | 主机端 Python 工具：输入校验、镜像与 ARM64 改写、经 Swift 内核导入与合并歌曲、媒体、成绩与歌词绑定、iOS 工程生成与回读。[common.py](pjdios/common.py) 统一解析路径与版本 |
 | [tools](tools) | 一键构建 [build_edan.py](tools/build_edan.py)、文档检查、Python 依赖清单和离线核对页 |
 | [profiles/0100F3100DA46000](profiles/0100F3100DA46000) | 日版游戏配置、功能清单、键位表、Eden 144 配方和已复核的逐曲表 |
 | [tests](tests) | Python 回归和 C 夹具，公开测试只用自制数据 |
-| [PROJECT](PROJECT) | 十个领域目录，每个领域一张入口卡 |
-| [docs](docs) | 历次详细交接的备份 |
-| `MODS/`、`private/` | 本机的歌曲包、私有输入、证据和产物，不入库 |
+| [docs/cards](docs/cards) | 十张领域入口卡 |
+| `MODS/`、`PROJECT/`、`private/` | 本机的歌曲包、专题、私有输入、证据和产物，不入库 |
 
 ## 文档
 
 - [Harness.md](Harness.md)：工程入口，包括上手命令、日常检查和按任务选择领域的路由表。
 - [AGENTS.md](AGENTS.md)：协作规则与编码规范。
-- 领域入口卡：[host](PROJECT/host/README.md) · [graphics](PROJECT/graphics/README.md) · [catalog](PROJECT/catalog/README.md) · [charts](PROJECT/charts/README.md) · [media](PROJECT/media/README.md) · [audio](PROJECT/audio/README.md) · [lyrics](PROJECT/lyrics/README.md) · [modules](PROJECT/modules/README.md) · [scores](PROJECT/scores/README.md) · [workspace](PROJECT/workspace/README.md)。每张卡写明该领域的现状、已定结论、未决项和代码归属。
+- 领域入口卡：[host](docs/cards/host.md) · [graphics](docs/cards/graphics.md) · [catalog](docs/cards/catalog.md) · [charts](docs/cards/charts.md) · [media](docs/cards/media.md) · [audio](docs/cards/audio.md) · [lyrics](docs/cards/lyrics.md) · [modules](docs/cards/modules.md) · [scores](docs/cards/scores.md) · [workspace](docs/cards/workspace.md)。每张卡写明该领域的现状、已定结论、未决项和代码归属。
 
-入口卡里指向 `private/` 的链接是本机证据，在公开仓库中打不开。
+入口卡里指向 `PROJECT/` 和 `private/` 的链接只在本机可用，在公开仓库中打不开。
 
 ## 致谢与许可
 
 | 来源 | 用途 | 许可 |
 | --- | --- | --- |
-| [NXNative](https://github.com/seedds/nxnative)（提交 `703b16ba`） | 运行层，位于 `native/runtime`，含 16 处本地改动 | MIT，见 [LICENSE](native/runtime/LICENSE) |
+| [NXNative](https://github.com/seedds/nxnative)（提交 `703b16ba`） | 运行层，位于 `native/runtime`，含本地改动 | MIT，见 [LICENSE](native/runtime/LICENSE) |
 | dav1d、libvpx、Opus、stb_vorbis、Ryujinx 着色器库、Vulkan-Headers、SPIRV-Cross，以及 deko3d、MacNativeGames 等改编片段 | 随运行层提供的第三方代码 | 各自原许可，见 [third_party/README.md](native/runtime/dm/third_party/README.md) |
-| [Open-PD-Script-Editor](https://github.com/nastys/Open-PD-Script-Editor) | DSC 指令参数个数表，用于 `pjdios/songs/dsc.py` | MIT，见 [LICENSE-DSC.txt](pjdios/songs/LICENSE-DSC.txt) |
+| TOMLDecoder、libarchive、liblzma、stb_vorbis | 编进 Swift 内核的第三方代码 | 各自原许可，见 [THIRD-PARTY.md](native/modkit/THIRD-PARTY.md) |
+| [Open-PD-Script-Editor](https://github.com/nastys/Open-PD-Script-Editor) | DSC 指令参数个数表，用于 `pjdios/songs/dsc.py` 和 Swift 内核 | MIT，见 [LICENSE-DSC.txt](pjdios/songs/LICENSE-DSC.txt) |
 | [DivaModLoader](https://github.com/blueskythlikesclouds/DivaModLoader) v0.0.16 | 只参考歌曲包格式约定，未包含其代码 | MIT |
 | [ExPatch](https://github.com/nastys/ExPatch) v2.2 | 只参考难度开放的行为定义，未包含其代码或 DLL | MIT |
 | Eden Project 及各歌曲 MOD | 可选预设和自选歌曲的素材，需自行准备。仓库只保存包 ID、运行号、文件路径和摘要 | 归原作者 |
