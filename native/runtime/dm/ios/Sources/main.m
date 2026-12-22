@@ -237,6 +237,7 @@ extern void pjd_devmods_hooks(void (*focus)(int), void (*quit)(void));
 extern void pjd_devmods_start(void);
 extern void pjd_devmods_open(NSSet<UIOpenURLContext *> *contexts);
 extern void pjd_devmods_active(void);
+extern bool pjd_devmods_showing(void);
 #endif
 @implementation SceneDelegate
 - (void)scene:(UIScene *)scene willConnectToSession:(UISceneSession *)session options:(UISceneConnectionOptions *)o {
@@ -256,13 +257,15 @@ extern void pjd_devmods_active(void);
 #endif
 - (void)sceneWillResignActive:(UIScene *)s { front_ios_focus_event(0); }
 - (void)sceneDidEnterBackground:(UIScene *)s { front_ios_focus_event(1); }
-- (void)sceneWillEnterForeground:(UIScene *)s { front_ios_focus_event(2); }
 #if PJD_DEVMODS
+// The MOD page keeps the game paused; closing it sends 2 and 3 (PJDModManager.swift).
+- (void)sceneWillEnterForeground:(UIScene *)s { if (!pjd_devmods_showing()) front_ios_focus_event(2); }
 - (void)sceneDidBecomeActive:(UIScene *)s {
-    front_ios_focus_event(3);
+    if (!pjd_devmods_showing()) front_ios_focus_event(3);
     pjd_devmods_active();
 }
 #else
+- (void)sceneWillEnterForeground:(UIScene *)s { front_ios_focus_event(2); }
 - (void)sceneDidBecomeActive:(UIScene *)s { front_ios_focus_event(3); }
 #endif
 @end

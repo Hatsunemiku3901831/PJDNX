@@ -35,6 +35,9 @@ public func pjdDevModsLaunch() {
     }
 }
 
+@_cdecl("pjd_devmods_showing")
+public func pjdDevModsShowing() -> Bool { controller != nil }
+
 private func pendingChanged() {
     awaitingScene = false
     let items = pjdPending()

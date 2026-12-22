@@ -2752,7 +2752,7 @@
       "sha256": "220ab713a862559aafcd62c60c3c7b335ee92a72513c6cc2e766c5a1b333dde0",
       "git_blob_sha": "fc6358094ac60ad6f4d39707a1ed360f4e181445",
       "category": "ios",
-      "local_sha256": "f752bd3023ea2a1eea5d1adadbc5e586aaf85823587724455c2039f66f642292"
+      "local_sha256": "59d3621750ac5d845fbf497232df924aa2fb4cbe0a219792b3f6c76c9ab2ad0d"
     },
     {
       "path": "dm/ios/Sources/player_env.h",
