@@ -99,10 +99,20 @@ package func sources(_ folder: URL, config parsed: JSON? = nil) throws -> (JSON,
 }
 
 func existingFile(_ roots: [URL], _ name: String) throws -> [URL] {
-    try roots.compactMap { root in
-        let path = try checkedFile(root.path, name)
-        var dir: ObjCBool = false
-        return FileManager.default.fileExists(atPath: path, isDirectory: &dir) && !dir.boolValue ? URL(fileURLWithPath: path) : nil
+    let parts = try safeRelative(name).components(separatedBy: "/")
+    return try roots.compactMap { root in
+        var path = root.path, directory: ObjCBool = true
+        for part in parts {
+            guard directory.boolValue else { return nil }
+            let names = try FileManager.default.contentsOfDirectory(atPath: path)
+            let match = names.first { $0.utf8.elementsEqual(part.utf8) }
+                ?? names.filter { $0.caseInsensitiveCompare(part) == .orderedSame }
+                    .min { $0.utf8.lexicographicallyPrecedes($1.utf8) }
+            guard let match else { return nil }
+            path = try checkedFile(path, match)
+            guard FileManager.default.fileExists(atPath: path, isDirectory: &directory) else { return nil }
+        }
+        return directory.boolValue ? nil : URL(fileURLWithPath: path)
     }
 }
 
@@ -127,7 +137,8 @@ func packagePrefix(_ folder: URL, config: JSON) -> String {
         guard let value = config.get(key), value.truth else { return fallback }
         return value.pythonString
     }
-    let identity = setting("id", setting("name", folder.lastPathComponent) + "\0" + setting("author", ""))
+    let name = setting("name", folder.lastPathComponent.precomposedStringWithCanonicalMapping)
+    let identity = setting("id", name + "\0" + setting("author", ""))
     return identityPrefix(identity)
 }
 

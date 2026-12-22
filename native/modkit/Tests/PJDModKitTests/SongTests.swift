@@ -14,6 +14,31 @@ struct SongTests {
         }
     }
 
+    @Test func unnamedPackageIdentityUsesComposedFolderName() {
+        let prefixes = [("ガイドパック","mods-pack-3c431d65"), ("Pokémon","mods-pok-mon-749896ed"),
+                        ("한국","mods-pack-5c28040a"), ("はなび","mods-pack-84febc0d"), ("歌包","mods-pack-5afe0fff")]
+        for (name, prefix) in prefixes {
+            for form in [name.precomposedStringWithCanonicalMapping, name.decomposedStringWithCanonicalMapping] {
+                let folder = URL(string: "file:///" + form.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed)!)!
+                #expect(packagePrefix(folder, config: [:]) == prefix)
+            }
+        }
+    }
+
+    @Test func resolveUsesOnDiskSpelling() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let file = root.appendingPathComponent("rom/2D/a.farc")
+        try Data().writeFile(file)
+        #expect(try resolve([root], "rom/2d/a.farc").path == file.path)
+        do {
+            _ = try resolve([root], "rom/2d/missing.farc")
+            Issue.record("accepted missing dependency")
+        } catch let error as ModKitError {
+            #expect(error.message == "missing dependency: rom/2d/missing.farc")
+        }
+    }
+
     @Test func functionModDependenciesDoNotLoadPlugins() throws {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: false)
