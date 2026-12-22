@@ -55,13 +55,19 @@ func pjdShowMods() {
         awaitingScene = true
         return
     }
+    let root = scene.keyWindow!.rootViewController!
+    let view = UIHostingController(rootView: PJDModView(manager: PJDModManager()))
+    view.modalPresentationStyle = .fullScreen
+    root.present(view, animated: false)
+    guard root.presentedViewController === view else {
+        awaitingScene = true
+        return
+    }
+    awaitingScene = false
+    controller = view
     focusGame(0)
     focusGame(1)
     pjdLogMemory("modui open")
-    let view = UIHostingController(rootView: PJDModView(manager: PJDModManager()))
-    view.modalPresentationStyle = .fullScreen
-    controller = view
-    scene.keyWindow!.rootViewController!.present(view, animated: false)
 }
 
 final class PJDModManager: ObservableObject {
@@ -201,7 +207,8 @@ final class PJDModManager: ObservableObject {
     }
 
     private func receive(_ item: DevicePending, inbox: DeviceInbox, flag: Progress) -> DeviceImportReport {
-        let values = try! inbox.mods.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
+        let volume = URL(fileURLWithPath: inbox.mods.path, isDirectory: true)
+        let values = try! volume.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
         let media = inbox.mods.appendingPathComponent("tmp/" + UUID().uuidString)
         try! FileManager.default.createDirectory(at: media, withIntermediateDirectories: false)
         defer { try! FileManager.default.removeItem(at: media) }
