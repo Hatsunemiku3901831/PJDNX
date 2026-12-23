@@ -5,6 +5,7 @@ let reviewed = try! tables["review"]
 let capabilities = try! packRules["CAPABILITIES"].strings
 let longLyric = try! packRules["LONG_LYRIC"].text
 let jpTarget = try! packRules["TARGET"]
+let packTarget = try! packRules["PACK_TARGET"]
 let policy = try! reviewed["POLICY"].fields
 let byPack = try! reviewed["BY_PACK"].fields
 let controlsByHash = try! reviewed["CONTROLS"].fields

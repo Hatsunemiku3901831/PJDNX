@@ -90,7 +90,7 @@ private func declarations(_ root: URL, _ path: URL, _ pid: String, _ lock: Strin
     let docs = try JSON.object(meta.map { ($0, try JSON.read(path.appendingPathComponent($0).path)) })
     try require(fingerprint(docs) == lock, "\(pid): content declaration differs from selection")
     let pack = try docs["pack.json"], rows = try docs["songs.json"].items, files = try docs["files.json"].pairs
-    try require(pack["format"].text == "a1-song-pack/1" && pack["target"].canonical() == jpTarget.canonical()
+    try require(pack["format"].text == "a1-song-pack/1" && pack["target"].canonical() == packTarget.canonical()
                 && pack["id"].text == pid && pack["version"].truth
                 && pack["sourceSha256"].text.wholeMatch(of: #/[0-9a-f]{64}/#) != nil
                 && pack["dependencies"].canonical() == JSON.array([]).canonical() && pack["purpose"].text == "static-cover-test",

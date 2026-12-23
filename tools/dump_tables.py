@@ -12,7 +12,7 @@ from pjdios.songs import dsc
 from pjdios.module_ids import MAPPING
 from pjdios.songs.catalog import DATABASE, FIELD, LIST
 
-OUTPUT = ROOT / "native/modkit/Sources/PJDModKit/Tables.generated.swift"
+OUTPUT = ROOT / f"native/modkit/Sources/PJDModKit/Tables.{common.PACKAGE}.generated.swift"
 
 
 def main():
@@ -42,7 +42,7 @@ def main():
                        for groups in (voice_selection.STRICT, voice_selection.ALL)],
         },
         "preset": {
-            **{key: getattr(eden_preset, key) for key in ("MODULES", "PARENT", "VOICES")},
+            **{key: getattr(eden_preset, key) for key in ("MODULES", "VOICES")},
             "SOURCE": core_audio.SOURCE, "PURPOSE": core_audio.PURPOSE,
             "PRODUCTS": mac_product.PRODUCTS, "MAC_PIN": common.MAC_PIN,
             "allowed": ["name", "name_en", "name_ro", "name_en2", "vocal_chara_num",
@@ -66,7 +66,7 @@ def main():
         ],
         "active": list(features.DEFAULT.active), "mods": sorted(features.MODS),
         "fixed": {key: getattr(fixed, key) for key in (
-            "ALLOWED", "CAPABILITIES", "LONG_LYRIC", "TARGET", "MISMATCH", "RULES", "LAB",
+            "ALLOWED", "CAPABILITIES", "LONG_LYRIC", "TARGET", "PACK_TARGET", "MISMATCH", "RULES", "LAB",
         )},
         "review": {
             "BY_PACK": adaptations.BY_PACK, "X_COVER": xpack.X_COVER,
@@ -90,7 +90,7 @@ def main():
             "_DOUBLE_END": sorted(import_charts._DOUBLE_END),
         },
     }
-    source = b'let tablesJSON = ###"""\n' + canonical(tables) + b'\n"""###\n'
+    source = f'let tables{common.PACKAGE[1:]} = ###"""\n'.encode() + canonical(tables) + b'\n"""###\n'
     if args.check:
         return int(OUTPUT.read_bytes() != source)
     OUTPUT.write_bytes(source)

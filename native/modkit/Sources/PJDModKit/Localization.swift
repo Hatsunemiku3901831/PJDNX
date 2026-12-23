@@ -20,7 +20,7 @@ struct SharedSprites {
         for (name, expected) in [(dbFile,databaseHash), (thumbFile,archiveHash)] {
             try require(digest(original.appendingPathComponent(name).path) == expected
                         && digest(rom.appendingPathComponent(jpArt + name).path) == expected,
-                        "1.0.8 shared sprite base differs: \(name)")
+                        "\(try! baseTables["VERSION"].text) shared sprite base differs: \(name)")
             try require(!fm.fileExists(atPath: destination.appendingPathComponent(name).path), "existing CN overlay: \(name)")
         }
         let old = try SpriteDB(Data(contentsOf: original.appendingPathComponent(dbFile)))

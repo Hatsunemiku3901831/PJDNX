@@ -30,9 +30,9 @@ extension MergeInputs {
             return [:]
         }
         let selection = try songSelection(root)
-        let parent = try presetTables["PARENT"].text
-        let voices = try voiceSelection(parent, voices: presetTables["VOICES"].text)
         _ = try buildFixed(selection, root: root, out: out)
+        let parent = try digest(out.appendingPathComponent("manifest.json").path)
+        let voices = try voiceSelection(parent, voices: presetTables["VOICES"].text)
         let (base, db, added) = try voiceSource(out, root: root, selected: voices, name: "modules", parentLock: parent)
         let report = try applyVoices(out, root: root, parent: base, selected: voices, db: db, added: added.count)
         let hash = try report["manifest"].text

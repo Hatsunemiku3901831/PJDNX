@@ -51,7 +51,7 @@ package struct SongConversion {
         let version = item.config.get("version") ?? .null
         var pack: [(String,JSON)] = [
             ("format",.string("a1-song-pack/1")), ("id",.string(item.pid)), ("version", version.truth ? version : .string("1")),
-            ("target",jpTarget), ("purpose",.string("static-cover-test")), ("requires",.strings(required)),
+            ("target",packTarget), ("purpose",.string("static-cover-test")), ("requires",.strings(required)),
             ("dependencies",.array([])), ("maker",.string("pjdios.song_import/1")), ("sourceSha256",.string(item.sourceHash)),
         ]
         if !changes.isEmpty { pack.append(("fieldChanges",.array(changes))) }

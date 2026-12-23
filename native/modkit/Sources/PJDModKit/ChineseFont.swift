@@ -80,7 +80,7 @@ package struct ChineseFont {
 
     package init(source: URL) throws {
         let archive = try Data(contentsOf: source)
-        try require(sha256(archive) == fontHash, "unknown JP 1.0.8 fontmap")
+        try require(sha256(archive) == fontHash, "unknown JP \(try! baseTables["VERSION"].text) fontmap")
         try self.init(farcInflate(archive.dropFirst(60), archive.word(archive.count - 4)))
     }
 

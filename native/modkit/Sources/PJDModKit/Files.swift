@@ -86,4 +86,4 @@ package func checkedFile(_ root: String, _ relative: String) throws -> String {
     return path
 }
 
-public var tablesDigest: String { sha256(Data(tablesJSON.utf8)) }
+public var tablesDigest: String { sha256(Data(tablesJSON[gamePackage]!.utf8)) }

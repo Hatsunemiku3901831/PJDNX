@@ -195,7 +195,9 @@ private struct JSONReader {
     }
 }
 
-package let tables = try! JSON.parse(Data(tablesJSON.utf8), name: "tables")
+let tablesJSON = ["v524288": tables524288]
+let gamePackage = ProcessInfo.processInfo.environment["PJD_PACKAGE"] ?? "v524288"
+package let tables = try! JSON.parse(Data(tablesJSON[gamePackage]!.utf8), name: "tables")
 
 extension JSON {
     package var integer: Int {

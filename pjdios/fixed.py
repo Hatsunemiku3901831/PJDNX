@@ -23,6 +23,8 @@ from .common import (
 MOD = PRIVATE / "MOD"
 BUILD = WORK / "products"
 TARGET = {"title": TITLE, "version": VERSION}
+# Charts and media keep this format baseline in 1.0.9. Changing it would invalidate every existing song pack.
+PACK_TARGET = {"title": TITLE, "version": "1.0.8"}
 ALLOWED = {
     "charts": (".dsc", 2**21),
     "audio": (".ogg", 2**26),
