@@ -102,6 +102,32 @@ def check(app, ctx):
         with self.assertRaisesRegex(ValueError, "vsync"):
             features.presentation(dict(version="1.4.7", vsync=1, framerate=120))
 
+    def test_device_content(self):
+        folder = self.add("names", kind="content", when={"device": True}, gates=[19])
+        (folder / "hooks.py").write_text(
+            "def observers(main_text, ctx): return [(0, 275, '00000000', 'name')]")
+        docs = features.discover(self.root)
+        wide = features.Registry(docs, {}, 13)
+        device = features.Registry(docs, {}, 13, device=True)
+        self.assertFalse(features.Registry(docs, {}, 12).active)
+        self.assertFalse(wide.active)
+        self.assertIn("names", device.active)
+        self.assertEqual(device.arm(bytes(4))[0], [(0, 275, "00000000", "name")])
+        self.assertNotEqual(device.fingerprint(), wide.fingerprint())
+        self.add("invalid", kind="content", when={"device": False})
+        with self.assertRaisesRegex(ValueError, "device true"):
+            features.discover(self.root)
+
+    def test_locked_combinations(self):
+        self.assertEqual(mac_arm.destination(features.DEVICE), mac_arm.DEVICE)
+        for registry, key in (
+            (features.REGISTRIES[12], "745152dbf49d92003bde5af8485df027fc0176905d17e298951256851f961bc8"),
+            (features.REGISTRIES[13], "bc7983feb146771d717393e413e9c145ef5ea4c9957980215300a5a98c62d11a"),
+            (features.DEVICE, "de3ebeb773a73f845a13b0ac703a09beb68218fd499feb7840fb2a6592bc2968"),
+        ):
+            self.assertEqual(registry.fingerprint(), key)
+            mac_arm.expected(registry)
+
     def test_clang_compatibility_does_not_relax_image_digest(self):
         locks = {"roles": {}, "clang": "reference"}
         stamp = dict(main="original", object="pinned")

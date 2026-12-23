@@ -47,8 +47,8 @@ def discover(folder):
             require((path / src).resolve().is_relative_to(path.resolve()) and (path / src).is_file()
                     and dst.startswith("dm/") and ".." not in Path(dst).parts, f"{key}: {src} → {dst}")
         if doc["kind"] == "content":
-            require(doc.get("when") in ({"spriteSetBits": 12}, {"spriteSetBits": 13}),
-                    f"{key}: expected spriteSetBits 12 or 13")
+            require(doc.get("when") in ({"spriteSetBits": 12}, {"spriteSetBits": 13}, {"device": True}),
+                    f"{key}: expected spriteSetBits 12 or 13, or device true")
         doc["folder"] = path
         result[key] = doc
     return result
@@ -79,14 +79,15 @@ def merge(dest, items, owner):
 
 
 class Registry:
-    def __init__(self, available, enabled, bits):
+    def __init__(self, available, enabled, bits, device=False):
         self.available = available
         self.bits = bits
+        self.device = device
         self.settings = dict(enabled)
         for key, doc in available.items():
             if doc["kind"] == "content":
                 require(key not in enabled, f"{key} 按内容自动启用，请从 enabled 移出")
-                if doc["when"] == {"spriteSetBits": bits}:
+                if doc["when"] in ({"spriteSetBits": bits}, {"device": device}):
                     self.settings[key] = {}
         unknown = self.settings.keys() - available.keys()
         require(not unknown, f"unknown features: {sorted(unknown)}")
@@ -185,6 +186,7 @@ def environment(doc, values):
 AVAILABLE = discover(ROOT / "features")
 ENABLED = read(PROFILE / "features.json")["enabled"]
 REGISTRIES = {bits: Registry(AVAILABLE, ENABLED, bits) for bits in (12, 13)}
+DEVICE = Registry(AVAILABLE, ENABLED, 13, device=True)
 DEFAULT = REGISTRIES[12]
 MODS = DEFAULT.mods
 HOOKS = dict(DEFAULT.rules, functionMods=MODS)

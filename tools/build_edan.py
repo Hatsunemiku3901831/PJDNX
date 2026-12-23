@@ -81,7 +81,7 @@ def main():
             base = scratch / "DeviceBase"
             device.base(base, args.ledger)
             expansion = mac_product.EdanExpansion(mod / "MOD", manifest, (), False, device=True, base=base)
-            bits = 13
+            registry = features.DEVICE
         else:
             if args.mods == DEFAULT_MODS:
                 DEFAULT_MODS.mkdir(exist_ok=True)
@@ -103,10 +103,13 @@ def main():
             if args.plan:
                 print(f"曲目计划 {work / 'plan.json'}")
                 return
-            bits = plan["spriteSetBits"]
+            registry = features.REGISTRIES[plan["spriteSetBits"]]
         team = None if args.prepare_only or args.content_only or args.compile_only else _team(args.team, work, diva)
         if args.rebuild:
-            options_arm = ("mac_arm", "--wide-sprites") if bits == 13 else ("mac_arm",)
+            if diva:
+                options_arm = ("mac_arm", "--device")
+            else:
+                options_arm = ("mac_arm", "--wide-sprites") if registry.bits == 13 else ("mac_arm",)
             for module, *options in (("nx", "images"), options_arm, ("metal",)):
                 subprocess.run([sys.executable, "-B", "-m", "pjdios." + module, *options], cwd=ROOT, check=True)
         if not diva:
@@ -115,7 +118,7 @@ def main():
         if args.content_only:
             publish_content(work, expansion)
             return
-        mac_arm.prepare(bits)
+        mac_arm.prepare(registry)
         arm = mac_session.rewrite("ensemble", expansion=expansion)
         proof = ios.validate_artifacts(arm, "ensemble", expansion=expansion)
         env = ios.prepare_project(work, arm, "ensemble", bundle, team, expansion=expansion)

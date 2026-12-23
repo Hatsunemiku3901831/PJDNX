@@ -227,7 +227,7 @@ def verify_app(app, arm, variant, identifier, proof, signed, *, devmods=False):
             "foreign mount, prewarm or runtime settings")
     doc = validate_output(app / "MOD", proof["manifest"])
     if devmods or "extension" in doc:
-        wide = arm in (mac_arm.WIDE, mac_arm.TIMED_WIDE)
+        wide = arm in (mac_arm.WIDE, mac_arm.TIMED_WIDE, mac_arm.DEVICE)
         bits = doc["extension"]["spriteSetBits"]
         from_jp = doc["extension"].get("base") == "jp"
         start = 0 if from_jp else PRODUCTS["ensemble"][1]

@@ -11,9 +11,15 @@ ARM = mac_arm.ROOT
 SOURCES = features.CORE
 
 
+def registry_for(expansion):
+    if expansion and expansion.device:
+        return features.DEVICE
+    return features.REGISTRIES[13 if expansion and expansion.wide else 12]
+
+
 def rewrite(variant, *, expansion=None):
     if variant == "ensemble":
-        return mac_arm.destination(13 if expansion and expansion.wide else 12)
+        return mac_arm.destination(registry_for(expansion))
     return ARM / "baseline"
 
 
@@ -39,7 +45,7 @@ def check_rewrite(arm, variant):
     plan, cuts = [], []
     if combined:
         bits = 13 if arm in (mac_arm.WIDE, mac_arm.TIMED_WIDE) else 12
-        registry = features.REGISTRIES[bits]
+        registry = features.DEVICE if arm == mac_arm.DEVICE else features.REGISTRIES[bits]
         plan, cuts = registry.arm(score_hooks.load_main())
         mac_arm.verify_lock(report, mac_arm.expected(registry))
     require(sorted(observed) == sorted((row[0], row[1]) for row in plan),
@@ -94,7 +100,7 @@ def session_sources(mod, *, ios, expansion=None):
         if name.endswith(".c"):
             filename = "hle_pjd_" + filename
         files["dm/host/" + filename] = (ROOT / "native" / name).read_text()
-    registry = features.REGISTRIES[13 if expansion and expansion.wide else 12]
+    registry = registry_for(expansion)
     ctx = registry.content(mod, "catalog", rows=rows, songs=songs, ios=ios, manifest=manifest,
                            policy=policy, object=report["object"], masks=None, device=bool(expansion and expansion.device))
     features.merge(files, registry.host_sources(mod, ctx), "session")

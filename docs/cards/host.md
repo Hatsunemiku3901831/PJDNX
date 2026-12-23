@@ -90,7 +90,7 @@
 | 运行层 | [native/runtime](../../native/runtime) · [来源清单](../../native/runtime/ORIGIN.json) |
 | 原生 | [apple/](../../native/apple) |
 | EDAN 键盘 | [ios_keys.py](../../pjdios/ios_keys.py) · [PJDKeyboard.h](../../features/keyboard/native/PJDKeyboard.h) · [keyboard.tsv](../../profiles/0100F3100DA46000/keyboard.tsv) · [test_ios_keys.py](../../tests/test_ios_keys.py) · [keyboard/](../../tests/keyboard) |
-| 测试 | [test_device_layer.py](../../tests/test_device_layer.py) · [devmods/](../../tests/devmods) · [test_devmods_project.py](../../tests/test_devmods_project.py) · [test_ios_signing.py](../../tests/test_ios_signing.py) · [test_mac_run.py](../../tests/test_mac_run.py) · [test_ios_zh.py](../../tests/test_ios_zh.py) · [test_hlefs.py](../../tests/test_hlefs.py) · [hlefs/](../../tests/hlefs) · [vfs/](../../tests/vfs) |
+| 测试 | [test_device_layer.py](../../tests/test_device_layer.py) · [test_device_names.py](../../tests/test_device_names.py) · [devmods/](../../tests/devmods) · [test_devmods_project.py](../../tests/test_devmods_project.py) · [test_ios_signing.py](../../tests/test_ios_signing.py) · [test_mac_run.py](../../tests/test_mac_run.py) · [test_ios_zh.py](../../tests/test_ios_zh.py) · [test_hlefs.py](../../tests/test_hlefs.py) · [hlefs/](../../tests/hlefs) · [vfs/](../../tests/vfs) |
 | 配置 | [game.tsv](../../profiles/0100F3100DA46000/game.tsv) |
 | 工具 | [mac_build.py](../../tools/mac_build.py) · [compare_builds.py](../../tools/compare_builds.py) · [survey_wsl.py](../../tools/survey_wsl.py) |
 | 证据 | [private/nx](../../private/nx) · [private/arm64](../../private/arm64) · [private/vfs](../../private/vfs) · [private/apple](../../private/apple) · [private/mac/ios](../../private/mac/ios) |
@@ -125,7 +125,7 @@
 在 [features](../../features) 下建立一个以小写字母、数字、连字符命名的目录，参考 [song-limit](../../features/song-limit/feature.json) 与 [测试夹具](../../tests/test_registry.py)。只有仓内受信任的插件可以运行 Python，歌曲包只提供数据。
 
 1. 用 `feature.json` 声明 id、version、name、kind、target、provides、replaces、requires、conflicts、params、sources、gates、env。target 必须匹配所有装载角色。sources 从插件内的相对路径映射到宿主的 dm/ 位置。gates 可以登记整族门号，或者登记由门号与事件号组成的完整整数。现有 EX 占用门 18 的事件 16，必须与成绩模块一起启用。
-2. 在 [features.json](../../profiles/0100F3100DA46000/features.json) 的 enabled 中加入 id 和参数。function 为功能，host 为宿主模块，content 根据 when.spriteSetBits 自动加入。高刷 framerate 支持 60、120，vsync 固定开启。内置固定会话需要成绩、歌词、键盘、触控、简中和曲号等现有适配器。
+2. 在 [features.json](../../profiles/0100F3100DA46000/features.json) 的 enabled 中加入 id 和参数。function 为功能，host 为宿主模块，content 根据 when.spriteSetBits 或 when.device 自动加入，后一种只进“歌姬计划”。高刷 framerate 支持 60、120，vsync 固定开启。内置固定会话需要成绩、歌词、键盘、触控、简中和曲号等现有适配器。
 3. 可选的 hooks.py 只定义双参数的 cuts、observers、host_sources、content 和 check。前两项接收主程序原始文本与上下文，返回偏移、原字节、新字节、说明，或偏移、门事件号、原指令字、说明。均作用于 main，单位为字节。注册表按 id 合成并拒绝冲突。原有观察点用 order 保持已部署跳板顺序。host_sources 返回目标路径到源码文本的映射。content 收到阶段 plan、allocate、overlay 或 catalog，可在上下文中提供相应结果。check 接收应用路径及包含 executable 和 proof 的上下文。
-4. 新组合先跑自制夹具。确认目标与原字节后，用 `.venv/bin/python -B -m pjdios.mac_arm --record-lock` 记录 12 位组合，13 位另加 `--wide-sprites`。逐项评审 private/mac/arm/review 下的报告、表和 [arm-locks.json](../../profiles/0100F3100DA46000/arm-locks.json) 的差异。普通构建不登记或改写锁。不同 clang 仍检查改写映像及对象各节相等，报告记录版本和实际摘要。
+4. 新组合先跑自制夹具。确认目标与原字节后，用 `.venv/bin/python -B -m pjdios.mac_arm --record-lock` 记录 12 位组合，13 位另加 `--wide-sprites`，“歌姬计划”用 `--device`。逐项评审 private/mac/arm/review（“歌姬计划”在 private/devmods/arm/review）下的报告、表和 [arm-locks.json](../../profiles/0100F3100DA46000/arm-locks.json) 的差异。普通构建不登记或改写锁。不同 clang 仍检查改写映像及对象各节相等，报告记录版本和实际摘要。
 5. 在对应入口卡的归属表登记插件目录，运行 [检查命令](../../Harness.md#日常检查)。签名、设备安装和游戏内验证分开记录。

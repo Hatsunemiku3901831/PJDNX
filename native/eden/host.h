@@ -1,6 +1,9 @@
 /* Included by the Apple JP host after dm.h, for the combined build only. */
 #include "fixed.h"
 #include <stdlib.h>
+#if PJD_DEVMODS
+#include "PJDNames.h"
+#endif
 
 static void pjd_eden_fatal(const char *message) {
     die("PJDIOS: %s", message);
@@ -30,6 +33,14 @@ static void pjd_attach_ensemble(void) {
     if (rc) die("PJDIOS: fixed session rejected (%d)", rc);
 #if PJD_DEVMODS
     LOG("PJDIOS: attached %zu songs, score gate 18, lyric gate 17, standard mode", attached);
+    const char *costumes = getenv("PJD_DEVICE_COSTUMES");
+    if (costumes) {
+        size_t names;
+        int line = pjd_read_names(costumes, &names);
+        if (line) die("PJDIOS: device names.tsv line %d: read failed", line);
+        gate_obs_set(PJD_NAME_GATE, pjd_name_gate);
+        LOG("PJDIOS: %zu imported names", names);
+    }
 #else
     LOG("PJDIOS: attached %zu songs, score gate 18, lyric gate 17, standard mode",
         sizeof pjd_eden_extra / sizeof pjd_eden_extra[0]);

@@ -14,6 +14,7 @@ from .common import (
 from .embed import check_role, clang_path, sections
 
 ROOT = PRIVATE / "mac/arm"
+DEVICE = PRIVATE / "devmods/arm/device"
 LOCK_FILE = PROFILE / "arm-locks.json"
 LOCKS = read(LOCK_FILE)
 WIDE = ROOT / "ensemble-wide"
@@ -21,10 +22,12 @@ TIMED = ROOT / "ensemble-timed"
 TIMED_WIDE = ROOT / "ensemble-timed-wide"
 
 
-def destination(bits):
+def destination(registry):
+    if registry.device:
+        return DEVICE
     if features.FRAME["framerate"] == 120:
-        return TIMED_WIDE if bits == 13 else TIMED
-    return WIDE if bits == 13 else ROOT / "ensemble"
+        return TIMED_WIDE if registry.bits == 13 else TIMED
+    return WIDE if registry.bits == 13 else ROOT / "ensemble"
 
 
 def expected(registry):
@@ -41,19 +44,19 @@ def verify_lock(report, stamp):
         require(report["object"] == stamp["object"], "ARM object reference changed")
 
 
-def prepare(bits, *, rebuild=False, record=False):
-    registry = features.REGISTRIES[bits]
+def prepare(registry, *, rebuild=False, record=False):
     key = registry.fingerprint()
-    dest = destination(bits)
+    dest = destination(registry)
+    root = dest.parent
     if record:
         require(key not in LOCKS["combinations"], f"禁止覆盖已有 ARM 锁 {key}")
-        dest = ROOT / "review" / key
+        dest = root / "review" / key
     else:
         stamp = expected(registry)
         if not rebuild and (dest / "report.json").is_file() and (dest / "main.patched.bin").is_file():
             if digest(dest / "main.patched.bin") == stamp["main"]:
                 return dest
-    index = nx.setup(validator=validate_mac_nx, output=ROOT, revision=MAC_PIN)
+    index = nx.setup(validator=validate_mac_nx, output=root, revision=MAC_PIN)
     plan, cuts = registry.arm(score_hooks.load_main())
     sdk = subprocess.check_output(["xcrun", "--sdk", "iphoneos", "--show-sdk-path"], text=True).strip()
     with stage(dest) as out:
@@ -74,14 +77,15 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--ensemble-only", action="store_true")
     parser.add_argument("--wide-sprites", action="store_true")
+    parser.add_argument("--device", action="store_true")
     parser.add_argument("--record-lock", action="store_true", help="显式记录当前新组合，禁止更改已有锁")
     args = parser.parse_args()
-    bits = 13 if args.wide_sprites else 12
+    registry = features.DEVICE if args.device else features.REGISTRIES[13 if args.wide_sprites else 12]
     if args.record_lock:
-        prepare(bits, record=True)
+        prepare(registry, record=True)
         return
-    expected(features.REGISTRIES[bits])
-    if not (args.ensemble_only or args.wide_sprites):
+    expected(registry)
+    if not (args.ensemble_only or args.wide_sprites or args.device):
         index = nx.setup(validator=validate_mac_nx, output=ROOT, revision=MAC_PIN)
         text = score_hooks.load_main()
         plans = dict(baseline=[], scores=score_hooks.sites(), combined=lyric_hooks.verified_sites(text))
@@ -91,7 +95,7 @@ def main():
                 build(dest, plan, index, sdk)
                 verify_lock(read(dest / "report.json"), LOCKS["reference"][name])
             print(name, "verified", flush=True)
-    print(prepare(bits, rebuild=True))
+    print(prepare(registry, rebuild=True))
 
 
 def compiler_version():

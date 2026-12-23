@@ -58,7 +58,7 @@
 
 | 类别 | 路径 |
 | --- | --- |
-| 构建与扩展 | [module-id](../../features/module-id) |
+| 构建与扩展 | [module-id](../../features/module-id) · [device-names](../../features/device-names) |
 | 代码 | [module_probe.py](../../pjdios/module_probe.py) · [module_slots.py](../../pjdios/module_slots.py) · [module_objects.py](../../pjdios/module_objects.py) · [module_tables.py](../../pjdios/module_tables.py) · [module_ids.py](../../pjdios/module_ids.py) · [module_assets.py](../../pjdios/module_assets.py) · [module_trial.py](../../pjdios/module_trial.py) · [garment_physics.py](../../pjdios/garment_physics.py) |
 | 测试 | [test_module_probe.py](../../tests/test_module_probe.py) · [test_module_slots.py](../../tests/test_module_slots.py) · [test_module_objects.py](../../tests/test_module_objects.py) · [test_garment_physics.py](../../tests/test_garment_physics.py) |
 | 证据 | [private/module](../../private/module) · [private/module-objects](../../private/module-objects) · [private/module-slots](../../private/module-slots) · [private/module-test](../../private/module-test) · [private/garment-physics](../../private/garment-physics) · [private/eden-remaining](../../private/eden-remaining) |
