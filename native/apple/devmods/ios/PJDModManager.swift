@@ -86,6 +86,7 @@ final class PJDModManager: ObservableObject {
     @Published var applying = false
     @Published var applied = false
     @Published var applyError: String?
+    @Published var refused: (title: String, reason: String)?
 
     init() {
         let root = Bundle.main.resourceURL!
@@ -109,12 +110,28 @@ final class PJDModManager: ObservableObject {
     }
 
     func toggle(_ pack: DevicePack, enabled: Bool) {
-        try! library.setEnabled(pack.id, enabled: enabled)
-        page = try! library.management()
+        edit(enabled ? DeviceText.cannotEnable : DeviceText.cannotDisable) {
+            try library.setEnabled(pack.id, enabled: enabled)
+        }
     }
 
     func delete(_ pack: DevicePack) {
-        try! library.delete(pack.id)
+        edit(DeviceText.cannotDelete) { try library.delete(pack.id) }
+    }
+
+    private func edit(_ title: String, _ change: () throws -> Void) {
+        do {
+            try change()
+        } catch {
+            refused = (title, DeviceText.reason(error))
+        }
+        page = try! library.management()
+    }
+
+    func move(_ offsets: IndexSet, to target: Int) {
+        var ids = page.resources.map(\.id)
+        ids.move(fromOffsets: offsets, toOffset: target)
+        try! library.setOrder(ids)
         page = try! library.management()
     }
 
@@ -215,7 +232,7 @@ final class PJDModManager: ObservableObject {
         let start = ProcessInfo.processInfo.systemUptime
         return try! library.importReport(item.url, available: Int(values.volumeAvailableCapacityForImportantUsage!),
                                          media: media, imported: imported, progress: { stage, done, total, written in
-            if stage == "转制" || stage == "试合并" {
+            if ["转制", "试合并", "衣装", "资源"].contains(stage) {
                 pjdLogMemory("modimport \(stage) \(done)/\(total)")
             }
             let line = DeviceText.progress(stage, done: done, total: total, written: written,

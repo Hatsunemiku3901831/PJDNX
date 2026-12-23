@@ -11,7 +11,18 @@ public enum DeviceText {
     public static let pending = "待导入"
     public static let importAll = "全部导入"
     public static let discard = "放弃"
-    public static let installed = "已导入"
+    public static let songs = "歌曲"
+    public static let costumes = "衣装"
+    public static let resources = "资源"
+    public static let sort = "排序"
+    public static let priority = "排在上面的优先"
+    public static let items = "发型和配饰"
+    public static let files = "替换的文件"
+    public static let skipped = "没有采用"
+    public static let cannotEnable = "不能启用"
+    public static let cannotDisable = "不能停用"
+    public static let cannotDelete = "不能删除"
+    public static let ok = "好"
     public static let delete = "删除"
     public static let keepScores = "已有的成绩会保留。"
     public static let cancel = "取消"
@@ -39,17 +50,64 @@ public enum DeviceText {
     }
 }
 
+private extension JSON {
+    func rows(_ key: String, _ status: String? = nil) throws -> [JSON] {
+        let rows = try get(key)?.items ?? []
+        guard let status else { return rows }
+        return try rows.filter { try $0["status"].text == status }
+    }
+
+    var joinedNotes: String {
+        get throws { try self["notes"].strings.joined(separator: "；") }
+    }
+}
+
+public struct DeviceSection {
+    public let title: String
+    public let packs: [DevicePack]
+    public let sortable: Bool
+}
+
 public struct DeviceManagement {
     public let bootError: String?
     public let packs: [DevicePack]
+    public let sections: [DeviceSection]
+    public let resources: [DevicePack]
     public let canApply: Bool
 
     init(_ list: JSON) throws {
         let error = try list["bootError"]
         bootError = try error.truth ? "上次启动时设备层校验失败，已停用：\(error.text)\n点“应用更改”重新生成。" : nil
         canApply = try list["pending"].boolean || error.truth
-        packs = try list["packs"].items.map(DevicePack.init)
+        let rows = try list["packs"].items, covered = try coveredFiles(rows)
+        let all = try rows.map { row in
+            try (kind: packKind(row), pack: DevicePack(row, covered: covered[row["id"].text] ?? [:]))
+        }
+        func members(_ kind: PackKind) -> [DevicePack] { all.filter { $0.kind == kind }.map(\.pack) }
+        packs = all.map(\.pack)
+        resources = members(.resources)
+        sections = [
+            DeviceSection(title: DeviceText.songs, packs: members(.songs), sortable: false),
+            DeviceSection(title: DeviceText.costumes, packs: members(.costumes), sortable: false),
+            DeviceSection(title: DeviceText.resources, packs: resources, sortable: resources.count > 1),
+        ].filter { !$0.packs.isEmpty }
     }
+}
+
+private func coveredFiles(_ packs: [JSON]) throws -> [String: [String: String]] {
+    var owners = [String: String](), covered = [String: [String: String]]()
+    for pack in packs where try pack["enabled"].boolean {
+        let id = try pack["id"].text, name = try displayName(pack)
+        for file in try pack.rows("resources") {
+            let path = try file["path"].text
+            if let owner = owners[path] {
+                covered[id, default: [:]][path] = owner
+            } else {
+                owners[path] = name
+            }
+        }
+    }
+    return covered
 }
 
 enum PackKind { case songs, costumes, resources }
@@ -68,6 +126,33 @@ func displayName(_ pack: JSON) throws -> String {
     return try name.isEmpty ? pack["id"].text : name
 }
 
+private struct PackCount {
+    let accepted: String
+    let rejected: Int
+    let unit: String
+    let songHeading: String
+
+    init(_ pack: JSON) throws {
+        let songs = try pack.rows("songs", "ok").count, badSongs = try pack.rows("songs", "rejected").count
+        let items = try pack.rows("items", "ok")
+        let hair = try items.filter { try $0["parts"].text == "KAMI" }.count
+        let counts = try [
+            (songs, "首"), (pack.rows("costumes", "ok").count, "套衣装"), (hair, "个发型"),
+            (items.count - hair, "件配饰"), (pack.rows("resources").count, "个文件"),
+        ]
+        accepted = counts.filter { $0.0 > 0 }.map { "\($0.0) \($0.1)" }.joined(separator: "、")
+        rejected = try badSongs + pack.rows("costumes", "rejected").count + pack.rows("items", "rejected").count
+        unit = ["costumes", "items", "resources"].allSatisfy { pack.get($0) == nil } ? "首" : "项"
+        let failed = badSongs == 0 ? "" : "，\(badSongs) 首未通过"
+        songHeading = "\(DeviceText.songs)（\(songs) 首\(failed)）"
+    }
+}
+
+public struct DeviceGroup {
+    public let title: String
+    public let lines: [DeviceLine]
+}
+
 public struct DevicePack {
     public let id: String
     public let title: String
@@ -77,26 +162,51 @@ public struct DevicePack {
     public let info: [String]
     public let heading: String
     public let songs: [DeviceLine]
+    public let groups: [DeviceGroup]
 
-    init(_ pack: JSON) throws {
+    init(_ pack: JSON, covered: [String: String]) throws {
         id = try pack["id"].text
         title = try displayName(pack)
         enabled = try pack["enabled"].boolean
         confirm = "删除“\(title)”？"
         let author = try pack["author"].text, version = try pack["version"].text
-        let rows = try pack["songs"].items
-        let ok = try rows.filter { try $0["status"].text == "ok" }.count
-        let count = "\(ok) 首" + (ok == rows.count ? "" : "，\(rows.count - ok) 首未通过")
-        subtitle = [author, version, count].filter { !$0.isEmpty }.joined(separator: " · ")
-        heading = "歌曲（\(count)）"
+        let count = try PackCount(pack)
+        let summary = count.accepted + (count.rejected == 0 ? "" : "，\(count.rejected) \(count.unit)未通过")
+        subtitle = [author, version, summary].filter { !$0.isEmpty }.joined(separator: " · ")
+        heading = count.songHeading
         let imported = try pack["imported"].text
         let time = DateFormatter()
         time.locale = Locale(identifier: "en_US_POSIX")
         time.dateFormat = "yyyy-MM-dd HH:mm"
         let local = imported.isEmpty ? "" : time.string(from: ISO8601DateFormatter().date(from: imported)!)
         let fields = try [("包名", id), ("作者", author), ("版本", version), ("导入时间", local), ("来源", pack["source"]["name"].text)]
-        info = fields.filter { !$0.1.isEmpty }.map { "\($0.0)　\($0.1)" }
-        songs = try rows.map(Self.song)
+        info = try fields.filter { !$0.1.isEmpty }.map { "\($0.0)　\($0.1)" } + (pack.get("notes")?.strings ?? [])
+        songs = try pack["songs"].items.map(Self.song)
+        let files = try pack.rows("resources").map { file in
+            let path = try file["path"].text
+            let note = try covered[path].map { "被《\($0)》盖住" } ?? file.joinedNotes
+            return DeviceLine(title: path, subtitle: note)
+        }
+        let skipped = try pack.rows("skipped").map { row in
+            let paths = try row["paths"].strings
+            let summary = "\(paths.count) 个：" + paths.prefix(3).joined(separator: "、")
+            return try DeviceLine(title: row["reason"].text, subtitle: summary)
+        }
+        groups = try [
+            DeviceGroup(title: DeviceText.costumes, lines: pack.rows("costumes").map(Self.outfit)),
+            DeviceGroup(title: DeviceText.items, lines: pack.rows("items").map(Self.outfit)),
+            DeviceGroup(title: DeviceText.files, lines: files),
+            DeviceGroup(title: DeviceText.skipped, lines: skipped),
+        ].filter { !$0.lines.isEmpty }
+    }
+
+    private static func outfit(_ row: JSON) throws -> DeviceLine {
+        let names = ["KAMI": "发型", "ZUJO": "头部", "FACE": "脸部", "NECK": "颈部", "BACK": "背部"]
+        let character = try row["character"].text, part = try row.get("parts").flatMap { try names[$0.text] }
+        let note = try row["status"].text == "rejected" ? "未通过：\(row["reason"].text)" : row.joinedNotes
+        let fields = [character == "ALL" ? "全部角色" : character, part ?? "", note]
+        let subtitle = fields.filter { !$0.isEmpty }.joined(separator: " · ")
+        return try DeviceLine(title: row["title"].text, subtitle: subtitle)
     }
 
     private static func song(_ row: JSON) throws -> DeviceLine {
@@ -140,8 +250,9 @@ public struct DeviceImportReport {
         var imported = false, reasons = [String](), lines = [DeviceResultRow]()
         for pack in try report["packs"].items {
             let name = try displayName(pack), result = try pack["result"].text
-            let songs = try pack.get("songs")?.items ?? []
-            let bad = try songs.filter { try $0["status"].text == "rejected" }
+            let skipped = try pack.rows("skipped").map {
+                try (reason: $0["reason"].text, count: $0["paths"].items.count)
+            }
             let title: String
             if result == "rejected" {
                 let reason = try pack["reason"].text
@@ -149,13 +260,29 @@ public struct DeviceImportReport {
                 reasons.append(reason)
             } else {
                 imported = true
-                let action = result == "imported" ? "导入" : "更新"
-                title = "\(name)：\(action) \(songs.count - bad.count) 首" + (bad.isEmpty ? "" : "，未通过 \(bad.count) 首")
+                let action = result == "imported" ? "导入" : "更新", count = try PackCount(pack)
+                let unused = skipped.reduce(0) { $0 + $1.count }
+                title = "\(name)：\(action) \(count.accepted)"
+                    + (count.rejected == 0 ? "" : "，未通过 \(count.rejected) \(count.unit)")
+                    + (unused == 0 ? "" : "，没有采用 \(unused) 个")
             }
-            let details = try bad.map { song in
+            var details = try pack.rows("songs", "rejected").map { song in
                 let reason = try song["reason"].text
                 reasons.append(reason)
                 return try "PV\(song["original"].integer) \(song["title"].text)：\(reason)"
+            }
+            let failed = try pack.rows("costumes", "rejected") + pack.rows("items", "rejected")
+            let others = try failed.map { try "\($0["title"].text)：\($0["reason"].text)" }
+                + skipped.map { "没有采用：\($0.reason)（\($0.count) 个）" }
+            reasons += others
+            details += others
+            if result != "rejected" {
+                let noted = try pack.rows("costumes", "ok") + pack.rows("items", "ok") + pack.rows("resources")
+                for row in noted {
+                    let notes = try row.joinedNotes
+                    if !notes.isEmpty { details.append(try "\((row.get("title") ?? row["path"]).text)：\(notes)") }
+                }
+                details += try pack.get("notes")?.strings ?? []
             }
             lines.append(DeviceResultRow(title: title, details: details))
         }

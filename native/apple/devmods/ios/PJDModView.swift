@@ -4,6 +4,7 @@ import SwiftUI
 struct PJDModView: View {
     @ObservedObject var manager: PJDModManager
     @State private var deleting: DevicePack?
+    @State private var sorting = false
 
     var body: some View {
         NavigationStack {
@@ -25,24 +26,36 @@ struct PJDModView: View {
                     }
                 }
                 if !manager.page.packs.isEmpty {
-                    Section(DeviceText.installed) {
-                        ForEach(manager.page.packs, id: \.id) { pack in
-                            HStack {
-                                NavigationLink {
-                                    PackDetails(pack: pack)
-                                } label: {
-                                    VStack(alignment: .leading, spacing: 4) {
-                                        Text(pack.title).font(.headline)
-                                        Text(pack.subtitle).font(.subheadline).foregroundStyle(.secondary)
+                    ForEach(manager.page.sections, id: \.title) { section in
+                        Section {
+                            ForEach(section.packs, id: \.id) { pack in
+                                HStack {
+                                    NavigationLink {
+                                        PackDetails(pack: pack)
+                                    } label: {
+                                        VStack(alignment: .leading, spacing: 4) {
+                                            Text(pack.title).font(.headline)
+                                            Text(pack.subtitle).font(.subheadline).foregroundStyle(.secondary)
+                                        }
                                     }
+                                    Toggle(pack.title, isOn: Binding(get: { pack.enabled },
+                                                                     set: { manager.toggle(pack, enabled: $0) }))
+                                        .labelsHidden()
                                 }
-                                Toggle(pack.title, isOn: Binding(get: { pack.enabled },
-                                                                 set: { manager.toggle(pack, enabled: $0) }))
-                                    .labelsHidden()
+                                .swipeActions(allowsFullSwipe: false) {
+                                    Button(DeviceText.delete, role: .destructive) { deleting = pack }
+                                }
                             }
-                            .swipeActions(allowsFullSwipe: false) {
-                                Button(DeviceText.delete, role: .destructive) { deleting = pack }
+                        } header: {
+                            HStack {
+                                Text(section.title)
+                                if section.sortable {
+                                    Spacer()
+                                    Button(DeviceText.sort) { sorting = true }
+                                }
                             }
+                        } footer: {
+                            if section.sortable { Text(DeviceText.priority) }
                         }
                     }
                 } else if manager.pending.isEmpty {
@@ -81,12 +94,15 @@ struct PJDModView: View {
             .navigationDestination(isPresented: $manager.showingImport) {
                 ImportView(manager: manager)
             }
+            .navigationDestination(isPresented: $sorting) {
+                SortView(manager: manager)
+            }
             .alert(deleting?.confirm ?? "", isPresented: Binding(get: { deleting != nil },
                                                                  set: { if !$0 { deleting = nil } }), presenting: deleting) { pack in
                 Button(DeviceText.delete, role: .destructive) { manager.delete(pack) }
                 Button(DeviceText.cancel, role: .cancel) {}
-            } message: { _ in
-                Text(DeviceText.keepScores)
+            } message: { pack in
+                if !pack.songs.isEmpty { Text(DeviceText.keepScores) }
             }
             .alert("已应用", isPresented: $manager.applied) {
                 Button("退出游戏") { manager.quit() }
@@ -100,6 +116,13 @@ struct PJDModView: View {
             } message: { reason in
                 Text("\(reason)\n没有任何改动。")
             }
+            .alert(manager.refused?.title ?? "", isPresented: Binding(get: { manager.refused != nil },
+                                                                     set: { if !$0 { manager.refused = nil } }),
+                   presenting: manager.refused) { _ in
+                Button(DeviceText.ok, role: .cancel) {}
+            } message: { refusal in
+                Text(refusal.reason)
+            }
         }
     }
 }
@@ -110,7 +133,9 @@ private struct ModLine: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(line.title).font(.headline)
-            Text(line.subtitle).font(.subheadline).foregroundStyle(.secondary)
+            if !line.subtitle.isEmpty {
+                Text(line.subtitle).font(.subheadline).foregroundStyle(.secondary)
+            }
         }
     }
 }
@@ -123,11 +148,35 @@ private struct PackDetails: View {
             Section {
                 ForEach(pack.info, id: \.self) { Text($0) }
             }
-            Section(pack.heading) {
-                ForEach(pack.songs.indices, id: \.self) { ModLine(line: pack.songs[$0]) }
+            if !pack.songs.isEmpty {
+                Section(pack.heading) {
+                    ForEach(pack.songs.indices, id: \.self) { ModLine(line: pack.songs[$0]) }
+                }
+            }
+            ForEach(pack.groups, id: \.title) { group in
+                Section(group.title) {
+                    ForEach(group.lines.indices, id: \.self) { ModLine(line: group.lines[$0]) }
+                }
             }
         }
         .navigationTitle(pack.title)
+    }
+}
+
+private struct SortView: View {
+    @ObservedObject var manager: PJDModManager
+
+    var body: some View {
+        List {
+            Section {
+                ForEach(manager.page.resources, id: \.id) { Text($0.title) }
+                    .onMove(perform: manager.move)
+            } footer: {
+                Text(DeviceText.priority)
+            }
+        }
+        .environment(\.editMode, .constant(.active))
+        .navigationTitle(DeviceText.sort)
     }
 }
 
