@@ -891,6 +891,7 @@ HLE_FORCE("_ZN5movie7DecoderC1ENS_11DecoderTypeENS_19DecoderOutputFormatENS_11De
     // audio behind the next video packet, whose clock the player follows, ran dry: 86 pictures in 25 s, a black screen with a loading icon. With 16 (or 32) all 1,960 play at 30 fps.
     // A video slot is allocated when first used, so the 8 more cost a greedy player 24 MB of NV12 at 1080p (64 MB as RGBA)
     d->nout = !audio ? MD_NOUT_VIDEO : type == MD_TYPE_AAC ? MD_NOUT_AAC : MD_NOUT;
+    if (type == MD_TYPE_AVC && mode == MD_MODE_CPU) d->nout = 4;   // The player copies on only while its list holds at most 7 (JP 1.0.8 main+0x6ef674): the picture on screen plus every output it was offered. 7 slots or more stop it for good
     d->ninfree = md_input_count(d);
     for (int i = 0; i < d->ninfree; i++) { d->in[i] = md_alloc_in(); d->infree[i] = i; }
     pthread_mutex_init(&d->pkm, NULL); pthread_cond_init(&d->pkc, NULL);
@@ -1136,6 +1137,7 @@ HLE_FORCE("_ZN5movie7Decoder24AcquireOutputBufferIndexEPiPlPjS1_", "movie decode
     int r = MD_NO_OUTPUT; *idx = -1; *left = 0;
     if (d->noutq && d->started) {
         int s = d->outq[0]; memmove(d->outq, d->outq + 1, --d->noutq * sizeof *d->outq);
+        if (d->type == MD_TYPE_AVC && !d->out[s].pic) d->out[s].pts = d->jpts_out;   // The SDK ends a stream with the last picture's time (subsdk1+0x4f82c). The packet's own, 0, spins the player's sorted insert (main+0x6eff04)
         *idx = s; *pts = d->out[s].pts; *flags = d->out[s].flags; *left = d->noutq; d->out[s].cli = 1; r = 0;
     }
     pthread_mutex_unlock(&d->mu);
