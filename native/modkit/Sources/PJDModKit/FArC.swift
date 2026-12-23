@@ -65,7 +65,9 @@ func farcInflate(_ packed: Data, _ plain: Int) throws -> Data {
         throw ModKitError("invalid FArC gzip stream")
     }
     defer { inflateEnd(&stream) }
-    var raw = Data(count: plain + 1)
+    // Mapped, not allocated: a freed heap block of this size keeps counting against the process.
+    let size = plain + 1, pages = mmap(nil, size, PROT_READ | PROT_WRITE, MAP_ANON | MAP_PRIVATE, -1, 0)!
+    var raw = Data(bytesNoCopy: pages, count: size, deallocator: .custom { base, _ in munmap(base, size) })
     let status = packed.withUnsafeBytes { input in
         raw.withUnsafeMutableBytes { output in
             stream.next_in = UnsafeMutablePointer(mutating: input.bindMemory(to: UInt8.self).baseAddress)
