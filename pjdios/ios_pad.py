@@ -1,3 +1,5 @@
 """Version shared by the fixed EDAN iOS host and project generator."""
 
-BUILD_NUMBER = "108.5"
+from .common import VERSION
+
+BUILD_NUMBER = VERSION.replace(".", "") + ".5"

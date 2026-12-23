@@ -5,7 +5,7 @@ from collections import defaultdict
 
 from . import modkit
 from .features import HOOKS
-from .common import DLC, INDEX, INDEX_HASH, source, digest, read, require
+from .common import DLC, INDEX, INDEX_HASH, LOCK, VERSION, source, digest, read, require
 from .songs.catalog import DATABASE
 
 RULE = HOOKS["chartAccess"]
@@ -48,7 +48,7 @@ def native_masks():
     masks = {}
     for pv, ed in scripts:
         masks[pv] = masks.get(pv, 0) | (1 << ed)
-    require((len(tables), *coverage(masks)) == (14, 179, 80), "unexpected JP 1.0.8 EX chart set")
+    require([len(tables), *coverage(masks)] == LOCK["charts"], f"unexpected JP {VERSION} EX chart set")
     return masks
 
 

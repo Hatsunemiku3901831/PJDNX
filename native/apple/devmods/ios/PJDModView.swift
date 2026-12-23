@@ -59,7 +59,8 @@ struct PJDModView: View {
                         }
                     }
                 } else if manager.pending.isEmpty {
-                    Text(DeviceText.empty).foregroundStyle(.secondary)
+                    Text(DeviceText.empty(Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as! String))
+                        .foregroundStyle(.secondary)
                 }
             }
             .safeAreaInset(edge: .bottom) {

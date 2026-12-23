@@ -3,8 +3,8 @@
 import hashlib
 from concurrent.futures import ThreadPoolExecutor
 
-from .common import (DLC, INDEX, INDEX_HASH, JP, LOCATOR, PROFILE, TITLE, VERSION,
-                     canonical, check_plain, digest, inventory, read, require, save, stage)
+from .common import (DLC, GAME, INDEX, INDEX_HASH, JP, LOCATOR, LOCK, PACKAGE, TITLE, VERSION,
+                     canonical, check_plain, digest, inventory, require, save, stage)
 
 
 def scan(root, pool):
@@ -40,7 +40,7 @@ def identify(exefs, romfs, dlc, locks):
 
 
 def rebuild(exefs, romfs, dlc):
-    roots, rows = identify(exefs, romfs, dlc, read(PROFILE / "content-lock.json"))
+    roots, rows = identify(exefs, romfs, dlc, LOCK["mounts"])
     for role, build in builds().items():
         with (exefs / role).open("rb") as stream:
             header = stream.read(80)
@@ -51,14 +51,14 @@ def rebuild(exefs, romfs, dlc):
                          formatVersion=1, gameExecutionReady=False, gameVersion=VERSION,
                          kind="nsdiva-content", mainSha256=main, titleId=TITLE,
                          note="Identity-checked input package; game execution adapter not complete"))
-    require(hashlib.sha256(raw).hexdigest() == INDEX_HASH, "JP 1.0.8 索引摘要不符")
+    require(hashlib.sha256(raw).hexdigest() == INDEX_HASH, f"JP {VERSION} 索引摘要不符")
     return roots, raw
 
 
 def builds():
-    row = next(s for s in (PROFILE / "game.tsv").read_text().splitlines()
-               if s.startswith(f"build\tv524288\t{VERSION}\t"))
-    return dict((part.split("=") for part in row.split("\t")[3:]), rtld="b3a9ec8c848106ca724f7893825e387d")
+    row = next(s for s in (GAME / "game.tsv").read_text().splitlines()
+               if s.startswith(f"build\t{PACKAGE}\t{VERSION}\t"))
+    return dict((part.split("=") for part in row.split("\t")[3:]), rtld=LOCK["rtld"])
 
 
 def import_inputs(exefs, romfs, dlc, atlas, control):

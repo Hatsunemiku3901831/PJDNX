@@ -8,6 +8,7 @@ import sys
 from hashlib import sha256
 
 from .common import (
+    LOCK,
     MODULES,
     EXEFS,
     NX,
@@ -24,8 +25,7 @@ from .common import (
     validate_nx,
 )
 
-MAIN_SHA = "fd61b057421968e121cbf22801f1898e6599daea1f50db10601be8e8bf5682ce"
-BUILD = "e2c90615267660a5a9d164454fdc99ca1c348268000000000000000000000000"
+MAIN_SHA, BUILD = LOCK["main"], LOCK["build"]
 GATE = 18
 OUT = PRIVATE / "extension"
 # Offset, original word, PV register, destination pointer register, BL to registry.
@@ -94,7 +94,7 @@ def load_main():
     data = (EXEFS / "main").read_bytes()
     require(
         sha256(data).hexdigest() == MAIN_SHA and data[:4] == b"NSO0" and data[64:96].hex() == BUILD,
-        "expected JP main NSO v524288",
+        f"expected JP main NSO {VERSION}",
     )
     sys.path.insert(0, str(NX / "dm/tools"))
     try:

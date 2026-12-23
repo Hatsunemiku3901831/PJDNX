@@ -8,7 +8,7 @@ from .common import (
     NS,
     MAC_PIN,
     PRIVATE,
-    PROFILE,
+    GAME,
     ROLES,
     TITLE,
     VERSION,
@@ -43,7 +43,7 @@ def verify_objects(*, check_originals=True, revision=MAC_PIN):
     require(
         modules["nxnative"] == revision
         and modules["title"] == TITLE
-        and modules["profile"] == digest(PROFILE / "game.tsv"),
+        and modules["profile"] == digest(GAME / "game.tsv"),
         "profile changed",
     )
     for role in (*ROLES, "main.npdm"):

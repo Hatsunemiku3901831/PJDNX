@@ -19,21 +19,27 @@ INPUTS = PRIVATE / "inputs"
 # Historical probes alone still accept the old tree.
 NS = INPUTS / "NSPJDRE"
 NX = ROOT / "native/runtime"
-JP = PRIVATE / "jp108"
-LOCATOR = JP / "inputs.json"
-INDEX = JP / "pjd-content.index.json"
 MAC_PIN = "703b16ba735652f06755226043f0536a67afbe63"
 PIN = "77c6b875b1cc80837d0b0037dfac2903ef96f58a"  # Historical Windows reports only.
 TITLE = "0100F3100DA46000"
-VERSION = "1.0.8"
+PACKAGES = {"v524288": "1.0.8", "v589824": "1.0.9"}
+PACKAGE = os.environ.get("PJD_PACKAGE", "v524288")
+if PACKAGE not in PACKAGES:
+    raise SystemExit(f"PJD_PACKAGE={PACKAGE}，可选 {'、'.join(f'{k}（{v}）' for k, v in PACKAGES.items())}")
+VERSION = PACKAGES[PACKAGE]
+# 1.0.8 的产物留在 private/ 原位，1.0.9 的全部在 private/v589824/。
+WORK = PRIVATE if PACKAGE == "v524288" else PRIVATE / PACKAGE
+JP = WORK / ("jp" + VERSION.replace(".", ""))
+BUNDLE_PREFIX = f"local.pjdios.{JP.name}"
+LOCATOR = JP / "inputs.json"
+INDEX = JP / "pjd-content.index.json"
 LANGUAGE = "zh-Hans"
-PROFILE = ROOT / "profiles" / TITLE
+PROFILE = ROOT / "profiles" / TITLE  # 两版共用
+GAME = ROOT / "profiles" / PACKAGE / TITLE  # 这一版的
 MODULES = ("main", "subsdk0", "subsdk1", "subsdk2", "sdk")
 ROLES = ("rtld", *MODULES)
-DLC = tuple(f"{int(TITLE, 16) + 0x1000 + i:016X}" for i in (*range(1, 14), *range(16, 21), 23, 24))
 DEFAULT_MODS = INPUTS / "mods"
 STEAM = Path(os.environ.get("PJD_MODS", DEFAULT_MODS)).resolve()
-INDEX_HASH = "222ef61aa9c135ce0fbfa66509d5c7a5053788a57664768c3366d9f60eb13d32"
 
 
 def require(condition, error):
@@ -84,6 +90,9 @@ def read(path):
     )
 
 
+LOCK = read(GAME / "content-lock.json")
+INDEX_HASH = LOCK["index"]
+DLC = tuple(sorted(key.split("/")[1] for key in LOCK["mounts"] if key.startswith("dlc/")))
 PREFIXES = ("code/updated/exefs", "game/romfs", *(f"dlc/{key}/romfs" for key in DLC))
 
 
@@ -192,7 +201,7 @@ validate_mac_nx = validate_nx
 def runtime_id():
     """Identify the checked runtime and the adapters compiled alongside it."""
     validate_nx()
-    files = [NX / "ORIGIN.json", PROFILE / "game.tsv", PROFILE / "keyboard.tsv", PROFILE / "features.json"]
+    files = [NX / "ORIGIN.json", GAME / "game.tsv", PROFILE / "keyboard.tsv", PROFILE / "features.json"]
     files.extend(p for p in (ROOT / "features").rglob("*") if p.suffix in (".c", ".h", ".inc", ".json", ".py"))
     for folder in ("apple", "eden"):
         files.extend(p for p in (ROOT / "native" / folder).iterdir() if p.is_file() and not p.name.startswith("."))
@@ -208,7 +217,7 @@ def tool_env():
     }
     env.update(
         DM_GAME=TITLE,
-        DM_GAMES_DIR=str(PROFILE.parent),
+        DM_GAMES_DIR=str(GAME.parent),
         DM_GAMES_FIRST="1",
         DM_REWRITE_J="1",
         DM_PREWARM_UPLOAD_URL="",

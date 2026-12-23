@@ -8,14 +8,14 @@ import sys
 
 from . import features, lyric_hooks, nx, score_hooks
 from .common import (
-    MAC_PIN, MODULES, NX, PRIVATE, PROFILE, TITLE, digest, read, require, save, stage, tool_env,
+    GAME, MAC_PIN, MODULES, NX, TITLE, WORK, digest, read, require, save, stage, tool_env,
     validate_mac_nx,
 )
 from .embed import check_role, clang_path, sections
 
-ROOT = PRIVATE / "mac/arm"
-DEVICE = PRIVATE / "devmods/arm/device"
-LOCK_FILE = PROFILE / "arm-locks.json"
+ROOT = WORK / "mac/arm"
+DEVICE = WORK / "devmods/arm/device"
+LOCK_FILE = GAME / "arm-locks.json"
 LOCKS = read(LOCK_FILE)
 WIDE = ROOT / "ensemble-wide"
 TIMED = ROOT / "ensemble-timed"

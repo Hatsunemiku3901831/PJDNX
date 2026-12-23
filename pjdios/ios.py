@@ -13,15 +13,15 @@ from pathlib import Path
 
 from . import apple, cn_font, cover, eden_preset, embed, features, ios_pad, mac_arm, mac_session, metal
 from .common import (
-    LANGUAGE, MAC_PIN, MODULES, PRIVATE, PROFILE, ROOT, TITLE, VERSION,
+    BUNDLE_PREFIX, GAME, LANGUAGE, LOCK, MAC_PIN, MODULES, ROOT, TITLE, VERSION, WORK,
     digest, inventory, read, require, runtime_id, save, stage, tool_env, validate_mac_nx,
 )
 from .fixed import fingerprint, record, validate_output
 from .mac_product import PRODUCTS, expected, prepare
 from .mac_inputs import AOC, IMAGE_INDEX, ROM, clone, export_nx, images, prepare_images
 
-OUT = PRIVATE / "mac/ios"
-DIVA = "歌姬计划"
+OUT = WORK / "mac/ios"
+DIVA = LOCK["app"]
 GRAPHICS = metal.ROOT / "result"
 
 
@@ -29,7 +29,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=["inputs", "prepare", "build", "sign", "verify", "ipa"])
     parser.add_argument("--variant", choices=PRODUCTS, default="baseline")
-    parser.add_argument("--prefix", default="local.pjdios.jp108")
+    parser.add_argument("--prefix", default=BUNDLE_PREFIX)
     parser.add_argument("--team", default=os.getenv("PJD_TEAM"))
     parser.add_argument("--provision", action="store_true", help="authorize Xcode provisioning updates")
     parser.add_argument("--device", help="target UDID for provisioning or signature verification")
@@ -157,7 +157,7 @@ def validate_artifacts(arm, variant, *, expansion=None):
             gfx["stages"] == {"vs": 404, "ps": 404}, "wrong Metal build")
     for rel, sha in gfx["sha256"].items():
         require(digest(GRAPHICS / rel) == sha, f"changed Metal artifact: {rel}")
-    require(gfx["sha256"][TITLE + "/game.tsv"] == digest(PROFILE / "game.tsv"), "wrong profile")
+    require(gfx["sha256"][TITLE + "/game.tsv"] == digest(GAME / "game.tsv"), "wrong profile")
     return dict(upstream=MAC_PIN, runtime=runtime_id(), object=report["object"], shader=gfx["sha256"][f"ios/b-{metal.CHAIN}.img"],
                 manifest=expansion.manifest if expansion else expected(variant),
                 imageIndex=IMAGE_INDEX, chain=metal.CHAIN)

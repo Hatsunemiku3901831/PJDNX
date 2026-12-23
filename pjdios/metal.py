@@ -10,12 +10,12 @@ from hashlib import sha256
 
 from . import nx
 from .common import (
-    MAC_PIN, NX, PRIVATE, PROFILE, TITLE, digest, read, require, save, stage, tool_env,
+    GAME, MAC_PIN, NX, TITLE, WORK, digest, read, require, save, stage, tool_env,
     validate_mac_nx,
 )
 from .shader_probe import INPUTS, checked_inputs, records
 
-ROOT = PRIVATE / "mac/graphics"
+ROOT = WORK / "mac/graphics"
 TOOLS = NX / "dm/gfx/tools"
 CHAIN = "52ce8b6964cb"
 PAIR_TABLES = {
@@ -86,7 +86,7 @@ def resplit():
             *(out / "tables" / name for name in nx.TABLES),
             json.dumps([str(nx.AOC[key]) for key in nx.DLC]),
         ]
-        env = environment(out) | {"DM_GAMES_DIR": str(PROFILE.parent)}
+        env = environment(out) | {"DM_GAMES_DIR": str(GAME.parent)}
         log = ROOT / "split.log"
         with log.open("w") as stream:
             status = subprocess.run(cmd, cwd=out, env=env, stdout=stream, stderr=subprocess.STDOUT)
@@ -105,7 +105,7 @@ def resplit():
 def build(out, jobs, sources):
     profile = out / TITLE
     profile.mkdir()
-    shutil.copyfile(PROFILE / "game.tsv", profile / "game.tsv")
+    shutil.copyfile(GAME / "game.tsv", profile / "game.tsv")
     tables = {k.removeprefix("tables/"): v for k, v in INPUTS.items() if k.startswith("tables/")}
     for name, expected in (PAIR_TABLES | tables).items():
         shutil.copyfile(ROOT / "split/tables" / name, profile / name)
@@ -162,7 +162,7 @@ def inspect(out, jobs, sources):
     mac = out / "mac" / f"b-{CHAIN}.img"
     ios = out / "ios" / mac.name
     profile = out / TITLE
-    require((profile / "game.tsv").read_bytes() == (PROFILE / "game.tsv").read_bytes(),
+    require((profile / "game.tsv").read_bytes() == (GAME / "game.tsv").read_bytes(),
             "stale game profile")
     results = json.loads((shader_lib.view(mac) / "_b_build.json").read_text())
     require(Counter(row["key"] for row in results if row["st"] == "ok") == Counter(jobs.keys()),

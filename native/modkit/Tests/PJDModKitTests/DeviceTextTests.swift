@@ -40,7 +40,7 @@ struct DeviceTextTests {
         #expect(DeviceText.delete == "删除")
         #expect(DeviceText.keepScores == "已有的成绩会保留。")
         #expect(DeviceText.cancel == "取消")
-        #expect(DeviceText.empty == "还没有导入 MOD。\n在“文件”App 里长按压缩包，选“分享”，再选“歌姬计划”；或者把压缩包放进“MOD 导入”文件夹。")
+        #expect(DeviceText.empty("歌姬计划") == "还没有导入 MOD。\n在“文件”App 里长按压缩包，选“分享”，再选“歌姬计划”；或者把压缩包放进“MOD 导入”文件夹。")
         #expect(DeviceText.apply == "应用更改")
         #expect(DeviceText.unchanged == "没有未应用的更改")
     }

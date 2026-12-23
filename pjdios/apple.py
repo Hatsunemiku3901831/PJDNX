@@ -9,14 +9,14 @@ import sys
 import tarfile
 from pathlib import Path
 
-from .common import (DLC, INDEX, INDEX_HASH, MODULES, JP, NX, MAC_PIN, PRIVATE, PROFILE, ROOT, TITLE,
+from .common import (DLC, GAME, INDEX, INDEX_HASH, LOCK, MODULES, JP, NX, MAC_PIN, PRIVATE, ROOT, TITLE,
                      digest, inventory, read, require, save, stage, validate_nx)
 from .fixed import BUILD, fingerprint, payload_files, record, validate_output
 
 KIT = PRIVATE / "apple/PJDIOS"
 CONTROLS = {
-    "control.nacp": ("control.nacp", "10e57ccd422670976e205d88ea87e032971352136160fb3feec807e041c46b42"),
-    "icon_Japanese.dat": ("icon.jpg", "53ed3434cbb351d25af6f584fd1310376a5db6f10997dc582ac9487dbc2b7320"),
+    "control.nacp": ("control.nacp", LOCK["pieces"]["control.nacp"]),
+    "icon_Japanese.dat": ("icon.jpg", LOCK["pieces"]["icon.jpg"]),
 }
 IOS = "dm/ios/Sources/"
 
@@ -68,7 +68,7 @@ def devmods_project(text, *, package, base):
 def host_changes():
     """Only per-workspace inputs. Fixed host adaptations live in native/runtime."""
     files = {IOS + "PJDA1.m": (ROOT / "native/apple/PJDA1.m").read_text()}
-    files["dm/games/" + TITLE + "/game.tsv"] = (PROFILE / "game.tsv").read_text("utf-8")
+    files["dm/games/" + TITLE + "/game.tsv"] = (GAME / "game.tsv").read_text("utf-8")
     files["dm/games/" + TITLE + "/pso_manifest.tsv"] = "# No device prewarm recording yet.\n"
     return files
 
@@ -182,7 +182,7 @@ def export(out):
         doc = validate_output(source)
         require(doc["purpose"] == ("baseline" if name == "baseline" else "static-cover-test"),
                 f"unexpected purpose: {name}")
-        require(doc["profile"] == digest(PROFILE / "game.tsv"), f"stale profile: {name}")
+        require(doc["profile"] == digest(GAME / "game.tsv"), f"stale profile: {name}")
         shutil.copytree(source, out / "variants" / name / "MOD")
         variants[name] = {"manifest": digest(source / "manifest.json"), "purpose": doc["purpose"]}
     variants["scores"] = scores_variant(out)

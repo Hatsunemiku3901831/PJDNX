@@ -4,11 +4,11 @@ import shutil
 import subprocess
 
 from . import apple
-from .common import DLC, INDEX, INDEX_HASH, NX, PRIVATE, TITLE, digest, read, require, stage
+from .common import DLC, INDEX, INDEX_HASH, JP, LOCK, NX, PACKAGE, TITLE, WORK, digest, read, require, stage
 
-IMAGE_ROOT = PRIVATE / "nx/images"
-IMAGE_INDEX = "a6b12b4bb8aa7560a7c1c758a33d414280e9a2fbad4acf3608b900466308764d"
-ROM = "extract/v524288/RomFS.img"
+IMAGE_ROOT = WORK / "nx/images"
+IMAGE_INDEX = LOCK["images"]
+ROM = f"extract/{PACKAGE}/RomFS.img"
 AOC = tuple(f"{int(k, 16) - int(TITLE, 16) - 0x1000}.img" for k in DLC)
 
 
@@ -42,6 +42,6 @@ def prepare_images(destination):
             require(target.stat().st_size == row["bytes"] and digest(target) == row["sha256"],
                     f"image differs from JP readback: {rel}")
         for name, expected in apple.CONTROLS.values():
-            source = PRIVATE / "jp108" / name
+            source = JP / name
             require(digest(source) == expected, f"unexpected JP control file: {name}")
-            clone(source, data / "extract/v524288" / name)
+            clone(source, data / "extract" / PACKAGE / name)

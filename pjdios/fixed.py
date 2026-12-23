@@ -9,9 +9,10 @@ from .common import (
     INDEX,
     ROMFS as ROM, AOC,
     PRIVATE,
-    PROFILE,
+    GAME,
     TITLE,
     VERSION,
+    WORK,
     canonical,
     digest,
     inventory,
@@ -20,7 +21,7 @@ from .common import (
 )
 
 MOD = PRIVATE / "MOD"
-BUILD = PRIVATE / "products"
+BUILD = WORK / "products"
 TARGET = {"title": TITLE, "version": VERSION}
 ALLOWED = {
     "charts": (".dsc", 2**21),
@@ -87,7 +88,7 @@ def merge_inputs():
     from .common import JP
 
     return dict(rom=str(ROM), dlc={k: str(path) for k, path in AOC.items()}, jp=str(JP),
-                index=str(INDEX), profile=str(PROFILE / "game.tsv"),
+                index=str(INDEX), profile=str(GAME / "game.tsv"),
                 modules=str(module_assets.READY), preset=str(eden_preset.OUTPUT))
 
 

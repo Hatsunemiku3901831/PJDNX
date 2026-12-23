@@ -24,7 +24,7 @@ Apple Silicon 上使用 Xcode（含 Swift）、iPhoneOS SDK、Metal Toolchain（
 .venv/bin/python -B tools/build_edan.py --check-inputs
 ```
 
-明文目录只读，拒绝符号链接和额外文件，包括 Finder 生成的隐藏文件。导入器按[挂载锁](../../profiles/0100F3100DA46000/content-lock.json)核对每个挂载的文件数、总大小及按相对路径小写排序的规范清单摘要，再核对各角色 build ID 和完整索引。未知挂载、缺件和冲突会停止导入。三份自备件的 SHA-256 如下。
+明文目录只读，拒绝符号链接和额外文件，包括 Finder 生成的隐藏文件。导入器按[挂载锁](../../profiles/v524288/0100F3100DA46000/content-lock.json)核对每个挂载的文件数、总大小及按相对路径小写排序的规范清单摘要，再核对各角色 build ID 和完整索引。未知挂载、缺件和冲突会停止导入。三份自备件的 SHA-256 如下。
 
 | 文件 | SHA-256 |
 | --- | --- |
@@ -54,7 +54,7 @@ Apple Silicon 上使用 Xcode（含 Swift）、iPhoneOS SDK、Metal Toolchain（
 
 | 类别 | 路径 |
 | --- | --- |
-| 构建与扩展 | [inputs.py](../../pjdios/inputs.py) · [import_inputs.py](../../tools/import_inputs.py) · [content-lock.json](../../profiles/0100F3100DA46000/content-lock.json) · [test_inputs.py](../../tests/test_inputs.py) |
+| 构建与扩展 | [inputs.py](../../pjdios/inputs.py) · [import_inputs.py](../../tools/import_inputs.py) · [content-lock.json](../../profiles/v524288/0100F3100DA46000/content-lock.json) · [test_inputs.py](../../tests/test_inputs.py) |
 | 代码 | [common.py](../../pjdios/common.py) · [copied_check.py](../../pjdios/copied_check.py) · [transfer.py](../../pjdios/transfer.py) |
 | 测试 | [test_transfer.py](../../tests/test_transfer.py) |
 | 工具 | [check_index.py](../../tools/check_index.py) · [verify_transfer.py](../../tools/verify_transfer.py) · [rehearse_transfer.py](../../tools/rehearse_transfer.py) · [Windows.ps1](../../tools/Windows.ps1) · [requirements-macos.txt](../../tools/requirements-macos.txt) |

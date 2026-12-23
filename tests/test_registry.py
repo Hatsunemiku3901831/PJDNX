@@ -4,7 +4,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from pjdios import features, mac_arm
-from pjdios.common import save
+from pjdios.common import TITLE, VERSION, save
 
 
 class RegistryTests(unittest.TestCase):
@@ -14,7 +14,7 @@ class RegistryTests(unittest.TestCase):
     def add(self, key, **overrides):
         folder = self.root / key
         folder.mkdir()
-        doc = dict(id=key, name=key, version="1", kind="function", target=features.TARGET,
+        doc = dict(id=key, name=key, version="1", kind="function", target=dict(title=TITLE, versions=[VERSION]),
                    provides={}, replaces=[], requires=[], conflicts=[], gates=[], params={}, sources={}, env={})
         save(folder / "feature.json", doc | overrides)
         return folder
@@ -80,8 +80,8 @@ def check(app, ctx):
             self.registry()
 
     def test_wrong_build(self):
-        self.add("one", target=features.TARGET | {"builds": {}})
-        with self.assertRaisesRegex(ValueError, "build ID"):
+        self.add("one", target=dict(title=TITLE, versions=[]))
+        with self.assertRaisesRegex(ValueError, "不支持"):
             self.registry()
 
     def test_dml_diagnostics(self):

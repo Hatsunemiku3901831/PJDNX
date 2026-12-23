@@ -13,7 +13,7 @@ from collections import Counter, defaultdict
 from hashlib import file_digest, sha256
 from pathlib import Path, PurePosixPath
 
-from .common import INDEX, NS, ROOT, STEAM
+from .common import DLC, INDEX, NS, ROOT, STEAM, TITLE, VERSION
 
 REPORT_ROOT = ROOT / "private/eden"
 PV_DB = "rom/mod_pv_db.txt"
@@ -135,12 +135,11 @@ def target_catalog(target_root: Path, index: Path) -> tuple[dict, dict, dict]:
     document = json.loads(blob)
     dlc = document["dlc"]
     if (
-        document["titleId"] != "0100F3100DA46000"
-        or document["gameVersion"] != "1.0.8"
-        or len(dlc) != 20
-        or len(set(dlc)) != 20
+        document["titleId"] != TITLE
+        or document["gameVersion"] != VERSION
+        or sorted(dlc) != list(DLC)
     ):
-        raise ValueError(f"unexpected JP 1.0.8 + 20 DLC identity in {index}")
+        raise ValueError(f"unexpected JP {VERSION} + {len(DLC)} DLC identity in {index}")
     target_ids: dict[int, list] = defaultdict(list)
     target_names: dict[str, list] = defaultdict(list)
     verified = []

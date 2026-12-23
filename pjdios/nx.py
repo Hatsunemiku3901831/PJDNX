@@ -18,8 +18,10 @@ from .common import (
     AOC, EXEFS as EXE, ROMFS as ROM, MOUNTS, source, NS,
     NX,
     MAC_PIN,
-    PRIVATE,
-    PROFILE,
+    GAME,
+    LOCK,
+    PACKAGE,
+    WORK,
     ROLES,
     TITLE,
     VERSION,
@@ -33,7 +35,7 @@ from .common import (
     validate_nx,
 )
 
-OUT = PRIVATE / "nx"
+OUT = WORK / "nx"
 TABLES = ("shader_map.tsv", "shader_facts.tsv", "shader_pairs.tsv", "pso_pairs.tsv")
 REPORT = "fb4f78849612090606a440773586995ac2cc4742626071d0f26a7345822ff196"
 
@@ -47,16 +49,16 @@ def setup(*, validator=validate_nx, output=OUT, revision=MAC_PIN):
     import game
     import npdm
 
-    profile = game.Game(PROFILE)
+    profile = game.Game(GAME)
     require(
         profile.title_id == int(TITLE, 16) == npdm.program_id((EXE / "main.npdm").read_bytes()),
         "JP NPDM or profile mismatch",
     )
     require(
-        profile.words("modules") == list(MODULES) and profile.get("package") == "v524288",
+        profile.words("modules") == list(MODULES) and profile.get("package") == PACKAGE,
         "profile module roles/version changed",
     )
-    require(digest(INDEX) == INDEX_HASH, "unexpected content index, need the frozen JP 1.0.8 index")
+    require(digest(INDEX) == INDEX_HASH, f"unexpected content index, need the frozen JP {VERSION} index")
     doc = read(INDEX)
     require(
         doc["titleId"] == TITLE and doc["gameVersion"] == VERSION and sorted(doc["dlc"]) == list(DLC),
@@ -65,7 +67,7 @@ def setup(*, validator=validate_nx, output=OUT, revision=MAC_PIN):
     index = {f["path"]: (f["bytes"], f["sha256"]) for f in doc["files"]}
     require(len(index) == len(doc["files"]), "duplicate content path")
     require(set(inventory(EXE)) == {*ROLES, "main.npdm"}, "unexpected ExeFS files")
-    builds = profile.builds()["v524288"]
+    builds = profile.builds()[PACKAGE]
     require(builds["display"] == VERSION, "display version mismatch")
     metadata = {}
     for role in (*ROLES, "main.npdm"):
@@ -77,7 +79,7 @@ def setup(*, validator=validate_nx, output=OUT, revision=MAC_PIN):
         if role == "main.npdm":
             continue
         bid = header[64:80].hex()
-        expected = "b3a9ec8c848106ca724f7893825e387d" if role == "rtld" else builds[role]
+        expected = LOCK["rtld"] if role == "rtld" else builds[role]
         require(header[:4] == b"NSO0" and bid == expected, f"build ID: {role}")
         metadata[role] = dict(
             sha256=sha,
@@ -88,7 +90,7 @@ def setup(*, validator=validate_nx, output=OUT, revision=MAC_PIN):
         )
     save(
         output / "modules.json",
-        dict(nxnative=revision, title=TITLE, modules=metadata, profile=digest(PROFILE / "game.tsv")),
+        dict(nxnative=revision, title=TITLE, modules=metadata, profile=digest(GAME / "game.tsv")),
     )
     return index
 
@@ -179,7 +181,7 @@ def images(index):
 
     check_paths(index)
     with stage(OUT / "images") as work:
-        root = work / "extract/v524288"
+        root = work / "extract" / PACKAGE
         shutil.copytree(EXE, root / "ExeFS")
         (work / "aoc").mkdir()
         mounts = [("game/romfs/", ROM, root / "RomFS.img")] + [
@@ -246,7 +248,7 @@ def main():
     parser.add_argument("stages", nargs="+", choices=actions)
     args = parser.parse_args()
     # An Apple image refresh must not relabel the archived Windows rewrite.
-    index = setup(output=PRIVATE / "mac/images" if args.stages == ["images"] else OUT)
+    index = setup(output=WORK / "mac/images" if args.stages == ["images"] else OUT)
     for name in args.stages:
         print(f"== {name} ==", flush=True)
         actions[name](index)

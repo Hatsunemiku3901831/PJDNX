@@ -98,8 +98,8 @@ def code_units():
     units = {p for p in (ROOT / "pjdios").glob("*.py") if p.name != "__init__.py"}
     units.update((ROOT / "tests").glob("test_*.py"))
     units.update((ROOT / "tests").glob("*.cjs"))
-    units.update((ROOT / "profiles").glob("*/*.tsv"))
-    units.update((ROOT / "profiles").glob("*/*.json"))
+    for pattern in ("*/*.tsv", "*/*.json", "*/*/*.tsv", "*/*/*.json"):
+        units.update((ROOT / "profiles").glob(pattern))
     units.update(p for p in visible(ROOT / "tools") if not p.name.startswith("_"))
     for folder in ("pjdios", "native", "tests", "features"):
         for entry in visible(ROOT / folder):

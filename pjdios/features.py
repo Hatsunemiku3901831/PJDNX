@@ -8,9 +8,7 @@ from pathlib import Path
 
 from . import modkit
 from .common import PROFILE, ROOT, TITLE, VERSION, canonical, read, require
-from .inputs import builds
 
-TARGET = dict(title=TITLE, version=VERSION, builds=builds())
 INTERFACES = {"cuts", "observers", "host_sources", "content", "check"}
 PLAY = dict(mode="standard", judgment="unchanged", autoplay=False)
 
@@ -34,7 +32,7 @@ def discover(folder):
                 and doc["kind"] in ("host", "function", "content")
                 and all(isinstance(doc[k], str) and doc[k] for k in ("version", "name")),
                 f"{path}: invalid feature identity")
-        require(doc["target"] == TARGET, f"{key}: JP target/build ID mismatch")
+        require(doc["target"]["title"] == TITLE and VERSION in doc["target"]["versions"], f"{key}: 不支持 JP {VERSION}")
         require(all(isinstance(doc[k], dict) for k in ("params", "env", "sources", "provides"))
                 and all(isinstance(doc[k], list) and all(isinstance(v, str) for v in doc[k])
                         for k in ("requires", "conflicts", "replaces"))

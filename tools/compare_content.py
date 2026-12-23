@@ -14,12 +14,12 @@ from tempfile import TemporaryDirectory
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from pjdios import cn_art, cn_font, cover, device, eden_preset, ios, modkit, song_import
-from pjdios.common import PRIVATE, canonical, digest, inventory, read, require
+from pjdios.common import PRIVATE, WORK, canonical, digest, inventory, read, require
 from pjdios.media import FFMPEG, FFPROBE
 from tools import build_edan
 
 INPUTS = PRIVATE / "devmods/inputs"
-RUNS = PRIVATE / "devmods/runs"
+RUNS = WORK / "devmods/runs"
 ROOTS = {"eden144": "preset/MOD", **{key: f"{key}/content" for key in ("dingzhen", "doatz", "both", "jp")}}
 
 

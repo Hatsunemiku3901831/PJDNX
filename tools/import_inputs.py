@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""从只读的 JP 1.0.8 明文、20 个 DLC 和三份自备件生成本机定位文件与索引。"""
+"""从只读的 JP 明文、这一版的全部 DLC 和三份自备件生成本机定位文件与索引。"""
 import argparse
 import sys
 from pathlib import Path

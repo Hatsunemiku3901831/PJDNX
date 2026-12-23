@@ -4,7 +4,7 @@ from pathlib import Path
 import plistlib
 import subprocess
 
-from pjdios import features, ios, mac_session
+from pjdios import features, ios, mac_run, mac_session, score_hooks
 from pjdios.common import digest, read
 from pjdios.embed import sections
 
@@ -48,11 +48,11 @@ assert features.PRESENTATION.keys() <= set(values["DM_ENV_FILE_KEYS"].split())
 assert all(values[key] == str(value) for key, value in features.PRESENTATION.items())
 assert values['PJD_OBJECT'] == hashlib.sha256(obj.read_bytes()).hexdigest()
 assert values['PJD_MANIFEST'] == hashlib.sha256((app / 'MOD/manifest.json').read_bytes()).hexdigest()
-assert values['PJD_MAIN_BUILD'] == 'e2c90615267660a5a9d164454fdc99ca1c348268' + '00' * 12
+assert values['PJD_MAIN_BUILD'] == score_hooks.BUILD
 assert values['DM_LANG'] == 'zh-Hans' and values['DM_NETWORK'] == 'off'
 assert values['DM_ROMFS_OVERLAY'] == str(app / 'MOD/romfs')
 assert values['DM_AOC_DIR'] == str(app / 'aoc')
-assert values['PJD_EXTENSION_DB'] == str(work / 'home/Library/Application Support/JP108-user1-records.sqlite3')
+assert values['PJD_EXTENSION_DB'] == str(work / 'home/Library/Application Support' / mac_run.DATABASE)
 print('all checks passed')
 negative = work / 'negative'
 negative.mkdir(exist_ok=True)

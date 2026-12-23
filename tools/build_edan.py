@@ -2,7 +2,6 @@
 """从 MODS 合并普通歌曲，构建并签名 EDAN iOS 安装包。"""
 
 import argparse
-import hashlib
 import os
 from pathlib import Path
 import plistlib
@@ -12,7 +11,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from zipfile import BadZipFile, ZipFile
+from zipfile import BadZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
 VENV = ROOT / ".venv"
@@ -27,15 +26,14 @@ sys.path.insert(0, str(ROOT))
 # Finder and IDE run configurations may not inherit the interactive shell PATH.
 os.environ["PATH"] = os.pathsep.join([os.environ.get("PATH", ""), "/opt/homebrew/bin", "/usr/local/bin"])
 from pjdios import apple, cover, inputs, binding, device, edan_mods, eden_preset, features, ios, mac_arm, mac_product, mac_session
-from pjdios.common import INDEX, INDEX_HASH, JP, LOCATOR, MOUNTS, PRIVATE, digest, inventory, read, require, save, stage, validate_mac_nx
+from pjdios.common import (BUNDLE_PREFIX, DLC, INDEX, INDEX_HASH, JP, LOCATOR, MOUNTS, PRIVATE, VERSION, WORK, digest,
+                           read, require, save, stage, validate_mac_nx)
 from pjdios.mac_inputs import clone
-from tools.mac_build import ipa
 
 WORKSPACES = {"jp": "jp-mods", "eden144": "edan-mods"}
 DEFAULT_MODS = ROOT / "MODS"
 APP = Path("derived/Build/Products/Release-iphoneos/DmIOS.app")
 BUNDLES = {"jp": "jpmods", "eden144": "ensemble", "diva": "diva"}
-ARCHIVE = "PJDIOS-EDAN-MODS.ipa"
 
 
 def main():
@@ -51,17 +49,18 @@ def main():
     mode.add_argument("--content-only", action="store_true", help="只生成并校验 MOD，不编译、签名或打包")
     mode.add_argument("--prepare-only", action="store_true", help="合并并生成 Xcode 工程，不签名或打包")
     mode.add_argument("--compile-only", action="store_true", help="编译并回读，不签名或打包")
-    parser.add_argument("--bundle-prefix", default=os.environ.get("PJD_BUNDLE_PREFIX", "local.pjdios.jp108"))
+    parser.add_argument("--bundle-prefix", default=os.environ.get("PJD_BUNDLE_PREFIX", BUNDLE_PREFIX))
     parser.add_argument("--team", default=os.environ.get("PJD_TEAM"), help="覆盖本机已有的 EDAN 开发团队")
     parser.add_argument("--provision", action="store_true", help="允许 Xcode 更新开发描述文件")
     args = parser.parse_args()
+    print(f"JP {VERSION}", flush=True)
     subprocess.run(["swift", "build", "--package-path", "native/modkit", "-c", "release"], cwd=ROOT, check=True)
     validate_mac_nx()
     require(not args.rebuild or not (args.plan or args.check_inputs or args.content_only),
             "--rebuild 不能与预检、计划或仅生成内容同时使用")
     diva = args.preset == "diva"
     require(not (diva and args.plan), "diva 没有曲目计划")
-    work = PRIVATE / "devmods/ios/diva" if diva else ios.OUT / WORKSPACES[args.preset]
+    work = WORK / "devmods/ios/diva" if diva else ios.OUT / WORKSPACES[args.preset]
     require(re.fullmatch(r"[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*", args.bundle_prefix), "无效的应用标识前缀")
     bundle = args.bundle_prefix + "." + BUNDLES[args.preset]
     if args.check_inputs or args.rebuild:
@@ -104,7 +103,7 @@ def main():
                 print(f"曲目计划 {work / 'plan.json'}")
                 return
             registry = features.REGISTRIES[plan["spriteSetBits"]]
-        team = None if args.prepare_only or args.content_only or args.compile_only else _team(args.team, work, diva)
+        team = None if args.prepare_only or args.content_only or args.compile_only else _team(args.team, work)
         if args.rebuild:
             if diva:
                 options_arm = ("mac_arm", "--device")
@@ -136,8 +135,8 @@ def main():
     device_file = PRIVATE / "mac/logs/ipad.json"
     udid = read(device_file)["result"]["hardwareProperties"]["udid"] if device_file.is_file() else None
     ios.verify_build(work, work / APP, arm, "ensemble", bundle, proof, True, udid, devmods=diva)
-    archive = _publish(work, diva)
-    print(f"已完成 {work / 'release' / archive}", flush=True)
+    _publish(work, diva)
+    print(f"已完成 {work / 'release' / APP.name}", flush=True)
 
 
 def publish_content(work, expansion):
@@ -167,7 +166,7 @@ def check_inputs(preset, mods):
     if sys.version_info[:2] != (3, 12):
         missing.append("请用 Python 3.12 重建 .venv")
     if not MOUNTS:
-        missing.append(f"{LOCATOR}，用 tools/import_inputs.py 导入 JP 1.0.8 RomFS、ExeFS 和 20 个 DLC")
+        missing.append(f"{LOCATOR}，用 tools/import_inputs.py 导入 JP {VERSION} RomFS、ExeFS 和 {len(DLC)} 个 DLC")
     missing.extend(f"{key} → {folder}，请重新定位明文" for key, folder in MOUNTS.items() if not folder.is_dir())
     for name, (target, sha) in {**apple.CONTROLS, "spr_sel_pvtmb.bin": ("spr_sel_pvtmb.bin", cover.TMB_SHA)}.items():
         path = JP / target
@@ -197,13 +196,10 @@ def check_inputs(preset, mods):
     print(f"仓内运行层和 {preset} 基础输入路径检查通过。曲包内容、签名另验。")
 
 
-def _team(requested, work, diva):
+def _team(requested, work):
     if not requested:
         # Read the existing team locally without placing an identifier in the repo.
-        apps = [work / APP, ios.OUT / "ensemble" / APP]
-        if diva:
-            apps.append(ios.OUT / WORKSPACES["eden144"] / APP)
-        for app in apps:
+        for app in (work / "release" / APP.name, PRIVATE / "mac/ios" / WORKSPACES["eden144"] / APP):
             profile = app / "embedded.mobileprovision"
             if profile.is_file():
                 raw = subprocess.check_output(["security", "cms", "-D", "-i", profile], stderr=subprocess.DEVNULL)
@@ -215,32 +211,17 @@ def _team(requested, work, diva):
 
 
 def _publish(work, diva):
-    app = work / APP
-    print("正在写入 IPA 并校验全部文件，原安装包在校验通过前保持不变。", flush=True)
     with stage(work / "release") as out:
-        archive = out / ("PJDIOS-DIVA.ipa" if diva else ARCHIVE)
-        sha = ipa(app, archive)
-        prefix = "Payload/DmIOS.app/"
-        with ZipFile(archive) as z:
-            members = {prefix + name: (app / name).stat().st_size for name in inventory(app)}
-            require(len(members) == len(z.infolist()) and
-                    members == {i.filename: i.file_size for i in z.infolist()}, "IPA 文件清单不一致")
-            for name in ("DmIOS", "embedded.mobileprovision", "Info.plist", "MOD/manifest.json"):
-                with z.open(prefix + name) as f:
-                    require(hashlib.file_digest(f, "sha256").hexdigest() == digest(app / name),
-                            f"IPA 成员回读不符 {name}")
+        clone(work / APP, out / APP.name)  # an APFS clone: the next compile rewrites derived/, not this one
         shutil.copyfile(work / "verified.json", out / "verified.json")
         if not diva:
             for name in ("plan.json", "selection.json"):
                 shutil.copyfile(work / name, out / name)
-            shutil.copyfile(app / "MOD/catalog/songs.json", out / "songs.json")
-        save(out / "package.json", dict(ipa=archive.name, sha256=sha, bytes=archive.stat().st_size,
-                                        files=len(members), manifest=digest(app / "MOD/manifest.json")))
-    return archive.name
+            shutil.copyfile(work / APP / "MOD/catalog/songs.json", out / "songs.json")
 
 
 if __name__ == "__main__":
     try:
         main()
     except (ValueError, OSError, BadZipFile, KeyError, TypeError, RuntimeError, subprocess.CalledProcessError) as error:
-        raise SystemExit(f"构建已停止，未替换上次成功的 IPA。\n{error}") from error
+        raise SystemExit(f"构建已停止，未替换上次成功的应用。\n{error}") from error

@@ -4,14 +4,14 @@ import csv
 from pathlib import Path
 
 from . import fixed, modkit
-from .common import PRIVATE, PROFILE, stage
+from .common import LOCK, PROFILE, WORK, stage
 from .module_ids import TRIO_LOCK
 
-OUTPUT = PRIVATE / "mac/presets/eden144/MOD"
+OUTPUT = WORK / "mac/presets/eden144/MOD"
 MODULES = TRIO_LOCK
 PARENT = "657d2003a0ae9080c5334f5a550a62519f4a1b98c6717ba88ddc066f62253ccc"
 VOICES = "b2f735cbc6bf0d84b47040f5793a40974b4574bc959644a772538632035b5608"
-MANIFEST = "a5064c0ed0504e514090f70a03c89330d2895b96534e838b9a61bd3e97cad206"
+MANIFEST = LOCK["products"]["eden144"]
 
 
 def prepare() -> Path:

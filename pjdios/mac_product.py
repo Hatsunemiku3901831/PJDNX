@@ -5,14 +5,14 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from . import cn_font, cover, eden_preset, modkit
-from .common import PRIVATE, digest, stage
+from .common import LOCK, WORK, digest, stage
 from .fixed import BUILD, LONG_LYRIC, merge_inputs, record
 
-OUT = PRIVATE / "mac/products"
+OUT = WORK / "mac/products"
 # Each parent was read back against the JP base, independently of the current work tree.
 PRODUCTS = {
-    "baseline": ("初音未来 原版", 0, "d131b39e8245e661f5265079b0eb4c69347de9bb0ecd59e967330d7fe22f8898"),
-    "selected": ("初音未来 双曲", 2, "aa265225d219629eac2cdcd301fec05bed1ba91ce1accaeee7d9e093171fd420"),
+    "baseline": ("初音未来 原版", 0, LOCK["products"]["baseline"]),
+    "selected": ("初音未来 双曲", 2, LOCK["products"]["selected"]),
     "ensemble": ("初音未来 EDAN", 144, eden_preset.MANIFEST),
 }
 

@@ -8,9 +8,9 @@ import struct
 from pathlib import Path
 
 from . import binding, score_backup
-from .common import PRIVATE
+from .common import WORK, read
 
-RUN = PRIVATE / 'mac/run'
+RUN = WORK / 'mac/run'
 STRIDE = 0x11f4
 
 
@@ -78,7 +78,8 @@ def main():
     parser.add_argument('after', nargs='?', type=Path)
     args = parser.parse_args()
     try:
-        _, _, rules, _, songs = binding.catalog()
+        env = read(args.boot / 'env.json')
+        _, songs, rules = binding.deployment_catalog(Path(env['DM_ROMFS_OVERLAY']).parent, env['PJD_MANIFEST'])
         first = inspect(args.boot, songs, rules)
         second = inspect(args.after, songs, rules) if args.after else None
         print(json.dumps(report(first, second), ensure_ascii=False, indent=2))

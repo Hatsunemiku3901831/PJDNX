@@ -11,13 +11,13 @@ from .mac_inputs import images, prepare_images, export_nx, ROM
 from .metal import CHAIN
 from .mac_product import EdanExpansion, PRODUCTS, prepare, expected
 from .mac_session import check_rewrite, measured_build, rewrite, session_sources
-from .common import (LANGUAGE, MAC_PIN, MODULES, PRIVATE, PROFILE, TITLE, digest, read,
+from .common import (GAME, LANGUAGE, MAC_PIN, MODULES, TITLE, WORK, digest, read,
                      require, runtime_id, save, stage, validate_mac_nx)
 
-RUN = PRIVATE / "mac/run"
-DIVA = PRIVATE / "devmods/mac"
+RUN = WORK / "mac/run"
+DIVA = WORK / "devmods/mac"
 DATABASE = "JP108-user1-records.sqlite3"
-GFX = PRIVATE / "mac/graphics/result"
+GFX = WORK / "mac/graphics/result"
 LIB = f"mac/b-{CHAIN}.img"
 LAYERS = dict(resources="PJD_DEVICE_RESOURCES", costumes="PJD_DEVICE_COSTUMES", layer="PJD_DEVICE_LAYER")
 
@@ -89,7 +89,7 @@ def verified_inputs(graphics, arm, variant):
             "wrong Metal build")
     for name in (LIB, f"{TITLE}/shader_map.tsv", f"{TITLE}/c1_full.tsv", f"{TITLE}/cb_extent.tsv"):
         require(digest(graphics / name) == gfx["sha256"][name], f"changed Metal input: {name}")
-    profile = (PROFILE / "game.tsv").read_text()
+    profile = (GAME / "game.tsv").read_text()
     require(profile == (graphics / TITLE / "game.tsv").read_text(), "different graphics profile")
     for mod in MODULES:
         build_id = (arm / f"{mod}.fixups.tsv").read_text().split("# BUILD_ID\t")[1].splitlines()[0]
@@ -134,7 +134,7 @@ def build(variant, expansion=None):
             makefile.write_text(apple.once(makefile.read_text(), "CFLAGS=-O2 -g -Wall",
                                            "CFLAGS=-DPJD_DEVMODS=1 -O2 -g -Wall"))
         env = dict(PATH="/usr/bin:/bin", PYTHON=sys.executable, PYTHONDONTWRITEBYTECODE="1",
-                   DM_GAMES_DIR=str(PROFILE.parent), DM_GAMES_FIRST="1", TMPDIR=str(folder))
+                   DM_GAMES_DIR=str(GAME.parent), DM_GAMES_FIRST="1", TMPDIR=str(folder))
         build_log = DIVA / "make-diva.log" if expansion else RUN / f"make-{variant}.log"
         with build_log.open("wb") as log:
             subprocess.run(["make", "-j6", f"GAME={TITLE}", "dmhost"], cwd=host, env=env,
@@ -145,7 +145,7 @@ def build(variant, expansion=None):
 
 
 def host_identity(variant, host, expansion=None):
-    return dict(upstream=MAC_PIN, runtime=runtime_id(), host=digest(host), profile=digest(PROFILE / "game.tsv"),
+    return dict(upstream=MAC_PIN, runtime=runtime_id(), host=digest(host), profile=digest(GAME / "game.tsv"),
                 manifest=expansion.manifest if expansion else expected(variant),
                 object=digest(rewrite(variant, expansion=expansion) / "modules.o"))
 

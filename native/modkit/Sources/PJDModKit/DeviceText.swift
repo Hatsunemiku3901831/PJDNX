@@ -26,11 +26,14 @@ public enum DeviceText {
     public static let delete = "删除"
     public static let keepScores = "已有的成绩会保留。"
     public static let cancel = "取消"
-    public static let empty = "还没有导入 MOD。\n在“文件”App 里长按压缩包，选“分享”，再选“歌姬计划”；或者把压缩包放进“MOD 导入”文件夹。"
     public static let apply = "应用更改"
     public static let unchanged = "没有未应用的更改"
     public static let importing = "正在导入"
     public static let results = "导入结果"
+
+    public static func empty(_ app: String) -> String {
+        "还没有导入 MOD。\n在“文件”App 里长按压缩包，选“分享”，再选“\(app)”；或者把压缩包放进“MOD 导入”文件夹。"
+    }
 
     public static func pendingRow(_ item: DevicePending) -> DeviceLine {
         DeviceLine(title: item.name, subtitle: String(format: "%.1f MB", Double(item.bytes) / 1048576))

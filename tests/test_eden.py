@@ -5,6 +5,7 @@ from hashlib import sha256
 from pathlib import Path
 
 from pjdios import eden
+from pjdios.common import DLC, TITLE, VERSION
 
 
 class EdenInventoryTests(unittest.TestCase):
@@ -28,9 +29,9 @@ class EdenInventoryTests(unittest.TestCase):
         path = "game/romfs/rom_switch/rom/pv_db.txt"
         self.create_file(self.target / path, marker)
         index = {
-            "titleId": "0100F3100DA46000",
-            "gameVersion": "1.0.8",
-            "dlc": [f"0100F3100DA470{i:02X}" for i in range(1, 21)],
+            "titleId": TITLE,
+            "gameVersion": VERSION,
+            "dlc": DLC,
             "files": [{"path": path, "bytes": len(marker), "sha256": sha256(marker).hexdigest()}],
         }
         self.index.write_text(json.dumps(index), encoding="utf-8")
