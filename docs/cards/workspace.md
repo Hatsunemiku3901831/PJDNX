@@ -71,5 +71,6 @@ Apple Silicon 上使用 Xcode（含 Swift）、iPhoneOS SDK、Metal Toolchain（
 | 核对本机环境、恢复范围和迁移证据，重建 `.venv`，或做深度复验 | [MACOS.md](../../PROJECT/workspace/MACOS.md) |
 | 查 Windows 阶段需求原稿：当时的验收基线数字、清单 SHA-256、阻塞清单或平台暂停说明 | [history/IOS_A1_INTEGRATION-WINDOWS.md](../../PROJECT/workspace/history/IOS_A1_INTEGRATION-WINDOWS.md) |
 | 查 P0–P12 各阶段的原始验收记录和当时的未关闭事项 | [history/PLAN-WINDOWS.md](../../PROJECT/workspace/history/PLAN-WINDOWS.md) |
+| 查 macOS 与 iOS 阶段旧计划（里程碑 M1–M7）的验收记录和当时没关的事 | [history/PLAN-MAC-IOS.md](../../PROJECT/workspace/history/PLAN-MAC-IOS.md) |
 | 复查五份 ZIP 的文件分工、`SHA256SUMS` 与 `verify.py` 的用法和交付边界 | [history/TRANSFER.md](../../PROJECT/workspace/history/TRANSFER.md) |
 | 复查 Windows/WSL 分阶段命令、重建前后对照、复制前流程和当时的本机依赖 | [history/WINDOWS.md](../../PROJECT/workspace/history/WINDOWS.md) |
