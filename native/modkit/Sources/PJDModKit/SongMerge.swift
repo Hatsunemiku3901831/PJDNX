@@ -100,7 +100,7 @@ extension MergeInputs {
             let identity = try SongIdentity(row)
             known[identity.revision] = identity.key
         }
-        let available = try costumes(product.rom, assets: product.assets)
+        var available = try costumes(product.rom, assets: product.assets)
         for choice in choices {
             let pid = try choice["id"].text, refs = bindings.get(pid)
             let loaded: LoadedPack
@@ -130,6 +130,9 @@ extension MergeInputs {
                     let actor = key[..<key.lastIndex(of: ".")!] + ".chara"
                     try require(song[key] == ref["costume"].pythonString && song[String(actor)] == ref["character"].text,
                                 "\(pid) 衣装回读不符 \(key)")
+                    if ref.get("package") != nil {
+                        try available[ref["character"].text, default: []].insert(ref["costume"].integer)
+                    }
                 }
             }
             for field in parsed.rows where field.key.hasSuffix(".pv_costume") {

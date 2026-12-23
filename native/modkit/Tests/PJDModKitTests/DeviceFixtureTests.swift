@@ -52,7 +52,7 @@ final class DeviceFixture {
 
     deinit { try? FileManager.default.removeItem(at: root) }
 
-    func pack(_ name: String, charts: [Int], badAudio: Int? = nil) throws -> URL {
+    func pack(_ name: String, charts: [Int], badAudio: Int? = nil, fields: [String] = []) throws -> URL {
         let folder = root.appendingPathComponent(name)
         if FileManager.default.fileExists(atPath: folder.path) { try FileManager.default.removeItem(at: folder) }
         try Data("id = \"\(name)\"\nname = \"\(name)\"\n".utf8).writeFile(folder.appendingPathComponent("config.toml"))
@@ -71,6 +71,7 @@ final class DeviceFixture {
             pv_\(id).song_name=甲
 
             """
+            for field in fields { db += "pv_\(id).\(field)\n" }
             let chart = Data.words([0x14050921,1,0,25,67,1,68,1,58,1200,6,1,120000+variant,86000,0,220000,500,0,1,100000,32,0])
             try chart.writeFile(rom.appendingPathComponent("script/pv_\(id)_easy.dsc"))
             try (id == badAudio ? Data("bad".utf8) : sine).writeFile(rom.appendingPathComponent("sound/song/pv_\(id).ogg"))

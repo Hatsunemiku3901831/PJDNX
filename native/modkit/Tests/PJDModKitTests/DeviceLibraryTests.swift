@@ -446,6 +446,81 @@ struct DeviceLibraryTests {
         try f.library.setEnabled("music", enabled: true)
     }
 
+    @Test func songUsesOwnPackCostume() throws {
+        let folder = try songWithCostume()
+        try f.addCostumes([(31, 1954)], to: folder)
+        let pack = try receive(folder)["packs"].items[0]
+        let song = try pack["songs"].items[0]
+        let id = try pack["id"].text
+        #expect(try song["status"].text == "ok")
+        #expect(try song["bindings"]["performer.0.pv_costume"]["package"].text == id)
+        try f.library.apply(mounted: [])
+        #expect(try layerCostume(song) == "2")
+        try f.library.setEnabled(id, enabled: false)
+        try f.library.setEnabled(id, enabled: true)
+    }
+
+    @Test func songUsesAnotherPack() throws {
+        let folder = try songWithCostume()
+        let missing = try receive(folder)["packs"].items[0]["songs"].items[0]
+        #expect(try missing["status"].text == "rejected")
+        #expect(try missing["reason"].text ==
+                "music PV101 performer.0.pv_costume (MIK COS 1954) 没有可用的衣装映射，先导入带这套衣装的包")
+        try importCostume("suit", cos: 1954)
+        let song = try receive(folder)["packs"].items[0]["songs"].items[0]
+        #expect(try song["status"].text == "ok")
+        #expect(try song["bindings"]["performer.0.pv_costume"]["package"].text == identityPrefix("suit"))
+    }
+
+    @Test func ambiguousAndDisabledPacks() throws {
+        let folder = try songWithCostume()
+        try importCostume("second", cos: 1954)
+        try importCostume("first", cos: 1954)
+        let ambiguous = try receive(folder)["packs"].items[0]["songs"].items[0]
+        #expect(try ambiguous["reason"].text ==
+                "music PV101 performer.0.pv_costume (MIK COS 1954) 的衣装在几个包里都有：first、second")
+        try f.library.setEnabled(identityPrefix("first"), enabled: false)
+        let song = try receive(folder)["packs"].items[0]["songs"].items[0]
+        #expect(try song["bindings"]["performer.0.pv_costume"]["package"].text == identityPrefix("second"))
+        try f.library.setEnabled(identityPrefix("music"), enabled: false)
+        try f.library.setEnabled(identityPrefix("second"), enabled: false)
+        let disabled = try receive(folder)["packs"].items[0]["songs"].items[0]
+        #expect(try disabled["reason"].text == "《甲》要用《first》里的衣装，先启用它")
+    }
+
+    @Test func lowJPCostumeWins() throws {
+        let folder = try f.folder("suit")
+        try f.addCostumes([(31, 1)], to: folder)
+        let suit = try receive(folder)["packs"].items[0]
+        try #require(suit["costumes"].items[0]["status"].text == "ok")
+        let song = try receive(songWithCostume(1))["packs"].items[0]["songs"].items[0]
+        #expect(try song["status"].text == "ok")
+        #expect(try song["bindings"].matches([:]))
+    }
+
+    @Test func reimportedCostumeKeepsBinding() throws {
+        try importCostume("suit", cos: 1954)
+        let song = try receive(songWithCostume())["packs"].items[0]["songs"].items[0]
+        #expect(try song["bindings"]["performer.0.pv_costume"]["costume"].integer == 2)
+        try f.library.setEnabled(identityPrefix("music"), enabled: false)
+        try f.library.delete(identityPrefix("suit"))
+        try importCostume("suit", cos: 1954)
+        try f.library.setEnabled(identityPrefix("music"), enabled: true)
+        try f.library.apply(mounted: [])
+        #expect(try layerCostume(song) == "2")
+    }
+
+    private func songWithCostume(_ cos: Int = 1954) throws -> URL {
+        try f.pack("music", charts: [1], fields: ["performer.0.chara=MIK", "performer.0.pv_costume=\(cos)"])
+    }
+
+    private func layerCostume(_ song: JSON) throws -> String? {
+        let layer = try JSON.read(f.mods.appendingPathComponent("current").path)["layer"].text
+        let path = f.mods.appendingPathComponent("Layers/\(layer)/romfs/" + databasePath)
+        let slot = try song["slot"].integer
+        return try parsePV(Data(contentsOf: path), path.path, only: slot).songs[slot]?["performer.0.pv_costume"]
+    }
+
     private func progressReport(_ folder: URL) throws -> (JSON, [String]) {
         var steps = [String]()
         let report = try f.library.importSource(folder, available: .max, media: f.media, imported: imported,
@@ -455,9 +530,9 @@ struct DeviceLibraryTests {
         return try (report["packs"].items[0], steps)
     }
 
-    private func importCostume(_ name: String) throws {
+    private func importCostume(_ name: String, cos: Int = 12) throws {
         let folder = try f.folder(name)
-        try f.addCostumes([(31, 12)], to: folder)
+        try f.addCostumes([(31, cos)], to: folder)
         _ = try receive(folder)
     }
 

@@ -80,6 +80,7 @@ extension DeviceLibrary {
                                                  progress: progress, cancelled: cancelled)
         }
         var sources = [String:URL]()
+        let japanese = try songs.isEmpty ? [:] : catalog.inputs.costumes(catalog.product.rom, assets: [:])
         for (index, song) in songs.enumerated() {
             progress("转制", index, songs.count, written)
             try require(!cancelled(), "已取消")
@@ -89,7 +90,10 @@ extension DeviceLibrary {
                 let entry: JSON
                 do {
                     entry = try autoreleasepool {
-                        try song.convert(row, folder: pack.folder, work: work, media: media)
+                        try song.convert(row, folder: pack.folder, work: work, media: media) { role, cos, location in
+                            try importedCostume(role, cos, location, title: row["title"].text,
+                                                japanese: japanese, pack: pack, others: others)
+                        }
                     }
                 } catch {
                     written += try conversionBytes(song.id, work: work)
@@ -132,6 +136,37 @@ extension DeviceLibrary {
         let count = pack.rows.count + pack.costumes.count + pack.items.count + pack.resources.count
         progress("入库", count, count, written)
         return old == nil ? "imported" : "updated"
+    }
+
+    private func importedCostume(_ role: String, _ costume: Int, _ location: String, title: String,
+                                 japanese: [String:Set<Int>], pack: DevicePackage, others: [JSON]) throws -> JSON? {
+        if costume <= 499 && japanese[role]?.contains(costume) == true { return nil }
+        func match(_ rows: [JSON]) throws -> JSON? {
+            try rows.first { row in
+                try row["status"].text == "ok" && row["character"].text.utf8.prefix(3).elementsEqual(role.utf8)
+                    && row["sourceCos"].integer == costume
+            }
+        }
+        func binding(_ row: JSON, package: String) throws -> JSON {
+            try ["character": .string(role), "source": .int(costume), "costume": row["cos"],
+                 "module": row["id"], "package": .string(package)]
+        }
+        if let row = try match(pack.costumes) { return try binding(row, package: pack.id) }
+        var matches = [(pack: JSON, row: JSON)]()
+        for other in others where try other["enabled"].boolean {
+            if let row = try match(other.get("costumes")?.items ?? []) { matches.append((other, row)) }
+        }
+        if matches.count > 1 {
+            let names = try matches.map { try displayName($0.pack) }.joined(separator: "、")
+            throw ModKitError("\(location) 的衣装在几个包里都有：\(names)")
+        }
+        if let found = matches.first { return try binding(found.row, package: found.pack["id"].text) }
+        for other in others where try !other["enabled"].boolean {
+            if try match(other.get("costumes")?.items ?? []) != nil {
+                throw try ModKitError("《\(title)》要用《\(displayName(other))》里的衣装，先启用它")
+            }
+        }
+        throw ModKitError("\(location) 没有可用的衣装映射，先导入带这套衣装的包")
     }
 
     private func convertParts(_ files: DevicePackFiles, resources: Bool, pack: inout DevicePackage, others: [JSON],
@@ -326,10 +361,11 @@ private struct DeviceTrack {
     }
     let id: String, original: Int, fields: SongFields, source: Source
 
-    func convert(_ row: JSON, folder: URL, work: URL, media: URL) throws -> JSON {
+    func convert(_ row: JSON, folder: URL, work: URL, media: URL,
+                 imported: (String, Int, String) throws -> JSON?) throws -> JSON {
         let slot = try row["slot"]
         let entries = fields.sorted { $0.key.utf8.lexicographicallyPrecedes($1.key.utf8) }
-        let refs = try costumeBindings(entries, source: "\(folder.lastPathComponent) PV\(original)")
+        let refs = try costumeBindings(entries, source: "\(folder.lastPathComponent) PV\(original)", imported: imported)
         let choice: JSON, charts: JSON
         switch source {
         case .dml(let item):

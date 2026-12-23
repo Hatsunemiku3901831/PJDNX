@@ -13,7 +13,10 @@ func decimalCostume(_ text: String) -> Int? {
     return Int(digits)
 }
 
-package func costumeBindings(_ entries: Properties, source: String) throws -> JSON {
+package func costumeBindings(_ entries: Properties, source: String,
+                             imported: (_ role: String, _ costume: Int, _ location: String) throws -> JSON? = {
+                                 _, _, _ in nil
+                             }) throws -> JSON {
     let song = Dictionary(uniqueKeysWithValues: entries)
     var refs = [(String,JSON)]()
     for (key, value) in entries where key.hasSuffix(".costume") || key.hasSuffix(".pv_costume") {
@@ -28,7 +31,12 @@ package func costumeBindings(_ entries: Properties, source: String) throws -> JS
             refs.append((key, ["character": .string(role), "source": .int(Int(value)!),
                                "costume": .int(ids[1]), "originalModule": .int(ids[2]), "module": .int(ids[3])]))
         } else {
-            try require(!forced && (decimalCostume(value) ?? 500) <= 499, "\(location) 没有可用的衣装映射")
+            let number = decimalCostume(value)
+            if let number, let binding = try imported(role, number, location) {
+                refs.append((key, binding))
+            } else {
+                try require(!forced && (number ?? 500) <= 499, "\(location) 没有可用的衣装映射")
+            }
         }
     }
     return .object(refs)

@@ -174,7 +174,7 @@ package func extractSong(_ data: Data, _ original: Int, _ runtime: Int, source: 
         result.append(contentsOf: "\(new).\(row.key)=\(value)".utf8)
         result.append(row.eol)
     }
-    try validateSong(song, "\(source):\(old)")
+    try validateSong(song, "\(source):\(old)", bindings: bindings)
     return (result, refs)
 }
 
@@ -182,10 +182,11 @@ private let costumes = Dictionary(uniqueKeysWithValues: try! tables["MAPPING"].p
     ($0.0, try String($0.1.items[1].integer))
 })
 
-package func validateSong(_ song: SongFields, _ location: String) throws {
+package func validateSong(_ song: SongFields, _ location: String, bindings: [String: Int] = [:]) throws {
     for (key, value) in song where key.wholeMatch(of: #/performer\.[0-5]\.costume/#) != nil {
         let prefix = String(key.dropLast("costume".count))
-        guard let chara = song[prefix + "chara"], costumes[chara] == value, song[prefix + "pv_costume"] == value
+        guard let chara = song[prefix + "chara"], costumes[chara] == value || bindings[key].map(String.init) == value,
+              song[prefix + "pv_costume"] == value
         else { throw ModKitError("\(location): unbound costume") }
     }
     for key in ["song_name", "song_file_name", "movie_file_name"] {

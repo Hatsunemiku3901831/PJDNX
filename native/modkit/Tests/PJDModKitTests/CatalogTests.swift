@@ -177,6 +177,22 @@ struct CatalogTests {
         }
     }
 
+    @Test func forcedCostumeNeedsItsBinding() throws {
+        let data = bytes(song + """
+
+        pv_111.performer.0.chara=MIK
+        pv_111.performer.0.costume=1954
+        pv_111.performer.0.pv_costume=1954
+        """)
+        let bindings = ["performer.0.costume": 154, "performer.0.pv_costume": 154]
+        let (part, _) = try extractSong(data, 111, 10, bindings: bindings)
+        let fields = try parsePV(part, "sample").songs[10]!
+        #expect(fields["performer.0.costume"] == "154")
+        #expect(fields["performer.0.pv_costume"] == "154")
+        let error = #expect(throws: ModKitError.self) { try extractSong(data, 111, 10) }
+        #expect(error?.message == "<pv_db>:pv_111: unbound costume")
+    }
+
     @Test func wrongRoleFails() throws {
         do {
             try validateSong(["performer.0.chara":"NER", "performer.0.costume":"451", "performer.0.pv_costume":"451"], "test")

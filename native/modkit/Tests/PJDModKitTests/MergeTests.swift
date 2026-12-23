@@ -57,6 +57,28 @@ struct MergeTests {
         }
     }
 
+    @Test func importedCostumeBindings() throws {
+        let entries: Properties = [("performer.0.chara", "LUK"), ("performer.0.pv_costume", "10451"),
+                                   ("performer.1.chara", "MIK"), ("performer.1.pv_costume", "1954")]
+        let binding: JSON = ["character": .string("MIK"), "source": .int(1954), "costume": .int(154),
+                             "module": .int(123), "package": .string("suit")]
+        var calls = [String]()
+        let refs = try costumeBindings(entries, source: "sample") { role, costume, location in
+            calls.append("\(role) \(costume) \(location)")
+            return binding
+        }
+        #expect(calls == ["MIK 1954 sample performer.1.pv_costume (MIK COS 1954)"])
+        #expect(try refs["performer.1.pv_costume"].matches(binding))
+        #expect(try refs["performer.0.pv_costume"].matches([
+            "character": .string("LUK"), "source": .int(10451), "costume": .int(451),
+            "originalModule": .int(2149), "module": .int(769),
+        ]))
+        let error = #expect(throws: ModKitError.self) {
+            try costumeBindings(entries, source: "sample") { _, _, _ in nil }
+        }
+        #expect(error?.message == "sample performer.1.pv_costume (MIK COS 1954) 没有可用的衣装映射")
+    }
+
     @Test func modulePreviewsCountOncePerProduct() throws {
         let actor: JSON = ["performer.0.chara": .string("MIK"), "performer.0.pv_costume": .string("9886")]
         let pending: [(String, JSON)] = (1000..<1167).map {
