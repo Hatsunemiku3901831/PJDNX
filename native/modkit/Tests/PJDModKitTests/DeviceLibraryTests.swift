@@ -118,36 +118,37 @@ struct DeviceLibraryTests {
         let labels = try [first["id"].text: "first", second["id"].text: "second"]
         let reference = f.root.appendingPathComponent("reference")
         _ = try f.library.catalog.compose(f.mods, out: reference, choices: choices, bindings: [:], labels: labels)
-        try f.library.apply(mounted: "")
+        try f.library.apply(mounted: [])
         let current = f.mods.appendingPathComponent("current")
         let layer = try JSON.read(current.path)["layer"].text
         let actual = f.mods.appendingPathComponent("Layers/\(layer)")
         #expect(try payloadFiles(actual.path).matches(payloadFiles(reference.path)))
         for name in ["first", "second"] { try f.library.setEnabled(identityPrefix(name), enabled: false) }
-        try f.library.apply(mounted: layer)
+        try f.library.apply(mounted: [layer])
         #expect(!fm.fileExists(atPath: current.path))
     }
 
     @Test func failedComposeKeepsLayer() throws {
         let song = try importSong("broken", chart: 1)
-        try f.library.apply(mounted: "")
+        try f.library.apply(mounted: [])
         let current = f.mods.appendingPathComponent("current"), layers = f.mods.appendingPathComponent("Layers")
         let before = try Data(contentsOf: current), files = try payloadFiles(layers.path)
+        _ = try importSong("other", chart: 2)
         let audio = try f.mods.appendingPathComponent("ready/songs/\(song["id"].text)/audio/song.ogg")
         try fm.removeItem(at: audio)
-        #expect(throws: ModKitError.self) { try f.library.apply(mounted: "1") }
+        #expect(throws: ModKitError.self) { try f.library.apply(mounted: ["1"]) }
         #expect(try Data(contentsOf: current) == before)
         #expect(try payloadFiles(layers.path).matches(files))
     }
 
     @Test func keepsMountedAndLatestLayers() throws {
         _ = try importSong("first", chart: 1)
-        try f.library.apply(mounted: "")
+        try f.library.apply(mounted: [])
         let mounted = try JSON.read(f.mods.appendingPathComponent("current").path)["layer"].text
         _ = try importSong("second", chart: 2)
-        try f.library.apply(mounted: mounted)
+        try f.library.apply(mounted: [mounted])
         try f.library.setEnabled(identityPrefix("first"), enabled: false)
-        try f.library.apply(mounted: mounted)
+        try f.library.apply(mounted: [mounted])
         let layers = try fm.contentsOfDirectory(atPath: f.mods.appendingPathComponent("Layers").path)
         #expect(layers.sorted() == ["1", "3"])
     }
@@ -155,7 +156,7 @@ struct DeviceLibraryTests {
     @Test func startupKeepsMountedAndCurrentLayers() throws {
         let layers = try makeLayers()
         try JSON.object([("layer", .string("3"))]).save(f.mods.appendingPathComponent("current").path)
-        try DeviceLibrary.removeUnusedLayers(mods: f.mods, mounted: "1")
+        try DeviceLibrary.removeUnusedLayers(mods: f.mods, mounted: ["1"])
         #expect(try fm.contentsOfDirectory(atPath: layers.path).sorted() == ["1", "3"])
     }
 
@@ -163,18 +164,346 @@ struct DeviceLibraryTests {
         let layers = try makeLayers()
         try Data("bad".utf8).write(to: f.mods.appendingPathComponent("current"))
         try Data("error".utf8).write(to: f.mods.appendingPathComponent("boot-error.txt"))
-        try DeviceLibrary.removeUnusedLayers(mods: f.mods, mounted: "1")
+        try DeviceLibrary.removeUnusedLayers(mods: f.mods, mounted: ["1"])
         #expect(try fm.contentsOfDirectory(atPath: layers.path).sorted() == ["1", "2", "3"])
     }
 
     @Test func startupClearsUnusedLayers() throws {
         let layers = try makeLayers()
-        try DeviceLibrary.removeUnusedLayers(mods: f.mods, mounted: "")
+        try DeviceLibrary.removeUnusedLayers(mods: f.mods, mounted: [])
         #expect(try fm.contentsOfDirectory(atPath: layers.path).isEmpty)
     }
 
     @Test func startupWithoutLayers() throws {
-        try DeviceLibrary.removeUnusedLayers(mods: f.mods, mounted: "")
+        try DeviceLibrary.removeUnusedLayers(mods: f.mods, mounted: [])
+    }
+
+    @Test func songPackIsUnchanged() throws {
+        let folder = try f.pack("music", charts: [1, 2])
+        let (pack, progress) = try progressReport(folder)
+        let doc = try JSON.read(f.mods.appendingPathComponent("Packs/\(pack["id"].text)/pack.json").path)
+        #expect(try pack.pairs.map(\.0).sorted() == ["author", "id", "name", "result", "songs", "version"])
+        #expect(try doc.pairs.map(\.0).sorted() ==
+                ["author", "format", "id", "imported", "kit", "name", "songs", "source", "version"])
+        #expect(progress == ["检查 0/2", "检查 2/2", "转制 0/2", "试合并 0/2", "转制 1/2", "试合并 1/2",
+                             "试合并 2/2", "入库 2/2"])
+        #expect(!exists(f.mods.appendingPathComponent("costumes.json")))
+        #expect(try JSON.read(f.mods.appendingPathComponent("mods.json").path).get("order") == nil)
+    }
+
+    @Test func importsCostumePack() throws {
+        let folder = try f.folder("suit")
+        try f.addCostumes([(31, 12)], to: folder)
+        let (pack, progress) = try progressReport(folder)
+        let id = try pack["id"].text
+        let doc = try JSON.read(f.mods.appendingPathComponent("Packs/\(id)/pack.json").path)
+        for row in [pack, doc] {
+            #expect(try row["name"].text == "suit")
+            #expect(try row["songs"].items.isEmpty)
+            let costume = try #require(row["costumes"].items.first)
+            #expect(try costume["id"].integer == 2)
+            #expect(try costume["cos"].integer == 2)
+        }
+        let hash = try digest(f.mods.appendingPathComponent("ready/costumes/\(id)/part.json").path)
+        #expect(try doc["parts"].matches(["costumes": .string(hash)]))
+        #expect(!progress.contains("检查 0/0"))
+        #expect(!progress.contains { $0.hasPrefix("转制") || $0.hasPrefix("试合并") })
+        #expect(progress.last == "入库 1/1")
+    }
+
+    @Test func songsAndCostumes() throws {
+        let folder = try f.pack("both", charts: [1], badAudio: 101)
+        try f.addCostumes([(31, 12)], to: folder)
+        let (pack, progress) = try progressReport(folder)
+        #expect(try pack["result"].text == "imported")
+        #expect(try pack["songs"].items[0]["status"].text == "rejected")
+        #expect(!progress.contains { $0.hasPrefix("试合并") })
+    }
+
+    @Test func emptyPacksAreRejected() throws {
+        let bad = try f.folder("bad")
+        try f.addCostumes([(31, 12)], to: bad, item: 99)
+        let suit = try receive(bad)["packs"].items[0]
+        #expect(try suit["reason"].text == "没有合格的衣装")
+        #expect(try suit["costumes"].items.count == 1)
+        let unknown = try f.folder("unknown")
+        try f.addFiles(["light_param/unknown.txt"], to: unknown)
+        let files = try receive(unknown)["packs"].items[0]
+        #expect(try files["reason"].text == "没有可以使用的文件")
+        #expect(try files["skipped"].items.count == 1)
+        try expectEmptyLibrary()
+    }
+
+    @Test func cancelDuringCostumes() throws {
+        let folder = try f.folder("cancel")
+        try f.addCostumes([(31, 12)], to: folder)
+        var stop = false
+        let error = #expect(throws: ModKitError.self) {
+            _ = try f.library.importSource(folder, available: .max, media: f.media, imported: imported,
+                                           progress: { stage, _, _, _ in
+                if stage == "衣装" { stop = true }
+            }, cancelled: { stop })
+        }
+        #expect(error?.message == "已取消")
+        try expectEmptyLibrary()
+    }
+
+    @Test func updateReplacesParts() throws {
+        let id = identityPrefix("change")
+        let costumes = f.mods.appendingPathComponent("ready/costumes/" + id)
+        let resources = f.mods.appendingPathComponent("ready/resources/" + id)
+        try importCostume("change")
+        #expect(exists(costumes))
+        try importResource("change")
+        #expect(!exists(costumes))
+        #expect(exists(resources))
+        #expect(try f.library.order() == [id])
+        try importCostume("change")
+        #expect(!exists(resources))
+        #expect(exists(costumes))
+        #expect(try f.library.order().isEmpty)
+    }
+
+    @Test func storeOrder() throws {
+        let (old, doc, work) = try storeFixture()
+        try f.library.edit { update in
+            try f.library.store(doc, replacing: old, ledger: [:], costumes: [:], work: work, update: &update)
+            let paths = update.changes.map { source, target in
+                let file = source.path.hasPrefix(update.work.path) ? target : source
+                return String(file.path.dropFirst(f.mods.path.count + 1))
+            }
+            #expect(paths == [
+                "ledger.json", "costumes.json", "ready/songs/track", "ready/costumes/all", "ready/resources/all",
+                "Packs/all", "Packs/all", "ready/songs/track", "ready/costumes/all", "ready/resources/all", "mods.json",
+            ])
+        }
+    }
+
+    @Test func failedStoreRollsBack() throws {
+        let (old, doc, work) = try storeFixture()
+        try fm.removeItem(at: work.appendingPathComponent("resources"))
+        let before = try payloadFiles(f.mods.path)
+        #expect(throws: (any Error).self) {
+            try f.library.edit { update in
+                try f.library.store(doc, replacing: old, ledger: [:], costumes: [:], work: work, update: &update)
+            }
+        }
+        #expect(try payloadFiles(f.mods.path).matches(before))
+    }
+
+    @Test func interruptedImportStillLists() throws {
+        let id = identityPrefix("first")
+        let ready = f.mods.appendingPathComponent("ready")
+        let mods = f.mods.appendingPathComponent("mods.json")
+        try importResource("first")
+        try fm.removeItem(at: ready)
+        try fm.removeItem(at: mods)
+        #expect(try listedIDs() == [id])
+        #expect(throws: (any Error).self) { try f.library.apply(mounted: []) }
+        try importResource("first")
+        try f.library.apply(mounted: [])
+        try fm.removeItem(at: ready)
+        try fm.removeItem(at: mods)
+        try f.library.delete(id)
+        #expect(!exists(ready))
+    }
+
+    @Test func resourceOrder() throws {
+        let first = identityPrefix("first"), second = identityPrefix("second")
+        try importResource("first")
+        try importResource("second")
+        #expect(try f.library.order() == [second, first])
+        try importResource("first")
+        #expect(try f.library.order() == [second, first])
+        for enabled in [false, true] {
+            try f.library.setEnabled(first, enabled: enabled)
+            #expect(try f.library.order() == [second, first])
+            #expect(try listedIDs() == [second, first])
+        }
+        try f.library.delete(first)
+        #expect(try f.library.order() == [second])
+    }
+
+    @Test func setOrderTakesEveryResourcePack() throws {
+        let first = identityPrefix("first"), second = identityPrefix("second"), suit = identityPrefix("suit")
+        try importResource("first")
+        try importResource("second")
+        try importCostume("suit")
+        let mods = f.mods.appendingPathComponent("mods.json")
+        let disabled: JSON = ["disabled": .strings([second])]
+        try disabled.save(mods.path)
+        try f.library.setOrder([second, first])
+        #expect(try f.library.order() == [second, first])
+        #expect(try listedIDs() == [second, first, suit])
+        let before = try Data(contentsOf: mods)
+        for ids in [[first], [second, first, suit]] {
+            let error = #expect(throws: ModKitError.self) { try f.library.setOrder(ids) }
+            #expect(error?.message == "排序要正好包含全部资源包")
+            #expect(try Data(contentsOf: mods) == before)
+        }
+        try disabled.merging(["order": .strings([second, "absent", first])]).save(mods.path)
+        #expect(try listedIDs() == [second, first, suit])
+    }
+
+    @Test func rebuildsOnlyChangedLayers() throws {
+        _ = try importSong("music", chart: 1)
+        try importCostume("suit")
+        try f.library.apply(mounted: [])
+        let current = f.mods.appendingPathComponent("current")
+        let before = try JSON.read(current.path)
+        let song = try before["layer"].text
+        let costume = try before["costumes"]["layer"].text
+        let marker = f.mods.appendingPathComponent("Layers/\(song)/marker")
+        try Data().write(to: marker)
+        try f.library.setEnabled(identityPrefix("suit"), enabled: false)
+        try f.library.apply(mounted: [])
+        let after = try JSON.read(current.path)
+        #expect(try after["layer"].text == song)
+        #expect(exists(marker))
+        #expect(after.get("costumes") == nil)
+        #expect(!exists(f.mods.appendingPathComponent("Layers/" + costume)))
+    }
+
+    @Test func failedOverlayRollsBack() throws {
+        try applyThree()
+        let current = f.mods.appendingPathComponent("current"), layers = f.mods.appendingPathComponent("Layers")
+        let before = try Data(contentsOf: current), files = try payloadFiles(layers.path)
+        _ = try importSong("second", chart: 2)
+        try importCostume("other")
+        try importResource("extra", path: "light_param/B.txt")
+        let ready = "ready/resources/\(identityPrefix("extra"))/files/light_param/B.txt"
+        try fm.removeItem(at: f.mods.appendingPathComponent(ready))
+        #expect(throws: (any Error).self) { try f.library.apply(mounted: []) }
+        #expect(try Data(contentsOf: current) == before)
+        #expect(try payloadFiles(layers.path).matches(files))
+    }
+
+    @Test func bootErrorRebuildsAll() throws {
+        try applyThree()
+        let current = f.mods.appendingPathComponent("current")
+        let error = f.mods.appendingPathComponent("boot-error.txt")
+        try Data("bad".utf8).write(to: current)
+        try Data("error".utf8).write(to: error)
+        _ = try f.library.list()
+        try f.library.apply(mounted: [])
+        let doc = try JSON.read(current.path)
+        #expect(try doc["layer"].text == "4")
+        #expect(try doc["costumes"]["layer"].text == "5")
+        #expect(try doc["resources"]["layer"].text == "6")
+        #expect(!exists(error))
+    }
+
+    @Test func cleanupKeepsEveryLayer() throws {
+        let layers = try makeLayers()
+        for name in ["4", "5", "6"] {
+            try fm.createDirectory(at: layers.appendingPathComponent(name), withIntermediateDirectories: true)
+        }
+        let current = f.mods.appendingPathComponent("current")
+        let overlays: JSON = ["costumes": ["layer": .string("5")], "resources": ["layer": .string("6")]]
+        try overlays.merging(["layer": .string("4")]).save(current.path)
+        try DeviceLibrary.removeUnusedLayers(mods: f.mods, mounted: ["1", "2", "3"])
+        #expect(try fm.contentsOfDirectory(atPath: layers.path).sorted() == ["1", "2", "3", "4", "5", "6"])
+        try overlays.save(current.path)
+        try DeviceLibrary.removeUnusedLayers(mods: f.mods, mounted: [])
+        #expect(try fm.contentsOfDirectory(atPath: layers.path).sorted() == ["5", "6"])
+    }
+
+    @Test func costumesInUse() throws {
+        func music(_ package: String) -> JSON {
+            let binding: JSON = ["package": .string(package), "character": .string("MIK"),
+                                 "source": .int(12), "costume": .int(2)]
+            let songs: [JSON] = [(101, "甲"), (102, "乙")].map { number, title in
+                ["id": .string("song-\(number)"), "original": .int(number), "title": .string(title),
+                 "status": .string("ok"), "bindings": ["performer.0.pv_costume": binding]]
+            }
+            return ["id": .string("music"), "name": .string("曲包"), "songs": .array(songs)]
+        }
+        let costume: JSON = ["status": .string("ok"), "character": .string("MIKU"),
+                             "sourceCos": .int(12), "cos": .int(2)]
+        let suit: JSON = ["id": .string("suit"), "name": .string("衣装包"), "songs": .array([])]
+        try place(music("suit"))
+        try place(suit.merging(["costumes": .array([costume])]))
+        let before = try payloadFiles(f.mods.path)
+        let disable = #expect(throws: ModKitError.self) { try f.library.setEnabled("suit", enabled: false) }
+        let remove = #expect(throws: ModKitError.self) { try f.library.delete("suit") }
+        for error in [disable, remove] {
+            #expect(error?.message == "歌曲《甲》正在用这里的衣装，先停用《曲包》这个包")
+        }
+        #expect(try payloadFiles(f.mods.path).matches(before))
+        try f.library.setEnabled("music", enabled: false)
+        try f.library.setEnabled("suit", enabled: false)
+        let disabled = #expect(throws: ModKitError.self) { try f.library.setEnabled("music", enabled: true) }
+        #expect(disabled?.message == "《甲》要用《衣装包》里的衣装，先启用它")
+        try place(suit)
+        let missing = #expect(throws: ModKitError.self) { try f.library.setEnabled("music", enabled: true) }
+        try fm.removeItem(at: f.mods.appendingPathComponent("mods.json"))
+        let apply = #expect(throws: ModKitError.self) { try f.library.apply(mounted: []) }
+        for error in [missing, apply] {
+            #expect(error?.message == "《甲》要的衣装不在了，重新导入带这套衣装的包，或者停用《曲包》")
+        }
+        try place(music("music"))
+        try f.library.setEnabled("music", enabled: false)
+        try f.library.setEnabled("music", enabled: true)
+    }
+
+    private func progressReport(_ folder: URL) throws -> (JSON, [String]) {
+        var steps = [String]()
+        let report = try f.library.importSource(folder, available: .max, media: f.media, imported: imported,
+                                                progress: { stage, done, total, _ in
+            steps.append("\(stage) \(done)/\(total)")
+        })
+        return try (report["packs"].items[0], steps)
+    }
+
+    private func importCostume(_ name: String) throws {
+        let folder = try f.folder(name)
+        try f.addCostumes([(31, 12)], to: folder)
+        _ = try receive(folder)
+    }
+
+    private func importResource(_ name: String, path: String = "light_param/a.txt") throws {
+        let folder = try f.folder(name)
+        try f.addFiles([path], to: folder)
+        _ = try receive(folder)
+    }
+
+    private func listedIDs() throws -> [String] {
+        try f.library.list()["packs"].items.map { try $0["id"].text }
+    }
+
+    private func applyThree() throws {
+        _ = try importSong("music", chart: 1)
+        try importCostume("suit")
+        try importResource("light")
+        try f.library.apply(mounted: [])
+    }
+
+    private func place(_ pack: JSON) throws {
+        let id = try pack["id"].text
+        try pack.save(f.mods.appendingPathComponent("Packs/\(id)/pack.json").path)
+        for song in try pack["songs"].items {
+            try Data("old".utf8).writeFile(f.mods.appendingPathComponent("ready/songs/\(song["id"].text)/song"))
+        }
+        for (key, value) in try pack.get("parts")?.pairs ?? [] {
+            try value.save(f.mods.appendingPathComponent("ready/\(key)/\(id)/part.json").path)
+        }
+    }
+
+    private func storeFixture() throws -> (JSON, JSON, URL) {
+        let song: JSON = ["id": .string("track"), "status": .string("ok")]
+        let old: JSON = ["id": .string("all"), "songs": .array([song]),
+                         "parts": ["costumes": .string("old"), "resources": .string("old")]]
+        let doc = try old.merging(["parts": ["costumes": .string("new"), "resources": .string("new")]])
+        try place(old)
+        for name in ["ledger.json", "costumes.json", "mods.json"] {
+            let previous: JSON = ["disabled": .strings(["all"])]
+            try previous.save(f.mods.appendingPathComponent(name).path)
+        }
+        let work = f.root.appendingPathComponent("work")
+        for file in ["ready/songs/track/song", "costumes/part.json", "resources/part.json"] {
+            try Data("new".utf8).writeFile(work.appendingPathComponent(file))
+        }
+        return (old, doc, work)
     }
 
     private func makeLayers() throws -> URL {

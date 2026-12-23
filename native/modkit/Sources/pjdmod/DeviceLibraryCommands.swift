@@ -25,8 +25,12 @@ let libraryCommands: [String: Operation] = [
         return [:]
     },
     "device-list": { try $0.library.list() },
+    "device-order": { request in
+        try request.library.setOrder(request["order"].strings)
+        return [:]
+    },
     "device-apply": { request in
-        try request.library.apply(mounted: request["mounted"].text)
+        try request.library.apply(mounted: request["mounted"].strings)
         return [:]
     },
 ]

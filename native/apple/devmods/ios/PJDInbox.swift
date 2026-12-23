@@ -3,6 +3,9 @@ import PJDModKit
 
 var pjdInbox = DeviceInbox(mods: URL.applicationSupportDirectory.appendingPathComponent("Mods"),
                            documents: .documentsDirectory)
+let pjdMounted: [String] = ["PJD_DEVICE_LAYER", "PJD_DEVICE_COSTUMES", "PJD_DEVICE_RESOURCES"].compactMap { key in
+    ProcessInfo.processInfo.environment[key].map { URL(fileURLWithPath: $0).lastPathComponent }
+}
 let pjdPendingChanged = Notification.Name("PJDDevModsPendingChanged")
 private let receiveQueue = DispatchQueue(label: "pjd.devmods.receive")
 private var stable = [DevicePending]()
@@ -23,8 +26,7 @@ private func notifyPending(received: Bool) {
 @_cdecl("pjd_devmods_start")
 public func pjdDevModsStart() {
     try! pjdInbox.start()
-    let mounted = ProcessInfo.processInfo.environment["PJD_DEVICE_LAYER"].map { URL(fileURLWithPath: $0).lastPathComponent } ?? ""
-    try! DeviceLibrary.removeUnusedLayers(mods: pjdInbox.mods, mounted: mounted)
+    try! DeviceLibrary.removeUnusedLayers(mods: pjdInbox.mods, mounted: pjdMounted)
 }
 
 @_cdecl("pjd_devmods_open")

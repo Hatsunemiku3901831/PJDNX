@@ -35,12 +35,13 @@ extension DeviceLibrary {
         } catch {
             return ["source": .string(name), "rejected": .string(importReason(error)), "packs": .array([])]
         }
+        var facts: DeviceFacts?
         for folder in packages {
             var pack = DevicePackage(folder: folder)
             do {
                 let songs = try pack.read()
                 let result = try receive(songs, pack: &pack, origin: origin, media: media, imported: imported,
-                                         written: &written, progress: progress, cancelled: cancelled)
+                                         facts: &facts, written: &written, progress: progress, cancelled: cancelled)
                 reports.append(try pack.report.merging(["result": .string(result)]))
             } catch let error as ModKitError where error.message == "已取消" {
                 throw error
@@ -52,14 +53,15 @@ extension DeviceLibrary {
     }
 
     private func receive(_ songs: [DeviceTrack], pack: inout DevicePackage, origin: JSON, media: URL,
-                         imported: String, written: inout Int, progress: DeviceProgress, cancelled: () -> Bool) throws -> String {
+                         imported: String, facts: inout DeviceFacts?, written: inout Int,
+                         progress: DeviceProgress, cancelled: () -> Bool) throws -> String {
         let work = try temporary()
         defer { try? FileManager.default.removeItem(at: work) }
         let previous = try ledger(), all = try packages()
         let old = try all.first { try $0["id"].text == pack.id }
         let others = try all.filter { try $0["id"].text != pack.id }
         let request: [JSON] = songs.map { ["id": .string($0.id), "original": .int($0.original)] }
-        progress("检查", 0, songs.count, written)
+        if !songs.isEmpty { progress("检查", 0, songs.count, written) }
         let plan = try base.allocate(ledger: previous, songs: request)
         let slots = try Dictionary(uniqueKeysWithValues: plan["songs"].items.map { (try $0["id"].text, try $0["slot"]) })
         var revisions = [String:String]()
@@ -68,7 +70,15 @@ extension DeviceLibrary {
                 revisions[try song["revision"].text] = try "\(song["id"].text)/pv-\(song["original"].integer)"
             }
         }
-        progress("检查", songs.count, songs.count, written)
+        if !songs.isEmpty { progress("检查", songs.count, songs.count, written) }
+        var parts = [(String, JSON)](), costumes: JSON?
+        if let files = pack.files, files.costumes || songs.isEmpty {
+            let data = try facts ?? DeviceFacts(base.files)
+            facts = data
+            (parts, costumes) = try convertParts(files, resources: songs.isEmpty, pack: &pack, others: others,
+                                                 facts: data, work: work, written: &written,
+                                                 progress: progress, cancelled: cancelled)
+        }
         var sources = [String:URL]()
         for (index, song) in songs.enumerated() {
             progress("转制", index, songs.count, written)
@@ -98,32 +108,117 @@ extension DeviceLibrary {
             }
         }
         try require(!cancelled(), "已取消")
-        try require(!sources.isEmpty, "没有合格的歌曲")
-        progress("试合并", songs.count, songs.count, written)
-        try trial(enabledSongs(others) + pack.rows, work: work, sources: sources, written: &written)
+        if sources.isEmpty && parts.isEmpty {
+            if pack.files?.costumes == true { throw ModKitError("没有合格的衣装") }
+            throw ModKitError(songs.isEmpty ? "没有可以使用的文件" : "没有合格的歌曲")
+        }
+        if !sources.isEmpty {
+            progress("试合并", songs.count, songs.count, written)
+            try trial(enabledSongs(others) + pack.rows, work: work, sources: sources, written: &written)
+        }
         try require(!cancelled(), "已取消")
         let accepted = try pack.rows.filter { try $0["status"].text == "ok" }
         let retained = try previous.filter { try sources[$0["id"].text] == nil }
-        let doc = try pack.report.merging(["format": .string("pjdios-device-pack/1"), "source": origin,
+        let ledger: JSON = try ["format": .string("pjdios-device-ledger/1"), "songs": ledgerRows(retained + accepted)]
+        var doc = try pack.report.merging(["format": .string("pjdios-device-pack/1"), "source": origin,
                                            "kit": base.doc["kit"], "imported": .string(imported)])
+        if !parts.isEmpty { doc = try doc.merging(["parts": .object(parts)]) }
         try edit { update in
-            try update.save(["format": .string("pjdios-device-ledger/1"), "songs": ledgerRows(retained + accepted)],
-                            as: "ledger.json")
-            if let old { try update.removePack(old) }
-            let directory = work.appendingPathComponent("pack")
-            try doc.save(directory.appendingPathComponent("pack.json").path)
-            try update.move(directory, to: "Packs/" + pack.id)
-            for song in accepted {
-                let path = try "ready/songs/" + song["id"].text
-                try update.move(work.appendingPathComponent(path), to: path)
-            }
-            try update.saveDisabled(disabledIDs().subtracting([pack.id]))
+            try store(doc, replacing: old, ledger: ledger, costumes: costumes, work: work, update: &update)
             for name in ["ledger.json", "mods.json", "Packs/" + pack.id + "/pack.json"] {
                 written += try deviceSize(root.appendingPathComponent(name), directory: false)
             }
         }
-        progress("入库", songs.count, songs.count, written)
+        let count = pack.rows.count + pack.costumes.count + pack.items.count + pack.resources.count
+        progress("入库", count, count, written)
         return old == nil ? "imported" : "updated"
+    }
+
+    private func convertParts(_ files: DevicePackFiles, resources: Bool, pack: inout DevicePackage, others: [JSON],
+                              facts: DeviceFacts, work: URL, written: inout Int,
+                              progress: DeviceProgress, cancelled: () -> Bool) throws -> ([(String, JSON)], JSON?) {
+        var items = [JSON](), sets = [JSON](), textures = [JSON](), owners = [(String, JSON)]()
+        for other in others {
+            let id = try other["id"].text
+            for key in ["costumes", "resources"] where other.get("parts")?.get(key) != nil {
+                let part = try JSON.read(root.appendingPathComponent("ready/\(key)/\(id)/part.json").path)
+                let numbers = try part["numbers"]
+                textures.append(try numbers["textures"])
+                if key == "costumes" {
+                    items.append(try numbers["items"])
+                    sets.append(try numbers["sets"])
+                    let name = try JSON.string(displayName(other))
+                    for row in try part["sets"].items {
+                        let group = try row.items
+                        owners.append((try group[1].text.uppercased(), name))
+                        owners.append((try "objset/" + group[4].text.lowercased(), name))
+                    }
+                }
+            }
+        }
+        var parts = [(String, JSON)](), costumes: JSON?
+        func step(_ stage: String, _ done: Int, _ total: Int, _ bytes: Int) throws {
+            progress(stage, done, total, written + bytes)
+            try require(!cancelled(), "已取消")
+        }
+        func save(_ part: JSON, to out: URL) throws {
+            let path = out.appendingPathComponent("part.json").path
+            try part.save(path)
+            parts.append((out.lastPathComponent, .string(try digest(path))))
+            written += try deviceSize(out, directory: true)
+        }
+        if files.costumes {
+            let path = root.appendingPathComponent("costumes.json")
+            let ledger = try exists(path) ? JSON.read(path.path) : .null
+            let live = try Set(others.map { try $0["id"].text })
+            let taken: JSON = ["items": .array(items), "sets": .array(sets), "textures": .array(textures)]
+            let out = work.appendingPathComponent("costumes")
+            let (answer, part) = try convertCostumes(files, facts: facts, glyphs: catalog.font.tables[18]!,
+                                                     out: out, ledger: ledger, live: live, taken: taken,
+                                                     others: .object(owners), step: step)
+            pack.costumes = try answer["costumes"].items
+            pack.items = try answer["items"].items
+            if let part {
+                try save(part, to: out)
+                costumes = try answer["ledger"]
+                textures.append(try part["numbers"]["textures"])
+            }
+        }
+        if resources {
+            let out = work.appendingPathComponent("resources")
+            let (answer, part) = try convertResources(files, facts: facts, out: out, taken: .array(textures),
+                                                      costumes: files.costumes, step: step)
+            pack.resources = try answer["resources"].items
+            pack.skipped = try answer["skipped"].items
+            pack.notes = try answer["notes"].items
+            if let part { try save(part, to: out) }
+        }
+        return (parts, costumes)
+    }
+
+    func store(_ doc: JSON, replacing old: JSON?, ledger: JSON, costumes: JSON?, work: URL,
+               update: inout DeviceUpdate) throws {
+        let id = try doc["id"].text
+        try update.save(ledger, as: "ledger.json")
+        if let costumes { try update.save(costumes, as: "costumes.json") }
+        if let old { try update.removePack(old) }
+        let directory = work.appendingPathComponent("pack")
+        try doc.save(directory.appendingPathComponent("pack.json").path)
+        try update.move(directory, to: "Packs/" + id)
+        for song in try doc["songs"].items where try song["status"].text == "ok" {
+            let path = try "ready/songs/" + song["id"].text
+            try update.move(work.appendingPathComponent(path), to: path)
+        }
+        for key in ["costumes", "resources"] where doc.get("parts")?.get(key) != nil {
+            try update.move(work.appendingPathComponent(key), to: "ready/\(key)/\(id)")
+        }
+        var ids = try order()
+        if try packKind(doc) == .resources {
+            if !ids.contains(where: { $0.utf8.elementsEqual(id.utf8) }) { ids.insert(id, at: 0) }
+        } else {
+            ids.removeAll { $0.utf8.elementsEqual(id.utf8) }
+        }
+        try update.saveMods(disabled: disabledIDs().subtracting([id]), order: ids)
     }
 
     private func conversionBytes(_ id: String, work: URL) throws -> Int {
@@ -178,13 +273,19 @@ private struct DevicePackage {
     let folder: URL
     var id = ""
     var fields: JSON = [:]
-    var rows = [JSON]()
+    var files: DevicePackFiles?
+    var rows = [JSON](), costumes = [JSON](), items = [JSON]()
+    var resources = [JSON](), skipped = [JSON](), notes = [JSON]()
     var inspected = false
 
     var report: JSON {
         var info: [(String,JSON)] = [("id", .string(id))]
         for key in ["name", "author", "version"] { info.append((key,.string(fields.get(key)?.pythonString ?? ""))) }
         if inspected { info.append(("songs",.array(rows))) }
+        for (key, lines) in [("costumes", costumes), ("items", items), ("resources", resources),
+                             ("skipped", skipped), ("notes", notes)] where !lines.isEmpty {
+            info.append((key, .array(lines)))
+        }
         return .object(info)
     }
 
@@ -201,9 +302,17 @@ private struct DevicePackage {
         } else {
             fields = try toml(Data(contentsOf: folder.appendingPathComponent("config.toml")))
             id = packagePrefix(folder, config: fields)
-            let tracks = try discoverSongs(folder, metadata: (fields,id))
-            try require(!tracks.isEmpty, "歌曲包没有可导入的歌曲")
-            songs = tracks.map { DeviceTrack(id: $0.pid, original: $0.pv, fields: $0.song, source: .dml($0)) }
+            let (_, roots) = try sources(folder, config: fields)
+            if try existingFile(roots, "rom/mod_pv_db.txt").isEmpty {
+                songs = []
+            } else {
+                let tracks = try discoverSongs(folder, metadata: (fields,id))
+                try require(!tracks.isEmpty, "歌曲包没有可导入的歌曲")
+                songs = tracks.map { DeviceTrack(id: $0.pid, original: $0.pv, fields: $0.song, source: .dml($0)) }
+            }
+            let pack = try DevicePackFiles(folder, config: fields, roots: roots)
+            files = pack
+            if songs.isEmpty || pack.costumes { fields = try fields.merging(["name": .string(pack.title)]) }
         }
         inspected = true
         return songs.sorted { $0.original < $1.original }

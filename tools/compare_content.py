@@ -207,7 +207,7 @@ def check_library(run):
                 media.mkdir()
                 insert(lib, dingzip, media)
                 insert(lib, doatzip, media)
-            call(lib, "apply", mounted="1" if step in ("a2", "a3") else "")
+            call(lib, "apply", mounted=["1"] if step in ("a2", "a3") else [])
             if step == "c1":
                 return check_layer(layer, run / "both/layer", "library c1")
             if step == "a2":

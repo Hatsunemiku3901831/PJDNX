@@ -52,7 +52,18 @@ public struct DeviceManagement {
     }
 }
 
-private func displayName(_ pack: JSON) throws -> String {
+enum PackKind { case songs, costumes, resources }
+
+// Only successful rows count, with songs taking precedence over costumes and accessories.
+func packKind(_ pack: JSON) throws -> PackKind {
+    func passed(_ key: String) throws -> Bool {
+        try (pack.get(key)?.items ?? []).contains { try $0["status"].text == "ok" }
+    }
+    if try passed("songs") { return .songs }
+    return try passed("costumes") || passed("items") ? .costumes : .resources
+}
+
+func displayName(_ pack: JSON) throws -> String {
     let name = try pack["name"].text
     return try name.isEmpty ? pack["id"].text : name
 }

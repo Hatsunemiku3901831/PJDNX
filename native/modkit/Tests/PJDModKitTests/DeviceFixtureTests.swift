@@ -81,6 +81,29 @@ final class DeviceFixture {
         return folder
     }
 
+    func folder(_ name: String) throws -> URL {
+        let folder = root.appendingPathComponent(name)
+        if FileManager.default.fileExists(atPath: folder.path) { try FileManager.default.removeItem(at: folder) }
+        try Data("id = \"\(name)\"\n".utf8).writeFile(folder.appendingPathComponent("config.toml"))
+        return folder
+    }
+
+    func addCostumes(_ suits: [(source: Int, cos: Int)], to folder: URL, item: Int = 1) throws {
+        let rom = folder.appendingPathComponent("rom")
+        let modules = suits.map { ["id": String($0.source), "chara": "MIKU", "cos": "COS_\($0.cos)"] }
+        let cos = suits.map { ["id": String($0.cos - 1), "item.length": "1", "item.0": String(item)] }
+        let menu = propertyTable([("module", "data_list.length", modules)])
+        let roles = propertyTable([("cos", "length", cos), ("item", "length", [])])
+        try writeArchive([("gm_module_id.bin", [menu])], to: rom.appendingPathComponent("mod_gm_module_tbl.farc"),
+                         compressed: true)
+        try writeArchive([("mikitm_tbl.txt", [roles])], to: rom.appendingPathComponent("mod_chritm_prop.farc"),
+                         compressed: true)
+    }
+
+    func addFiles(_ paths: [String], to folder: URL) throws {
+        for path in paths { try Data(path.utf8).writeFile(folder.appendingPathComponent("rom/" + path)) }
+    }
+
     private static func presetTables(_ source: URL, mod: URL) throws -> (JSON, [JSON]) {
         try Data("fixture".utf8).writeFile(source.appendingPathComponent("game.tsv"))
         let costumes = try farcPack("mik_itm_tbl.txt", Data("cos.0.id=0\n".utf8))

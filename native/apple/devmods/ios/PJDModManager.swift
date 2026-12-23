@@ -130,11 +130,10 @@ final class PJDModManager: ObservableObject {
 
     func apply() {
         applying = true
-        let mounted = ProcessInfo.processInfo.environment["PJD_DEVICE_LAYER"].map { URL(fileURLWithPath: $0).lastPathComponent } ?? ""
         queue.async {
             let failure: String?
             do {
-                try self.library.apply(mounted: mounted)
+                try self.library.apply(mounted: pjdMounted)
                 failure = nil
             } catch {
                 failure = DeviceText.reason(error)
