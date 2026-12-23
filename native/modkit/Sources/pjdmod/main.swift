@@ -30,7 +30,7 @@ let primitives: [String: Operation] = [
 
 let operations = Dictionary(uniqueKeysWithValues:
     [primitives, catalogCommands, chartCommands, mediaCommands, artCommands, songCommands, mergeCommands, presetCommands,
-     deviceCommands, libraryCommands, overlayCommands].flatMap { $0 })
+     deviceCommands, libraryCommands, overlayCommands, resourceCommands].flatMap { $0 })
 
 do {
     let name = CommandLine.arguments.dropFirst().first ?? ""
