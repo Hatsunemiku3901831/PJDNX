@@ -14,7 +14,7 @@
 - **覆盖范围** 14 个曲包 182 条中进入测试 144 条，[38 条待处理](../../private/windows-report/remaining.tsv)，另见 Windows 阶段的[离线核对页](../../private/windows-report/index.html)和[试听页](../../private/windows-report/listen.html)。Mac 已从同一原生菜单读取新增歌曲。简体中文 Apple 组合增加三个资源路径，签名包共 922 个清单成员。GM 行数与各难度实际曲数见 [实测](../../PROJECT/catalog/MAC_COUNTS.md)。
 - **内核** 歌曲包的检查、转制与合并由 Swift 内核 PJDModKit（[native/modkit](../../native/modkit)）完成，Mac 经 pjdmod 调用，Python 里对应的实现已删。五套真实输入的产物与基准逐字节相同，新生成的静态影片按帧数、时间戳和画面核对（2026-12-22）。
 
-- **衣装包和资源包** 只有“歌姬计划”能导入，由同一个内核里 `Device` 开头的文件分类、转换和合层，Mac 的构建不经过它们。冻结用例里，产物与参考实现逐项相同，只有歌的包与改动前逐项相同。仅在 Mac 上验过。规格见 modules 卡的专题导读。
+- **衣装包和资源包** 只有“歌姬计划”能导入，由同一个内核里 `Device` 开头的文件分类、转换和合层，Mac 的构建不经过它们。冻结用例里，产物与参考实现逐项相同，只有歌的包与改动前逐项相同，iPad 上也核对过（2026-12-23）。规格见 modules 卡的专题导读。
 
 ## 已定结论与规则
 
