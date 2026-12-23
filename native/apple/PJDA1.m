@@ -123,16 +123,24 @@ bool pjd_boot(NSString *doc, NSString *bundle) {
 #endif
 #if PJD_DEVMODS
         extern NSString *pjd_modkit_version(void); fprintf(stderr, "PJDIOS: modkit %s\n", pjd_modkit_version().UTF8String);
-        unsetenv("PJD_DEVICE_LAYER");
         NSString *mods = [support.path stringByAppendingPathComponent:@"Mods"];
-        NSString *reason;
-        NSString *layer = pjd_device_layer(mods, @PJD_MANIFEST_SHA, &reason);
-        if (layer) {
-            NSString *overlay = [NSString stringWithFormat:@"%@/romfs:%@", layer, rom];
-            if (setenv("DM_ROMFS_OVERLAY", overlay.fileSystemRepresentation, 1) ||
-                setenv("PJD_DEVICE_LAYER", layer.fileSystemRepresentation, 1)) return false;
-            fprintf(stderr, "PJDIOS: device layer %s\n", layer.lastPathComponent.UTF8String);
-        } else if (reason) {
+        NSString *reason, *overlay = rom;
+        NSDictionary<NSString *, NSString *> *layers = pjd_device_layers(mods, @PJD_MANIFEST_SHA, &reason);
+        static const char *const kinds[][3] = {
+            {"layer", "PJD_DEVICE_LAYER", "PJDIOS: device layer"},
+            {"costumes", "PJD_DEVICE_COSTUMES", "PJDIOS: device costumes"},
+            {"resources", "PJD_DEVICE_RESOURCES", "PJDIOS: device resources"},
+        };
+        for (size_t i = 0; i < sizeof kinds / sizeof *kinds; ++i) unsetenv(kinds[i][1]);
+        for (size_t i = 0; i < sizeof kinds / sizeof *kinds; ++i) {
+            NSString *layer = layers[@(kinds[i][0])];
+            if (!layer) continue;
+            overlay = [NSString stringWithFormat:@"%@/romfs:%@", layer, overlay];
+            if (setenv(kinds[i][1], layer.fileSystemRepresentation, 1)) return false;
+            fprintf(stderr, "%s %s\n", kinds[i][2], layer.lastPathComponent.UTF8String);
+        }
+        if (setenv("DM_ROMFS_OVERLAY", overlay.fileSystemRepresentation, 1)) return false;
+        if (reason) {
             fprintf(stderr, "[RED] devmods: %s\n", reason.UTF8String);
             [reason writeToFile:[mods stringByAppendingPathComponent:@"boot-error.txt"]
                      atomically:YES encoding:NSUTF8StringEncoding error:nil];

@@ -19,6 +19,7 @@ DIVA = PRIVATE / "devmods/mac"
 DATABASE = "JP108-user1-records.sqlite3"
 GFX = PRIVATE / "mac/graphics/result"
 LIB = f"mac/b-{CHAIN}.img"
+LAYERS = dict(resources="PJD_DEVICE_RESOURCES", costumes="PJD_DEVICE_COSTUMES", layer="PJD_DEVICE_LAYER")
 
 
 def environment(folder, graphics, language=LANGUAGE):
@@ -32,7 +33,7 @@ def environment(folder, graphics, language=LANGUAGE):
 
 
 def run(host, graphics, seconds, resume=None, profile_memory=False, variant="baseline", language=LANGUAGE,
-        *, expansion=None, layer=None):
+        *, expansion=None, layers=None):
     arm = rewrite(variant, expansion=expansion)
     profile, shader = verified_inputs(graphics, arm, variant)
     root = DIVA / "run" if expansion else RUN
@@ -57,8 +58,9 @@ def run(host, graphics, seconds, resume=None, profile_memory=False, variant="bas
                    PJD_MAIN_BUILD=measured_build().hex(), PJD_OBJECT=digest(arm / "modules.o"))
     if expansion:
         env["DM_AUDIO_MUTE"] = "1"
-        if layer:
-            env.update(DM_ROMFS_OVERLAY=f"{layer / 'romfs'}:{mod / 'romfs'}", PJD_DEVICE_LAYER=str(layer))
+        roots = [*(layers[name] for name in LAYERS if name in layers), mod]
+        env["DM_ROMFS_OVERLAY"] = ":".join(str(root / "romfs") for root in roots)
+        env.update({LAYERS[name]: str(path) for name, path in layers.items()})
     if resume:
         copy_save(resume, manifest, folder, variant)
     if profile_memory:
@@ -158,10 +160,13 @@ def main():
     source.add_argument("--variant", choices=PRODUCTS, default="baseline")
     source.add_argument("--diva", type=Path)
     parser.add_argument("--layer", type=Path)
+    parser.add_argument("--costumes", type=Path)
+    parser.add_argument("--resources", type=Path)
     parser.add_argument("--language", choices=(LANGUAGE, "ja"), default=LANGUAGE)
     args = parser.parse_args()
-    if args.layer and (not args.diva or args.action != "run"):
-        parser.error("--layer 仅用于 run --diva")
+    layers = {name: path.absolute() for name in LAYERS if (path := getattr(args, name))}
+    if layers and (not args.diva or args.action != "run"):
+        parser.error("--layer、--costumes、--resources 仅用于 run --diva")
     expansion = None
     if args.diva:
         if args.action == "images" or args.resume or args.profile_memory or args.language != LANGUAGE:
@@ -179,7 +184,7 @@ def main():
         info = read(root / "build.json")
         require(info == host_identity(args.variant, host, expansion), "rebuild the host")
         return run(host, GFX, args.seconds, args.resume, args.profile_memory, args.variant, args.language,
-                   expansion=expansion, layer=args.layer.absolute() if args.layer else None)
+                   expansion=expansion, layers=layers)
 
 
 if __name__ == "__main__":

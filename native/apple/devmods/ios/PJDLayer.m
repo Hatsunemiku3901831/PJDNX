@@ -53,34 +53,45 @@ static NSString *checkFiles(NSString *root, NSDictionary *files) {
     return nil;
 }
 
-NSString *pjd_device_layer(NSString *mods, NSString *base, NSString **reason) {
+static NSString *checkLayer(NSString *mods, NSString *base, NSDictionary *part, NSString **root) {
+    if (![part isKindOfClass:NSDictionary.class]) return @"current 无法读取";
+    NSString *layer = part[@"layer"];
+    NSString *manifest = part[@"manifest"];
+    if (![layer isKindOfClass:NSString.class] || ![manifest isKindOfClass:NSString.class])
+        return @"current 无法读取";
+    *root = [[mods stringByAppendingPathComponent:@"Layers"] stringByAppendingPathComponent:layer];
+    NSString *file = [*root stringByAppendingPathComponent:@"layer.json"];
+    if (![fileHash(file) isEqual:manifest]) return @"layer.json 与记录的摘要不符";
+    NSDictionary *doc = readObject(file);
+    NSDictionary *files = doc[@"files"];
+    if (![doc[@"format"] isEqual:@"pjdios-device-layer/1"] || ![files isKindOfClass:NSDictionary.class])
+        return @"设备层的格式不符";
+    if (![doc[@"base"] isEqual:base]) return @"设备层与安装包不匹配";
+    return checkFiles(*root, files);
+}
+
+NSDictionary<NSString *, NSString *> *pjd_device_layers(NSString *mods, NSString *base, NSString **reason) {
     *reason = nil;
     NSString *current = [mods stringByAppendingPathComponent:@"current"];
     struct stat info;
     if (lstat(current.fileSystemRepresentation, &info) && errno == ENOENT) return nil;
     NSDictionary *record = readObject(current);
-    NSString *layer = record[@"layer"];
-    NSString *manifest = record[@"manifest"];
-    if (![layer isKindOfClass:NSString.class] || ![manifest isKindOfClass:NSString.class]) {
+    if (!record) {
         *reason = @"current 无法读取";
         return nil;
     }
-    NSString *root = [[mods stringByAppendingPathComponent:@"Layers"] stringByAppendingPathComponent:layer];
-    NSString *file = [root stringByAppendingPathComponent:@"layer.json"];
-    if (![fileHash(file) isEqual:manifest]) {
-        *reason = @"layer.json 与记录的摘要不符";
-        return nil;
+    NSMutableDictionary *layers = [NSMutableDictionary dictionary];
+    for (NSString *key in @[@"layer", @"costumes", @"resources"]) {
+        if (!record[key]) continue;
+        NSDictionary *part = [key isEqual:@"layer"] ? record : record[key];
+        NSString *root;
+        NSString *error = checkLayer(mods, base, part, &root);
+        if (error) {
+            NSDictionary *prefix = @{@"layer": @"", @"costumes": @"衣装层：", @"resources": @"资源层："};
+            *reason = [prefix[key] stringByAppendingString:error];
+            return nil;
+        }
+        layers[key] = root;
     }
-    NSDictionary *doc = readObject(file);
-    NSDictionary *files = doc[@"files"];
-    if (![doc[@"format"] isEqual:@"pjdios-device-layer/1"] || ![files isKindOfClass:NSDictionary.class]) {
-        *reason = @"设备层的格式不符";
-        return nil;
-    }
-    if (![doc[@"base"] isEqual:base]) {
-        *reason = @"设备层与安装包不匹配";
-        return nil;
-    }
-    *reason = checkFiles(root, files);
-    return *reason ? nil : root;
+    return layers;
 }

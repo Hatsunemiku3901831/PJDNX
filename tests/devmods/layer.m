@@ -5,10 +5,12 @@ int main(int argc, char **argv) {
     @autoreleasepool {
         if (argc != 3) return 2;
         NSString *reason;
-        NSString *layer = pjd_device_layer(@(argv[1]), @(argv[2]), &reason);
-        if (layer) printf("layer %s\n", layer.UTF8String);
-        else if (reason) printf("rejected %s\n", reason.UTF8String);
-        else puts("none");
+        NSDictionary<NSString *, NSString *> *layers = pjd_device_layers(@(argv[1]), @(argv[2]), &reason);
+        if (reason) printf("rejected %s\n", reason.UTF8String);
+        else if (!layers.count) puts("none");
+        else for (NSString *key in @[@"layer", @"costumes", @"resources"]) {
+            if (layers[key]) printf("%s %s\n", key.UTF8String, layers[key].UTF8String);
+        }
         return 0;
     }
 }
