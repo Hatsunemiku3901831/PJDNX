@@ -388,17 +388,15 @@ static size_t guest_file_chunk_for(size_t total, int *n_out) {
     *n_out = (int)((total + chunk - 1) / chunk);
     return chunk;
 }
-// These JP 1.0.8 ranges avoid the page-rounded Metal pools and showed no activity during either three-song run.
-static int map_cold_bss(const char *name, uint8_t *base, size_t len) {
+// These ranges lie in main's two static heaps, at .bss offsets measured on 1.0.8. They avoid the page-rounded Metal pools
+// and showed no activity during either three-song run.
+static int map_cold_bss(const char *name, uint8_t *base) {
     static const struct { unsigned off, pages; } spans[] = {
         {0x01734000, 3140}, {0x04bc8000, 365}, {0x05520000, 388}, {0x05b34000, 377},
         {0x1b4e0000, 6447}, {0x219a0000, 2635}, {0x242d0000, 2516}, {0x42f40000, 835}
     };
     enum { count = sizeof spans / sizeof *spans };
     if (strcmp(name, "main")) return 0;
-    const module_t *m = &g_mod[0];
-    if (strcmp(m->name, "main") || strcmp(m->build_id, "e2c90615267660a5a9d164454fdc99ca") || m->file_image_len != 0xcd8000 || len != 0xbdd20000)
-        die("DM_GUEST_FILE_COLD: module %s build %s file %#llx bss %#zx", m->name, m->build_id, (unsigned long long)m->file_image_len, len);
     int nb = atomic_load_explicit(&g_gf_nbss, memory_order_acquire);
     if (nb + count > GF_BSS_MAX) die("DM_GUEST_FILE_COLD: %d + %d bss ranges exceed %d", nb, count, GF_BSS_MAX);
     char line[160], why[1400]; int at = 0; size_t total = 0;
@@ -437,7 +435,7 @@ int dm_guest_file_map_bss(const char *name, void *base, size_t len) {
         LOG("[RED] [mem] guest memory (%s bss): anonymous (DM_GUEST_FILE: range %p+%#zx is not %zu-byte aligned)", name ? name : "mod", base, len, pg);
         return 0;
     }
-    if (!guest_file_decide()) return g_gf_cold ? map_cold_bss(name, base, len) : 0;
+    if (!guest_file_decide()) return g_gf_cold ? map_cold_bss(name, base) : 0;
     if (atomic_load_explicit(&g_gf_nbss, memory_order_acquire) >= GF_BSS_MAX) {
         LOG("[RED] [mem] guest memory (%s bss): anonymous (DM_GUEST_FILE: more than %d file-backed module bss ranges)", name ? name : "mod", GF_BSS_MAX);
         return 0;

@@ -561,7 +561,7 @@
       "sha256": "3acde8d03f3fa2447b7442000a64cdab64f8a6c81718cfcac9637664b9300897",
       "git_blob_sha": "9c615e986be2db49e111c2e80be24a554b379049",
       "category": "gfx",
-      "local_sha256": "62c6c8595b993023c5b3260259074d93bb20cd07fc5d09f6779ef3d3cbc4137c"
+      "local_sha256": "136c264e105ed338bbc377fd4c06c008ba5632423ed63c2b4b4ce880b38fcb4b"
     },
     {
       "path": "dm/gfx/nvn/nvn_ndve.inc",
@@ -1881,7 +1881,7 @@
       "sha256": "156a077946ecc0f4f51f037e24188be96ec1912998ee7c0c9974329140874170",
       "git_blob_sha": "d749568dfc2392ae36d1bb913afe61e71cb6ed69",
       "category": "host",
-      "local_sha256": "1238df997c6c08f359117f96bc181ec95c3dbfb673cfb11f49809ed28b4560d0"
+      "local_sha256": "2e8bc0f4d9bcb7e72e0ba8c1f7848ac71bd0d46dce00a9347a8ba46d7292ce0e"
     },
     {
       "path": "dm/host/hle_friends.c",
@@ -2197,7 +2197,7 @@
       "sha256": "57ee1804a3cddaebf477b3d429265d5b55ea6ccd911cc1d46f990e9992996bc4",
       "git_blob_sha": "114869badf4ad02520275142350729a56c85b14d",
       "category": "host",
-      "local_sha256": "95e6838551de6a6d0474db4a5f232e7fb95ee2ea6e4ea0e7f2d2661e8a493eb1"
+      "local_sha256": "c3c6b6c763ffc15e092b668207fbd191f3204e8a67ab80b69c01159f848e2343"
     },
     {
       "path": "dm/host/hle_swkbd.c",

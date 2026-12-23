@@ -13,7 +13,7 @@ from pathlib import Path
 
 from . import apple, cn_font, cover, eden_preset, embed, features, ios_pad, mac_arm, mac_session, metal
 from .common import (
-    BUNDLE_PREFIX, GAME, LANGUAGE, LOCK, MAC_PIN, MODULES, ROOT, TITLE, VERSION, WORK,
+    BUNDLE_PREFIX, GAME, LANGUAGE, LOCK, MAC_PIN, MODULES, PACKAGE, ROOT, TITLE, VERSION, WORK,
     digest, inventory, read, require, runtime_id, save, stage, tool_env, validate_mac_nx,
 )
 from .fixed import fingerprint, record, validate_output
@@ -142,6 +142,8 @@ def build_header(manifest, doc, count, combined):
         presentation += '#define PJD_SET_ENV (' + " || ".join(
             f'setenv("{key}", PJD_{key}, 1)' for key in env) + ')\n'
     return (f'#define PJD_MANIFEST_SHA "{manifest}"\n'
+            f'#define PJD_VERSION "{VERSION}"\n'
+            f'#define PJD_PACKAGE "{PACKAGE}"\n'
             f'#define PJD_PURPOSE "{doc["purpose"]}"\n'
             f'#define PJD_HAS_MOD {int(combined or count > 0)}\n'
             f'#define PJD_EXTENSION {int(combined)}\n'

@@ -551,7 +551,8 @@ static void res_q_put(id<MTLAllocation> r, int add) {   // Caller holds g_res_mu
     g_res_q[g_res_qn++] = (res_op){CFBridgingRetain(r), add};
 }
 int dm_guest_file_active(void);   // 1 when DM_GUEST_FILE is active (hle_svc.c; weak stub in t_host_stubs.c)
-static uintptr_t init_lo, init_hi, shared_lo;
+static uintptr_t init_lo, init_hi;
+static int shared_chunks;
 static unsigned long long init_skipped, init_skipped_snapshot;
 static void c2_res_event(id<MTLAllocation> obj, unsigned op) {
     if (![obj conformsToProtocol:@protocol(MTLBuffer)]) return;
@@ -1531,15 +1532,7 @@ static void mtl_init_once(void) {
     if (!g_nvn_deswz_gpu) MLOG("[RED] GPU deswizzle init failed; swizzled textures fall back to the CPU");
     MLOG("Metal device %s", g_dev.name.UTF8String);
     const char *chunks = getenv("DM_NVN_SHARED_CHUNKS");
-    if ((!chunks || !strcmp(chunks, "1")) && (!dm_guest_file_active() || dm_guest_cold_anon_lo)) {
-        for (int i = 0; i < g_nmod; i++) {
-            const module_t *m = &g_mod[i];
-            if (m->nro || strcmp(m->name, "main") || m->patch_off >= 0 || strcmp(m->build_id, "e2c90615267660a5a9d164454fdc99ca")) continue;
-            if (m->file_image_len == 0xcd8000 && m->key_page_off == 0xbe9f8000)
-                shared_lo = (uintptr_t)m->base + m->file_image_len + 0x9cba0000;
-            break;
-        }
-    }
+    shared_chunks = (!chunks || !strcmp(chunks, "1")) && (!dm_guest_file_active() || dm_guest_cold_anon_lo);
     const char *skip = getenv("DM_NVN_INIT_SCAN_SKIP");
     if ((!skip || !strcmp(skip, "1")) && (!dm_guest_file_active() || dm_guest_cold_anon_lo)) {
         for (int i = 0; i < g_nmod; i++) {
@@ -2166,7 +2159,7 @@ static int pool_res_note(id<MTLBuffer> buf, char *out, size_t n) {
 typedef struct { const void *mem; uint64_t size; uintptr_t lo, hi, a, b; __strong id<MTLBuffer> buf; int sparse_run; uint32_t flags; } pool_new;
 static int pool_chunks(void) { static int c = -1; if (c < 0) { const char *e = getenv("DM_NVN_POOL_CHUNKS"); c = !e || atoi(e); } return c; }
 static int pool_chunk_candidate(const pool_new *n) {
-    return n->size >= BIG_MIN || (shared_lo && n->lo == shared_lo && n->size == (224u << 20) && n->flags == 0x22 && !n->sparse_run);
+    return n->size >= BIG_MIN || (shared_chunks && n->size == (224u << 20) && n->flags == 0x22 && !n->sparse_run);
 }
 static id<MTLBuffer> pool_buf_made(const void *mem, uint64_t size, uintptr_t a, uintptr_t b) {
     id<MTLBuffer> buf = pool_buf(a, b);
@@ -2218,7 +2211,7 @@ static void pool_new_put(pool_new *n) {   // caller holds g_mu
         g_pidx_ok = 0; g_plast = -1; atomic_fetch_add(&g_pool_gen, 1); g_pool_adds++; atomic_fetch_add(&g_big_n, 1);
         if (n->size < BIG_MIN) {
             static int logged;
-            if (!logged) { logged = 1; MLOG("DM_NVN_SHARED_CHUNKS=1 JP 1.0.8 main.bss+0x9cba0000 224 MiB flags=0x22 in chunks"); }
+            if (!logged) { logged = 1; MLOG("DM_NVN_SHARED_CHUNKS=1 224 MiB flags=0x22 in chunks"); }
             return;
         }
         static int nl; if (nl++ < 8) MLOG("memory pool %p+%llu MB: in chunks, wired as far as lookups reach", n->mem, (unsigned long long)(n->size >> 20));

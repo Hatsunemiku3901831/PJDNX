@@ -45,7 +45,6 @@ static bool fixedFiles(NSString *root) {
     id doc = data ? [NSJSONSerialization JSONObjectWithData:data options:0 error:nil] : nil;
     if (![doc isKindOfClass:NSDictionary.class] || ![doc[@"format"] isEqual:@"a1-fixed/1"] ||
         ![doc[@"target"][@"title"] isEqual:@"0100F3100DA46000"] ||
-        ![doc[@"target"][@"version"] isEqual:@"1.0.8"] ||
         ![doc[@"purpose"] isEqual:@PJD_PURPOSE]) return false;
     NSDictionary *files = doc[@"files"];
     if (![files isKindOfClass:NSDictionary.class]) return false;
@@ -76,7 +75,7 @@ bool pjd_boot(NSString *doc, NSString *bundle) {
     NSString *root = [bundle stringByAppendingPathComponent:@"MOD"];
     NSString *aoc = [bundle stringByAppendingPathComponent:@"aoc"];
     NSArray *dlc = [fm contentsOfDirectoryAtPath:aoc error:nil];
-    if (dlc.count != 20 || ![[NSSet setWithArray:dlc] isEqualToSet:
+    if (![[NSSet setWithArray:dlc] isEqualToSet:
         [NSSet setWithArray:[@PJD_AOC_FILES componentsSeparatedByString:@" "]]] ||
         [fm fileExistsAtPath:[bundle stringByAppendingPathComponent:@"mods"]] ||
         [NSBundle.mainBundle objectForInfoDictionaryKey:@"DMPrewarmUploadURL"] ||
@@ -122,6 +121,7 @@ bool pjd_boot(NSString *doc, NSString *bundle) {
         if (!support) return false;
 #endif
 #if PJD_DEVMODS
+        if (setenv("PJD_PACKAGE", PJD_PACKAGE, 1)) return false;
         extern NSString *pjd_modkit_version(void); fprintf(stderr, "PJDIOS: modkit %s\n", pjd_modkit_version().UTF8String);
         NSString *mods = [support.path stringByAppendingPathComponent:@"Mods"];
         NSString *reason, *overlay = rom;
@@ -155,7 +155,7 @@ bool pjd_boot(NSString *doc, NSString *bundle) {
         if (!extra || setenv("PJD_EXTENSION_DB", extra.fileSystemRepresentation, 1)) return false;
 #endif
     }
-    fprintf(stderr, "PJDIOS: %s, verified manifest %s, %lu DLC in %.2f s\n",
+    fprintf(stderr, "PJDIOS: %s, verified manifest %s, %lu DLC in %.2f s, JP " PJD_VERSION "\n",
             PJD_PURPOSE, PJD_MANIFEST_SHA, (unsigned long)dlc.count,
             NSProcessInfo.processInfo.systemUptime - started);
     return true;
