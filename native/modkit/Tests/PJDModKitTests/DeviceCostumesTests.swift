@@ -128,6 +128,32 @@ struct DeviceCostumesTests {
         #expect(paths == ["skin_param/ext_skp_mesh.txt"])
     }
 
+    @Test func sharedArchive() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let item = ["no": "8", "objset.length": "3", "objset.0": "A", "objset.1": "B", "objset.2": "C"]
+        try tables([module(31)], [data(12, 8)], items: [item])
+        let sets = [
+            ObjectSet(id: 1, name: "A", object: "a_obj.bin", texture: "a_tex.bin", archive: "Shared.farc"),
+            ObjectSet(id: 2, name: "B", object: "b_obj.bin", texture: "b_tex.bin", archive: "Shared.farc"),
+            ObjectSet(id: 3, name: "C", object: "a_obj.bin", texture: "a_tex.bin", archive: "shared.farc"),
+        ]
+        try ObjectDB(sets, []).serialized().writeFile(rom.appendingPathComponent("objset/mod_obj_db.bin"))
+        let members = [("a_obj.bin", [modelData([], textures: [500])]), ("a_tex.bin", [tex]),
+                       ("b_obj.bin", [modelData([], textures: [700])]), ("b_tex.bin", [tex])]
+        try writeArchive(members, to: rom.appendingPathComponent("objset/Shared.farc"), compressed: true)
+        let file = out.appendingPathComponent("part.json").path
+        try #require(convert().part).save(file)
+        let part = try JSON.read(file), files = out.appendingPathComponent("files")
+        let paths = try part["sets"].items.map { try $0.items[4].text }
+        #expect(paths == ["Shared.farc", "4001_Shared.farc", "4002_shared.farc"])
+        for (path, pair) in zip(paths, [("a", 90000), ("b", 90001), ("a", 90000)]) {
+            let archive = try DeviceArchive(Data(contentsOf: files.appendingPathComponent("objset/" + path)))
+            #expect(archive.names == [pair.0 + "_obj.bin", pair.0 + "_tex.bin"])
+            #expect(try DeviceModel(archive.data(0)).textures == [pair.1])
+        }
+        #expect(try part["files"].matches(payloadFiles(files.path)))
+    }
+
     @Test func rejectionReasons() throws {
         defer { try? FileManager.default.removeItem(at: root) }
         let names = ["NotFound", "JP", "Other", "Gone", "Broken", "Locked", "Short", "Huge", "Partial",

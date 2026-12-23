@@ -336,18 +336,22 @@ private struct CostumeConversion {
         var bytes = try output.files.reduce(0) { try $0 + $1.1["bytes"].integer }
         if keys.isEmpty { try step("衣装", units.count, units.count, bytes) }
         var setRows = [JSON](), meshRows = [JSON](), mine = Set<Data>()
+        var archives = Set<Data>()
         for (i, key) in keys.enumerated() {
             let set = sets[key]!, id = setIDs.lowerBound + i
+            // Each group needs its own output because its texture cuts can differ.
+            let first = archives.insert(Data(set.archive.lowercased().utf8)).inserted
+            let archive = first ? set.archive : "\(id)_\(set.archive)"
             try autoreleasepool {
                 let (obj, tex) = try members(set)
                 let model = try DeviceModel(obj).renumbered(ids)
                 let textures = try DeviceTextures(tex).dropping(cuts[key]!)
-                try output.put("objset/" + set.archive, [(set.object, [model]), (set.texture, textures.parts)])
+                try output.put("objset/" + archive, [(set.object, [model]), (set.texture, textures.parts)])
             }
             bytes += try output.files.last!.1["bytes"].integer
             try step("衣装", (i + 1) * units.count / keys.count, units.count, bytes)
             setRows.append(.array([.int(id), .string(set.name), .string(set.object),
-                                   .string(set.texture), .string(set.archive)]))
+                                   .string(set.texture), .string(archive)]))
             for mesh in meshes where mesh.set == set.id {
                 meshRows.append(.array([.int(mesh.id), .int(id), .string(mesh.name)]))
                 mine.insert(Data(mesh.name.lowercased().utf8))
