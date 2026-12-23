@@ -85,7 +85,7 @@ static void commit(void) { uint64_t r[31]={1}; gate(r,14); r[0]=0; gate(r,15); }
 
 int main(int argc,char **argv) {
     assert(argc==5); read_fixture(argv[1]);
-    assert(pjd_ext_install((uintptr_t)table-0x4d0e171c,argv[2],songs,count,rules,0,fatal)==SQLITE_OK);
+    assert(pjd_ext_install((uintptr_t)table,argv[2],songs,count,rules,0,fatal)==SQLITE_OK);
     if(!strcmp(argv[4],"add")) { scan(argv[3],0); save_new(); }
     else if(!strcmp(argv[4],"old")) { scan(argv[3],0); commit(); }
     else if(!strcmp(argv[4],"verify")) scan(argv[3],1);

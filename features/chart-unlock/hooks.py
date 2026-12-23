@@ -1,14 +1,8 @@
-from hashlib import sha256
-
-from pjdios.common import require
+from pjdios.common import hook_rows, require
 
 
 def observers(main_text, ctx):
-    require(main_text[0xC9B70:0xC9B78].hex() == "00744439c0035fd6" and
-            sha256(main_text[0xC9B40:0xC9BA0]).hexdigest() ==
-            "26e649563523d5e619d91d632d20f5bd690ffbc991f576b023514a0263d584e5",
-            "unexpected JP chart availability getter")
-    return [(0xC9B70, 18 | 16 << 8, "39447400", "jp: read chart availability for fixed edition")]
+    return hook_rows("observe", "chart-unlock")
 
 
 def content(mod, ctx):

@@ -90,10 +90,10 @@ def main():
         text = score_hooks.load_main()
         plans = dict(baseline=[], scores=score_hooks.sites(), combined=lyric_hooks.verified_sites(text))
         sdk = subprocess.check_output(["xcrun", "--sdk", "iphoneos", "--show-sdk-path"], text=True).strip()
-        for name, plan in plans.items():
+        for name, stamp in LOCKS["reference"].items():
             with stage(ROOT / name) as dest:
-                build(dest, plan, index, sdk)
-                verify_lock(read(dest / "report.json"), LOCKS["reference"][name])
+                build(dest, plans[name], index, sdk)
+                verify_lock(read(dest / "report.json"), stamp)
             print(name, "verified", flush=True)
     print(prepare(registry, rebuild=True))
 

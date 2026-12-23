@@ -1,0 +1,44 @@
+cut	achievement-display	0x87795c	08011a0b	4803084b	achievement: end at the true number of digits
+cut	achievement-display	0x8779d0	e80b40f93f0308eb62000054	3f0b00710897981a6800f836	achievement: account for the decimal point and pad only negative indices
+cut	high-frame-rate	0x1fedd4		1c000014600e40bd611240bd68624039c8000034628e432d4218231e03102e1e4248231e0008221e623241bd0004021f0800381e0101221e0038211e601200bd681600b9ae000014	JP: accumulate whole logic ticks from the current fractional frame
+cut	high-frame-rate	0x1ff090		0190241e0158211e680a40391f2003d5	JP: min(elapsed * 60, 10) without rounding subframes up to one
+cut	high-frame-rate	0x1ff0b4		e800003548ffff17	JP: preserve paused tick state, otherwise accumulate before tasks
+cut	wide-sprites	0x1db0a4	08344079012d0012	081840b9016d0f53	AET: read full info and extract set 15..27
+cut	wide-sprites	0x60c29c	0a410a2a	0a3d0a2a	TXP: cache key uses set << 15
+cut	wide-sprites	0x60c554	283c0012	28380012	sprite: texture local mask
+cut	wide-sprites	0x6101ec	a86e1053	a86e0f53	sprite: draw set 15..27
+cut	wide-sprites	0x610280	083d4092	08394092	sprite: draw local mask
+cut	wide-sprites	0x613828	296c1053	296c0f53	sprite: texture set 15..27
+cut	wide-sprites	0x61389c	293c0012	29380012	sprite: texture index mask
+cut	wide-sprites	0x6138bc	296c1053	296c0f53	sprite: dimensions set 15..27
+cut	wide-sprites	0x613900	293c0012	29380012	sprite: dimensions local mask
+cut	wide-sprites	0x613988	296c1053	296c0f53	sprite: lookup set 15..27
+cut	wide-sprites	0x61450c	7c421c0b	7c3e1c0b	sprite DB: rebase by set << 15
+cut	wide-sprites	0x615148	9642080b	963e080b	sprite DB: reverse sprite key
+cut	wide-sprites	0x615248	8842080b	883e080b	sprite DB: reverse texture key
+observe	chart-unlock	0xc9b70	4114	39447400	jp: read chart availability for fixed edition
+observe	device-names	0x3be78c	275	aa0003e1	module name
+observe	device-names	0x3b6784	531	aa0003e1	customize name
+observe	long-lyrics	0x172fc8	273	f900027f	clear before lookup: x0 owner, x19 inline buffer
+observe	long-lyrics	0x1730b4	529	aa1303e0	prepare: x20 owner, w21 lyric, x1 source, x19 destination, w2 capacity
+observe	long-lyrics	0x174748	785	aa1503e1	draw: x19 owner, x21 text, w3 color
+observe	long-lyrics	0x1730bc	1041	394023e8	publish: x20 owner, x19 target, x0 length, x1 transient source
+observe	long-lyrics	0x1695d0	1297	f82b681f	clear: x0 owner, x11 offset
+observe	long-lyrics	0x170e68	1553	f90002bf	clear: x19 owner, x21 inline buffer
+observe	long-lyrics	0x1999dc	1809	f829691f	clear: x8 owner, x9 offset
+observe	song-limit	0xc5630	274	b9000020	create: STR w0, [x1]
+observe	song-limit	0xc5b78	530	b9000261	create: STR w1, [x19]
+observe	song-limit	0xc5f4c	786	b9000020	create: STR w0, [x1]
+observe	song-limit	0xc6648	1042	b9000380	create: STR w0, [x28]
+observe	song-limit	0xc68b0	1298	b9000340	create: STR w0, [x26]
+observe	song-limit	0xc6b0c	1554	b9000360	create: STR w0, [x27]
+observe	song-limit	0xc88ac	1810	b9000281	create: STR w1, [x20]
+observe	song-limit	0xc8b58	2066	b9000261	create: STR w1, [x19]
+observe	song-limit	0xc9db4	2322	b90002a0	create: STR w0, [x21]
+observe	song-limit	0xca06c	2578	b9000280	create: STR w0, [x20]
+observe	song-limit	0xca3b4	2834	b90002a0	create: STR w0, [x21]
+observe	song-limit	0xc9318	3090	b9400280	load: before reading record PV
+observe	song-limit	0xc932c	3346	f1000739	load: before decrementing remaining records
+observe	song-limit	0xc90e0	3602	aa1303e0	write: primary record count in x0
+observe	song-limit	0xc9540	3858	394002c8	commit: nn::fs::Commit result in w0
+data	song-limit	0x4d0e171c			score record table

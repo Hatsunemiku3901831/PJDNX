@@ -15,7 +15,7 @@ typedef struct {
 extern "C" {
 #endif
 
-int pjd_eden_start(pjd_eden_session *session, uintptr_t base, const char *database,
+int pjd_eden_start(pjd_eden_session *session, uintptr_t table, const char *database,
                    const pjd_ext_song *songs, size_t count, const char *score_rules,
                    void (*fatal)(const char *));
 void pjd_eden_stop(pjd_eden_session *session);

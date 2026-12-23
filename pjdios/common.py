@@ -120,6 +120,13 @@ def source(rel):
     return MOUNTS[prefix].joinpath(*parts[count:])
 
 
+def hook_rows(kind, feature):
+    """这一版 main 的改写行。cut：偏移、原字节、新字节、说明。observe：偏移、门和事件、指令字、说明。"""
+    rows = (line.split("\t") for line in (GAME / "hooks.tsv").read_text("utf-8").splitlines())
+    return [(int(offset, 16), int(a) if kind == "observe" else a, b, reason)
+            for k, key, offset, a, b, reason in rows if (k, key) == (kind, feature)]
+
+
 def check_plain(path):
     s = path.lstat()
     require(
@@ -201,7 +208,8 @@ validate_mac_nx = validate_nx
 def runtime_id():
     """Identify the checked runtime and the adapters compiled alongside it."""
     validate_nx()
-    files = [NX / "ORIGIN.json", GAME / "game.tsv", PROFILE / "keyboard.tsv", PROFILE / "features.json"]
+    files = [NX / "ORIGIN.json", GAME / "game.tsv", GAME / "hooks.tsv", PROFILE / "keyboard.tsv",
+             PROFILE / "features.json"]
     files.extend(p for p in (ROOT / "features").rglob("*") if p.suffix in (".c", ".h", ".inc", ".json", ".py"))
     for folder in ("apple", "eden"):
         files.extend(p for p in (ROOT / "native" / folder).iterdir() if p.is_file() and not p.name.startswith("."))

@@ -36,7 +36,7 @@ static void refresh(void) {
 }
 static void start(int mode) {
     refresh();
-    assert(pjd_ext_install((uintptr_t)base - 0x4d0e171c, database, songs, n, "synthetic-rule-v1", mode,
+    assert(pjd_ext_install((uintptr_t)base, database, songs, n, "synthetic-rule-v1", mode,
                            fatal) == SQLITE_OK);
 }
 static void unchanged(void) { assert(!memcmp(saved, base, sizeof base)); }

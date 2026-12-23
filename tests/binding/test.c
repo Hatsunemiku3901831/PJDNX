@@ -265,7 +265,7 @@ int main(int argc,char **argv) {
     memset(owner,0x53,sizeof owner);
     setup();
     const char *db=argv[1];
-    uintptr_t address=(uintptr_t)table-0x4d0e171c;
+    uintptr_t address=(uintptr_t)table-PJD_EDEN_RECORD_TABLE;
     const char *build=argv[4], *manifest=argv[5], *object=argv[6];
     assert(pjd_eden_start_fixed(&session,address,db,"other",manifest,object,fail)==-1);
     assert(pjd_eden_start_fixed(&session,address,db,build,"other",object,fail)==-1);
@@ -278,7 +278,7 @@ int main(int argc,char **argv) {
         assert(!callbacks[17] && !callbacks[18]);
         available[missing]=count;
     }
-    assert(pjd_eden_start(&session,address,db,pjd_eden_extra,0,PJD_EDEN_SCORE_RULES,fail)!=0);
+    assert(pjd_eden_start(&session,(uintptr_t)table,db,pjd_eden_extra,0,PJD_EDEN_SCORE_RULES,fail)!=0);
     assert(!callbacks[17] && !callbacks[18]);
     assert(!pjd_eden_start_fixed(&session,address,db,build,manifest,object,fail));
     assert(callbacks[17] && callbacks[18]);

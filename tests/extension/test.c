@@ -23,7 +23,7 @@ static void fatal(const char *message) {
     longjmp(failure, 1);
 }
 static int start(const char *rules, int mode) {
-    return pjd_ext_install((uintptr_t)base - 0x4d0e171c, db, songs, N, rules, mode, fatal);
+    return pjd_ext_install((uintptr_t)base, db, songs, N, rules, mode, fatal);
 }
 static int load_records(void) {
     uint64_t regs[31] = {[20] = (uintptr_t)base, [25] = PJD_EXT_SLOTS, [26] = PJD_EXT_STRIDE};
@@ -86,7 +86,7 @@ int main(int argc, char **argv) {
     present = 0;
     assert(start("rules", 0) == SQLITE_MISUSE);
     present = 1;
-    assert(!pjd_ext_install((uintptr_t)base - 0x4d0e171c, db, NULL, 0, "rules", 0, fatal));
+    assert(!pjd_ext_install((uintptr_t)base, db, NULL, 0, "rules", 0, fatal));
     static const uint8_t jp_only[] = {0, 3};
     pjd_ext_chart_masks(NULL, jp_only, sizeof jp_only);
     int32_t id = 1;

@@ -1,4 +1,4 @@
-/* JP v524288 experimental record storage. No calls into guest code from gates. */
+/* JP experimental record storage. No calls into guest code from gates. */
 #include "extension.h"
 #include <pthread.h>
 #include <sqlite3.h>
@@ -8,7 +8,7 @@
 extern void gate_obs_set(int id, void (*fn)(uint64_t *, int));
 extern int gate_obs_present(int id);
 
-enum { TABLE = 0x4d0e171c, LOAD = 12, STEP = 13, WRITE_PRIMARY = 14, COMMITTED = 15,
+enum { LOAD = 12, STEP = 13, WRITE_PRIMARY = 14, COMMITTED = 15,
        CHART_READ = 16 };
 typedef struct { uint8_t bytes[PJD_EXT_STRIDE]; } Record;
 typedef struct { int32_t id; char *key, *rev; } Entry;
@@ -221,9 +221,9 @@ void pjd_ext_close(void) {
     primary_written = 0;
 }
 
-int pjd_ext_install(uintptr_t main_base, const char *db_path, const pjd_ext_song *songs,
+int pjd_ext_install(uintptr_t table, const char *db_path, const pjd_ext_song *songs,
                     size_t count, const char *rules, int mode, void (*fatal)(const char *)) {
-    if (!main_base || main_base > UINTPTR_MAX - TABLE - PJD_EXT_SLOTS * PJD_EXT_STRIDE ||
+    if (!table || table > UINTPTR_MAX - PJD_EXT_SLOTS * PJD_EXT_STRIDE ||
         !db_path || !*db_path || (count != 0) != (songs != NULL) || count > INT32_MAX ||
         !rules || !*rules || mode < 0 || mode > 2 || !fatal || state.pool ||
         !gate_obs_present(PJD_EXT_GATE)) return SQLITE_MISUSE;
@@ -231,7 +231,7 @@ int pjd_ext_install(uintptr_t main_base, const char *db_path, const pjd_ext_song
     state.catalog = calloc(count ? count : 1, sizeof(Entry));
     state.pool = calloc(count + 1, sizeof(Record));
     state.rules = copy_text(rules);
-    state.table = main_base + TABLE;
+    state.table = table;
     state.mode = mode;
     state.fatal = fatal;
     int rc = SQLITE_NOMEM;

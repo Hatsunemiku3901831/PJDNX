@@ -3,7 +3,7 @@
 import unittest
 
 from pjdios import features, fixed
-from pjdios.common import ROOT
+from pjdios.common import hook_rows
 from pjdios import ios
 
 
@@ -32,24 +32,25 @@ class NativeFrameClock(unittest.TestCase):
         from unicorn.arm64_const import UC_ARM64_REG_X19, UC_ARM64_REG_S0, UC_ARM64_REG_S1
 
         cpu = Uc(UC_ARCH_ARM64, UC_MODE_ARM)
-        cpu.mem_map(0x1fe000, 0x2000)
+        rows = hook_rows("cut", "high-frame-rate")
+        tick, sample, paused = (off for off, *_ in rows)
+        cpu.mem_map(tick & -4096, 0x2000)
         state = 0x300000
         cpu.mem_map(state, 0x1000)
         cpu.reg_write(UC_ARM64_REG_X19, state)
-        from runpy import run_path
-        for off, code, _ in run_path(str(ROOT / "features/high-frame-rate/hooks.py"))["FRAME_CODE"]:
+        for off, _, code, _ in rows:
             cpu.mem_write(off, bytes.fromhex(code))
         # The intervening JP code writes the raw sample and the capped step.
         # Simulate just the latter store here, without including guest bytes.
-        cpu.emu_start(0x1fedd4, 0x1fee44, count=1)
+        cpu.emu_start(tick, tick + 0x70, count=1)
         cpu.mem_write(state + 12, struct.pack("<f", 1))
 
         def frame(seconds):
             cpu.reg_write(UC_ARM64_REG_S0, struct.unpack("<I", struct.pack("<f", seconds * 60))[0])
-            cpu.emu_start(0x1ff090, 0x1ff0a0)
+            cpu.emu_start(sample, sample + 0x10)
             step = struct.pack("<I", cpu.reg_read(UC_ARM64_REG_S1))
             cpu.mem_write(state + 0x130, step)
-            cpu.emu_start(0x1ff0b4, 0x1ff0d0, count=32)
+            cpu.emu_start(paused, paused + 0x1c, count=32)
             return struct.unpack("<f", step)[0], struct.unpack("<i", cpu.mem_read(state + 20, 4))[0]
 
         for hz in (120, 60, 80, 120):

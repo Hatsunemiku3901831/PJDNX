@@ -9,7 +9,9 @@ from .common import (
     INDEX_HASH,
     source,
     PRIVATE,
+    VERSION,
     digest,
+    hook_rows,
     read,
     require,
     save,
@@ -118,11 +120,12 @@ def observer_program(root, blob, expected, evidence=None):
 def catalog_header(manifest, obj, policy, songs, *, chart_masks=None):
     """A data-only C catalog independent of the synthetic replay machinery."""
     body = [
-        "/* Private JP 1.0.8 fixed roster. Do not distribute. */",
+        f"/* Private JP {VERSION} fixed roster. Do not distribute. */",
         "#ifndef PJD_EDEN_CATALOG_H",
         "#define PJD_EDEN_CATALOG_H",
         '#include "extension.h"',
         f'#define PJD_EDEN_MAIN_BUILD "{score_hooks.BUILD}"',
+        f'#define PJD_EDEN_RECORD_TABLE {hook_rows("data", "song-limit")[0][0]:#x}',
         f'#define PJD_EDEN_MANIFEST_SHA256 "{manifest}"',
         f'#define PJD_EDEN_OBJECT_SHA256 "{obj}"',
         f'#define PJD_EDEN_SCORE_RULES "{policy}"',

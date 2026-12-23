@@ -19,6 +19,7 @@ from .common import (
     VERSION,
     check_plain,
     digest,
+    hook_rows,
     read,
     require,
     save,
@@ -30,39 +31,12 @@ from .lyrics import simulate_lyrics
 from .songs import extract_song, inspect_dsc
 
 OUT = PRIVATE / "lyric-hooks"
-GATE = 17
+
+
 # Event numbering is shared with the isolated native fixtures. A gate executes
 # BEFORE the stored word. Only events 2 and 3 request register changes.
-EVENTS = (
-    (0x172FC8, 0xF900027F, "clear before lookup: x0 owner, x19 inline buffer"),
-    (0x1730B4, 0xAA1303E0, "prepare: x20 owner, w21 lyric, x1 source, x19 destination, w2 capacity"),
-    (0x174748, 0xAA1503E1, "draw: x19 owner, x21 text, w3 color"),
-    (0x1730BC, 0x394023E8, "publish: x20 owner, x19 target, x0 length, x1 transient source"),
-    (0x1695D0, 0xF82B681F, "clear: x0 owner, x11 offset"),
-    (0x170E68, 0xF90002BF, "clear: x19 owner, x21 inline buffer"),
-    (0x1999DC, 0xF829691F, "clear: x8 owner, x9 offset"),
-)
-
-# JP v524288 text ranges, including control flow and register setup around each
-# observation and the copied string's eventual consumers. End is exclusive.
-WINDOWS = (
-    (0x169510, 0x1695E4, "e969edede78569ef028af2eb9b9f8b5ff2155bd5a1b1429e1851d65b11a5acc5"),
-    (0x170E54, 0x170EE8, "0e8fb248161f7bf8a5e18288e6789c321832ef35e6faf9308df9bb81c828536c"),
-    (0x172FA0, 0x1730E0, "1a744e0fe12466b46c23041d70f26cea06d3603a71f640383066e7e5172450fa"),
-    (0x174650, 0x17475C, "820d89b11ddbbc081df91f2691853d9130b3a0cb80404a17bb3ff2973b183da6"),
-    (0x199960, 0x199A00, "56cda7c4b1d61b32d84593550a727f0e8d4a825165f96bd645122536d7a31472"),
-    (0x0588D0, 0x05892C, "2e13d3cd1a8e6d1773e1ed34a468f96aece04c21ac1e2284ec7d8c85f76e574e"),
-    (0x4B7140, 0x4B718C, "2c7a1551e89ab253a4769a3fb9b35e5080d7d7221bace3663df6f5c1ae393890"),
-    (0x1BDD50, 0x1BDE30, "5b36473c886910530d7fea5c66c071c2039bd08972a3659a398d759590606fc7"),
-    (0x2177D0, 0x2178F0, "af2d53de410f2857ca986dde69498ab036bf1b89e6e4dcbc483ccdbe9017a886"),
-)
-
-
 def sites():
-    return [
-        (off, GATE | event << 8, f"{word:08x}", reason)
-        for event, (off, word, reason) in enumerate(EVENTS, 1)
-    ]
+    return hook_rows("observe", "long-lyrics")
 
 
 def verified_sites(text):
@@ -70,15 +44,7 @@ def verified_sites(text):
     merged = score_hooks.sites() + sites()
     require(len({row[0] for row in merged}) == 22, "unexpected or overlapping observation sites")
     require(len({row[1] for row in merged}) == 22, "duplicate observation parameters")
-    verify_lyrics(text)
     return merged
-
-
-def verify_lyrics(text):
-    for off, word, _ in EVENTS:
-        require(text[off : off + 4] == struct.pack("<I", word), f"main +{off:#x}: expected {word:08x}")
-    for start, end, expected in WINDOWS:
-        require(sha256(text[start:end]).hexdigest() == expected, f"main +{start:#x}: window changed")
 
 
 def references(text):
@@ -271,7 +237,6 @@ def run(trial=False):
         "main_sha256": score_hooks.MAIN_SHA,
         "build": score_hooks.BUILD,
         "sites": plan,
-        "windows": WINDOWS,
         "references": references(text),
         "samples": candidates(),
     }

@@ -19,7 +19,8 @@ def initial(gate, event):
     regs = [0x41000000 + 0x10 * i for i in range(31)]
     if gate == 18:
         if event <= 11:
-            _, _, pv, dst, _ = score_hooks.STORES[event - 1]
+            word = int(score_hooks.sites()[event - 1][2], 16)
+            pv, dst = word & 31, word >> 5 & 31
             regs[pv], regs[dst] = 910, ORIGINAL
         elif event == 12:
             regs[20] = ORIGINAL
@@ -55,7 +56,8 @@ def expected(gate, event, alternate):
     changes = {}
     if gate == 18:
         if event <= 11:
-            _, _, pv, dst, _ = score_hooks.STORES[event - 1]
+            word = int(score_hooks.sites()[event - 1][2], 16)
+            pv, dst = word & 31, word >> 5 & 31
             if alternate:
                 changes[dst] = EXTRA
             struct.pack_into("<I", memory, changes.get(dst, ORIGINAL) - HEAP, regs[pv])
