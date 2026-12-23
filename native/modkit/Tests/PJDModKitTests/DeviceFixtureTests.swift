@@ -15,6 +15,16 @@ final class DeviceFixture {
         let font = try Self.font(source)
         let (rules, songs) = try Self.presetTables(source, mod: mod)
         let romfs = try inventory(source.appendingPathComponent("rom").path)
+        let roles = deviceRoles.map { role -> (String, JSON) in
+            let miku = role.table == "mikitm"
+            return (role.table, ["cos": .array(miku ? [.int(0)] : []), "items": .array(miku ? [.int(1)] : [])])
+        }
+        let assets: JSON = [
+            "format": .string("pjdios-device-assets/1"), "modules": .array([.int(1)]), "customs": .array([]),
+            "roles": .object(roles), "sets": [:], "textures": .array([]), "categories": .array([]),
+            "files": .strings(["light_param/B.txt", "light_param/a.txt"]), "chinese": .array([]), "archives": [:],
+        ]
+        try assets.save(source.appendingPathComponent("assets.json").path)
         let files = try inventory(source.path).map { ($0, source.appendingPathComponent($0)) }
         let folder = root.appendingPathComponent("DeviceBase")
         try DeviceBase.write(folder, sources: files, occupied: Set(Self.slots), romfs: romfs, ledger: [], kit: "fixture")

@@ -1,4 +1,5 @@
 import Foundation
+private let numberPattern = #/-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?/#
 
 package enum JSON: ExpressibleByDictionaryLiteral {
     case object([(String, JSON)])
@@ -146,7 +147,7 @@ private struct JSONReader {
             case "false": return .bool(false)
             case "NaN", "Infinity", "-Infinity": throw ModKitError("invalid JSON: \(token)")
             default:
-                guard token.wholeMatch(of: #/-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?/#) != nil
+                guard token.wholeMatch(of: numberPattern) != nil
                 else { throw invalid }
                 if token.contains(where: { ".eE".contains($0) }) { return .float(Double(token)!) }
                 guard let n = Int(token) else { throw ModKitError("\(name): integer out of range: \(token)") }

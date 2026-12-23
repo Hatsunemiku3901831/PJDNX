@@ -9,8 +9,10 @@ extension MergeInputs {
         occupied.formUnion(try edenPacks.map { try $0["slot"].integer })
         let plan = try ledger.map { try JSON.read($0.path) }
         let previous = plan?.get("previousSongs") ?? plan?.get("songs") ?? .array([])
-        try DeviceBase.write(out, sources: deviceSources, occupied: occupied, romfs: inventory(rom.path),
-                             ledger: previous.items, kit: kit)
+        let assets = out.appendingPathComponent("files/assets.json")
+        try deviceAssets().save(assets.path)
+        try DeviceBase.write(out, sources: deviceSources + [("assets.json", assets)], occupied: occupied,
+                             romfs: inventory(rom.path), ledger: previous.items, kit: kit)
     }
 
     private var deviceSources: [(String, URL)] {
@@ -30,8 +32,10 @@ extension MergeInputs {
 package struct DeviceBase {
     let doc: JSON
     let inputs: MergeInputs
+    let files: URL
 
     package init(_ root: URL) throws {
+        files = root.appendingPathComponent("files")
         doc = try JSON.read(root.appendingPathComponent("base.json").path)
         func path(_ name: String) -> JSON { .string(root.appendingPathComponent("files/" + name).path) }
         inputs = try MergeInputs(["rom": path("rom"), "jp": path("jp"), "profile": path("game.tsv"),

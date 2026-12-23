@@ -2,6 +2,9 @@ import Foundation
 import PJDModKit
 
 let deviceCommands: [String: Operation] = [
+    "device-inspect": { request in
+        try ["files": .array(request["files"].strings.map { try inspectFormat(URL(fileURLWithPath: $0)) })]
+    },
     "device-base": { request in
         let ledger = try request.get("ledger").map { try URL(fileURLWithPath: $0.text) }
         try request.mergeInputs.deviceBase(request.output, ledger: ledger, kit: request["kit"].text)
