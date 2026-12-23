@@ -144,7 +144,7 @@ extension MergeInputs {
     private func fixedPatch(_ songs: FixedSongs, assets: JSON?) throws -> [String:Data] {
         var patch = try mergeCatalog(rom, Array(dlc.values), display: String(describing: dlc), db: songs.parts, includeList: true)
         if !songs.art.isEmpty {
-            let graphics = try mergeArt(rom, songs.art, jp: jp)
+            let graphics = try mergeArt(sprites, songs.art, jp: jp)
             try require(!graphics.isEmpty && graphics.allSatisfy {
                 $0.0.wholeMatch(of: #/rom_switch\/rom\/2d\/spr_(?:db\.bin|sel_pv(?:[0-9]+(?:tmb)?|tmb)\.farc)/#) != nil
             }, "invalid art output")

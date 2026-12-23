@@ -22,6 +22,7 @@ extension MergeInputs {
         let tables = [databasePath, listPath, spritePath, albumPath, switchRoot + "chritm_prop.farc"]
         let parent = ["rules/active.json", "catalog/songs.json"] + tables.map { "romfs/" + $0 }
         var sources = original.map { ("rom/" + $0, rom.appendingPathComponent($0)) }
+        if !original.contains(spriteSource) { sources.append(("rom/" + spriteSource, sprites)) }
         sources += parent.map { ("preset/" + $0, preset.appendingPathComponent($0)) }
         sources.append(("jp/spr_sel_pvtmb.bin", jp.appendingPathComponent("spr_sel_pvtmb.bin")))
         sources.append(("game.tsv", profile))

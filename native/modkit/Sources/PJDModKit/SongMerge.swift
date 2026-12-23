@@ -86,8 +86,7 @@ extension MergeInputs {
                 throw try ModKitError("\(labels[pid]!) \(key) \(ref["character"].text) COS \(ref["source"].integer) 缺少 \(declaration.path)")
             }
             doc = try doc.merging(["moduleAssets": selection["moduleAssets"]])
-            assets = try moduleAssets(modules, current: Data(contentsOf: rom.appendingPathComponent(spritePath)),
-                                      expected: doc["moduleAssets"].text)
+            assets = try moduleAssets(modules, current: Data(contentsOf: sprites), expected: doc["moduleAssets"].text)
         }
         return try Product(parent: nil, rom: rom, assets: assets, doc: doc,
                            rules: packRules["RULES"].merging(["offlineTestOnly": .bool(true)]), songs: [])
@@ -153,11 +152,11 @@ extension MergeInputs {
         let gm = try Data(contentsOf: rom.appendingPathComponent(listPath))
         var patch = product.assets
         if additions.art.isEmpty {
-            patch[spritePath] = try Data(contentsOf: rom.appendingPathComponent(spritePath))
+            patch[spritePath] = try Data(contentsOf: sprites)
             patch[albumPath] = try farcPack("spr_sel_pvtmb.bin", jpAtlas(jp))
         } else {
             let images = product.fromJP
-                ? try mergeArt(rom, additions.art, jp: jp, wide: wide, spriteDB: product.assets[spritePath])
+                ? try mergeArt(sprites, additions.art, jp: jp, wide: wide, spriteDB: product.assets[spritePath])
                 : try extendArt(rom, additions.art, wide: wide)
             for (name, data) in images { patch[name] = data }
         }

@@ -55,7 +55,8 @@ private func combineSprites(_ current: Data, _ pilot: Data) throws -> Data {
     let chosen = try SpriteDB(pilot)
     let count = previewGroups.count
     try require(merged.groups.starts(with: chosen.groups.dropLast(count))
-                && merged.rows.starts(with: chosen.rows.dropLast(2 * count)), "different base sprite databases")
+                && merged.rows.map(\.info).starts(with: chosen.rows.dropLast(2 * count).map(\.info)),
+                "different base sprite databases")
     let setID = merged.groups.map(\.id).max()! + 1
     guard let lastRow = merged.rows.map(\.id).max() else { throw ModKitError("empty sprite rows") }
     var rowID = lastRow + 1

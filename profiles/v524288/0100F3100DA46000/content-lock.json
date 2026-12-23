@@ -9,6 +9,12 @@
     "control.nacp": "10e57ccd422670976e205d88ea87e032971352136160fb3feec807e041c46b42",
     "icon.jpg": "53ed3434cbb351d25af6f584fd1310376a5db6f10997dc582ac9487dbc2b7320"
   },
+  "sprites": {
+    "dlc": "",
+    "path": "rom_switch/rom/2d/spr_db.bin",
+    "sha256": "5f6c93dc6746e92dae70365e82523c95da4e8f52513ff0e7dd4c6c2f5e67a4a3",
+    "copies": []
+  },
   "images": "a6b12b4bb8aa7560a7c1c758a33d414280e9a2fbad4acf3608b900466308764d",
   "products": {
     "eden144": "a5064c0ed0504e514090f70a03c89330d2895b96534e838b9a61bd3e97cad206",

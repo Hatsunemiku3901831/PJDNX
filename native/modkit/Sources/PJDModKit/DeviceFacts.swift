@@ -201,7 +201,7 @@ extension DeviceFacts {
         paths = try Dictionary(doc["files"].strings.map { ($0.lowercased(), $0) }, uniquingKeysWith: { _, b in b })
         chinese = try Set(doc["chinese"].strings.map { $0.lowercased() })
         archives = try Dictionary(doc["archives"].pairs.map { ($0, try $1.strings) }, uniquingKeysWith: { _, b in b })
-        let file = files.appendingPathComponent("rom/" + chineseSprites)
+        let file = files.appendingPathComponent("rom/" + spriteSource)
         let db = try SpriteDB(Data(contentsOf: file, options: .alwaysMapped))
         let rows = Dictionary(grouping: db.rows.filter { $0.info >> 28 == 0 }, by: { $0.info >> 16 })
         var sprites = [String: [String]]()

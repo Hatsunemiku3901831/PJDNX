@@ -109,7 +109,7 @@ struct DeviceFactsTests {
         let rows = [SpriteRow(1, "SPR_A_B", 0x10001), SpriteRow(2, "SPR_A_TEX", 0x10010000),
                     SpriteRow(3, "SPR_A_A", 0x10000)]
         try SpriteDB(groups, rows).serialized()
-            .writeFile(files.appendingPathComponent("rom/rom_switch_cn/rom/2d/spr_db.bin"))
+            .writeFile(files.appendingPathComponent("rom/" + spriteSource))
         let facts = try DeviceFacts(files)
         #expect(facts.textures == [4, 5, 6])
         #expect(facts.sprites["spr_a.bin"] == ["A", "B"])

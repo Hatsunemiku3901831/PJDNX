@@ -92,7 +92,8 @@ struct DeviceLayer {
         let source = try product.doc.merging(["files": merged, "packs": .array(product.doc["packs"].items + choices)])
         let files = try font.files()
         let overlay = try localized("ensemble", source: source, active: product.rules, parent: sha256(source.stored), font: files)
-        _ = try base.sprites.apply(out, rom: inputs.rom, jp: inputs.jp, wide: true, fromJP: false) { archive in
+        _ = try base.sprites.apply(out, rom: inputs.rom, jp: inputs.jp, sprites: inputs.sprites,
+                                   wide: true, fromJP: false) { archive in
             let path = "romfs/" + switchRoot + "2d/" + archive
             return !romfs.contains(Data(("rom_switch_cn/rom/2d/" + archive).utf8)) && merged.get(path) != nil
         }

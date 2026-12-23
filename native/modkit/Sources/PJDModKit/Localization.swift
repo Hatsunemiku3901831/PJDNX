@@ -5,13 +5,15 @@ private let cnArt = "rom_switch_cn/rom/2d/"
 private let dbFile = "spr_db.bin"
 private let thumbFile = "spr_sel_pvtmb.farc"
 let localizedSprites = [dbFile, thumbFile].map { ("romfs/" + jpArt + $0, "romfs/" + cnArt + $0) }
+let spriteCopies = localizedSprites
+    + (try! coverTables["SPRITES"]["copies"].strings.map { ("romfs/" + jpArt + dbFile, "romfs/" + $0) })
 
 struct SharedSprites {
     let databaseHash: String, archiveHash: String, atlasHash: String
     static let jp = try! SharedSprites(databaseHash: coverTables["DB_SHA"].text, archiveHash: baseTables["ARCHIVE_SHA"].text,
                                       atlasHash: coverTables["TMB_SHA"].text)
 
-    func apply(_ mod: URL, rom: URL, jp: URL, wide: Bool, fromJP: Bool,
+    func apply(_ mod: URL, rom: URL, jp: URL, sprites: URL, wide: Bool, fromJP: Bool,
                archiveAvailable: ((String) -> Bool)? = nil) throws -> [String] {
         let original = rom.appendingPathComponent(cnArt)
         let source = mod.appendingPathComponent("romfs/" + jpArt)
@@ -23,7 +25,7 @@ struct SharedSprites {
                         "\(try! baseTables["VERSION"].text) shared sprite base differs: \(name)")
             try require(!fm.fileExists(atPath: destination.appendingPathComponent(name).path), "existing CN overlay: \(name)")
         }
-        let old = try SpriteDB(Data(contentsOf: original.appendingPathComponent(dbFile)))
+        let old = try SpriteDB(Data(contentsOf: sprites))
         let db = try SpriteDB(Data(contentsOf: source.appendingPathComponent(dbFile)), wide: wide)
         let rows = wide ? try wideRows(old.rows) : old.rows
         try require(db.groups.starts(with: old.groups) && db.rows.starts(with: rows), "original CN sprite DB changed")
@@ -44,14 +46,13 @@ struct SharedSprites {
             try require(refs["SPR_SEL_PVTMB_" + label] == (group << (wide ? 15 : 16) | (i + jpShape[1])),
                         "thumbnail reference differs: \(label)")
         }
-        try fm.createDirectory(at: destination, withIntermediateDirectories: true)
-        for name in [dbFile, thumbFile] {
-            let data = try Data(contentsOf: source.appendingPathComponent(name))
-            let target = destination.appendingPathComponent(name)
-            try data.write(to: target)
-            try require(Data(contentsOf: target) == data, "CN sprite readback differs: \(name)")
+        for (name, copy) in spriteCopies {
+            let data = try Data(contentsOf: mod.appendingPathComponent(name))
+            let target = mod.appendingPathComponent(copy)
+            try data.writeFile(target)
+            try require(Data(contentsOf: target) == data, "CN sprite readback differs: \(copy)")
         }
-        return localizedSprites.map(\.1)
+        return spriteCopies.map(\.1)
     }
 
     private func thumbnailLabels(_ source: URL, jp: URL, fromJP: Bool) throws -> [String] {
@@ -79,7 +80,7 @@ struct SharedSprites {
 extension MergeInputs {
     @discardableResult
     package func applySprites(_ mod: URL, wide: Bool, fromJP: Bool) throws -> [String] {
-        try SharedSprites.jp.apply(mod, rom: rom, jp: jp, wide: wide, fromJP: fromJP)
+        try SharedSprites.jp.apply(mod, rom: rom, jp: jp, sprites: sprites, wide: wide, fromJP: fromJP)
     }
 
     package func chineseFont() throws -> ChineseFont { try ChineseFont(source: font) }
@@ -98,7 +99,7 @@ package func localized(_ variant: String, source: JSON, active: JSON, parent: St
     }
     let files = try source["files"]
     var changes: [(String,JSON)] = [("rules/active.json", try rules.stored.fileRecord)]
-    for (jp, cn) in localizedSprites { changes.append((cn, try files[jp])) }
+    for (jp, cn) in spriteCopies { changes.append((cn, try files[jp])) }
     for (path, bytes) in font { changes.append((path, bytes.fileRecord)) }
     let apple: JSON = ["parent": .string(parent), "language": .string(language)]
     return try (rules, source.merging(["apple": apple, "rules": .string(fingerprint(rules)), "files": files.merging(.object(changes))]))

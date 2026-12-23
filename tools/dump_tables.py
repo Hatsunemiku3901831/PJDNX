@@ -57,7 +57,7 @@ def main():
         "moviePurpose": "static cover test; original video not converted",
         "duration_policy": "ceil(max(chart ticks/100000, OGG duration)*30)/30; extends by less than one frame",
         "cover": {key: getattr(cover, key) for key in (
-            "DB_SHA", "TMB_SHA", "SET_CAPACITY", "WIDE_CAPACITY", "TEXTURE", "TILES_PER_PAGE",
+            "DB_SHA", "TMB_SHA", "SPRITES", "SET_CAPACITY", "WIDE_CAPACITY", "TEXTURE", "TILES_PER_PAGE",
             "JP_ATLAS", "EDAN_ATLAS", "JP_SETS", "EDAN_SETS",
         )},
         "features": [

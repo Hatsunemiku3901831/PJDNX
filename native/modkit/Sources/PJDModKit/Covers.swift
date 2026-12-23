@@ -35,10 +35,10 @@ package func jpAtlas(_ jp: URL) throws -> Data {
     return bytes
 }
 
-package func mergeArt(_ rom: URL, _ art: [CoverInput], jp: URL, wide: Bool = false,
+package func mergeArt(_ sprites: URL, _ art: [CoverInput], jp: URL, wide: Bool = false,
                       spriteDB: Data? = nil) throws -> [(String, Data)] {
-    let raw = try Data(contentsOf: rom.appendingPathComponent(spriteFile))
-    try require(sha256(raw) == coverTables["DB_SHA"].text, "JP sprite DB hash differs")
+    let raw = try Data(contentsOf: sprites)
+    try require(sha256(raw) == coverTables["SPRITES"]["sha256"].text, "JP sprite DB hash differs")
     let thumb = try jpAtlas(jp)
     return try appendArt(SpriteDB(spriteDB ?? raw), thumb, art, jpShape, wide: wide)
 }

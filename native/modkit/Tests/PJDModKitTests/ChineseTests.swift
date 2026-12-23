@@ -40,7 +40,8 @@ private final class SpriteFixture {
     deinit { try? FileManager.default.removeItem(at: root) }
 
     func apply() throws -> Set<String> {
-        try Set(sprites.apply(mod, rom: rom, jp: root, wide: false, fromJP: true))
+        try Set(sprites.apply(mod, rom: rom, jp: root, sprites: rom.appendingPathComponent(spritePath),
+                              wide: false, fromJP: true))
     }
 }
 
@@ -55,10 +56,15 @@ struct ChineseArtTests {
     @Test func onlySharedResources() throws {
         let f = try SpriteFixture()
         let names: Set<String> = ["spr_db.bin", "spr_sel_pvtmb.farc"]
-        #expect(try f.apply() == Set(names.map { "romfs/rom_switch_cn/rom/2d/" + $0 }))
+        let copies = try coverTables["SPRITES"]["copies"].strings.map { "romfs/" + $0 }
+        #expect(try f.apply() == Set(names.map { "romfs/rom_switch_cn/rom/2d/" + $0 } + copies))
         #expect(try Set(FileManager.default.contentsOfDirectory(atPath: f.localized.path)) == names)
         for name in names {
             #expect(try Data(contentsOf: f.localized.appendingPathComponent(name)) == Data(contentsOf: f.source.appendingPathComponent(name)))
+        }
+        for copy in copies {
+            #expect(try Data(contentsOf: f.mod.appendingPathComponent(copy))
+                    == Data(contentsOf: f.source.appendingPathComponent("spr_db.bin")))
         }
         try expectRejection("existing CN") { _ = try f.apply() }
     }

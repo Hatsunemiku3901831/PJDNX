@@ -86,7 +86,7 @@ package struct MacProduct {
         let mod = out.appendingPathComponent("MOD")
         try FileManager.default.copyItem(at: parent, to: mod)
         let sprites = try inputs.applySprites(mod, wide: false, fromJP: false)
-        try require(Set(sprites) == Set(localizedSprites.map(\.1)), "wrong Simplified Chinese overlay")
+        try require(Set(sprites) == Set(spriteCopies.map(\.1)), "wrong Simplified Chinese overlay")
         try require(applyFont(inputs.chineseFont().plan(mod).files(), to: mod) == [fontPath], "wrong font overlay")
         try rules.save(mod.appendingPathComponent("rules/active.json").path)
         let path = mod.appendingPathComponent("manifest.json").path

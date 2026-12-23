@@ -7,6 +7,9 @@ from .common import JP, LOCK
 
 DB_SHA = "5f6c93dc6746e92dae70365e82523c95da4e8f52513ff0e7dd4c6c2f5e67a4a3"
 TMB_SHA = LOCK["pieces"]["spr_sel_pvtmb.bin"]
+# The sprite DB the game loads without us, and where else ours has to go.
+# In 1.0.9 a DLC brings its own, which hides the one in rom_switch.
+SPRITES = LOCK["sprites"]
 # Bits 16..27 of each reference hold the set index. Bit 28 selects a texture.
 SET_CAPACITY = 1 << 12
 WIDE_CAPACITY = 1 << 13

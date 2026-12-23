@@ -38,7 +38,7 @@ final class DeviceFixture {
         ]
         let glyphs = try font.plan(mod).files()
         let overlay = try localized("ensemble", source: doc, active: rules, parent: sha256(doc.stored), font: glyphs)
-        _ = try sprites.apply(mod, rom: inputs.rom, jp: inputs.jp, wide: true, fromJP: false)
+        _ = try sprites.apply(mod, rom: inputs.rom, jp: inputs.jp, sprites: inputs.sprites, wide: true, fromJP: false)
         try applyFont(glyphs, to: mod)
         try overlay.rules.save(mod.appendingPathComponent("rules/active.json").path)
         let manifest = mod.appendingPathComponent("manifest.json").path
@@ -176,6 +176,7 @@ final class DeviceFixture {
             try raw.writeFile(dir.appendingPathComponent("spr_db.bin"))
             try archive.writeFile(dir.appendingPathComponent("spr_sel_pvtmb.farc"))
         }
+        try raw.writeFile(source.appendingPathComponent("rom/" + spriteSource))
         let thumbs = try thumbnails(slots)
         let covers: [CoverInput] = try slots.map { ($0,$0,try cover($0),thumbs) }
         for (name, data) in try appendArt(db, atlas, covers, jpShape, wide: false) {

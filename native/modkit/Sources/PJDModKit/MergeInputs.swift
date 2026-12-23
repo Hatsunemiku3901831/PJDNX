@@ -10,6 +10,8 @@ let language = try! baseTables["LANGUAGE"].text
 let spritePath = try! moduleTables["SPR"].text
 let switchRoot = try! moduleTables["SW"].text
 let albumPath = switchRoot + "2d/spr_sel_pvtmb.farc"
+let spriteOwner = try! coverTables["SPRITES"]["dlc"].text
+let spriteSource = try! coverTables["SPRITES"]["path"].text
 let previewGroups = try! moduleTables["PREVIEWS"].items.map { try $0.strings }
 let moduleFiles = Set(try! moduleTables["NEW_FILES"].strings)
 let moduleLock = try! moduleTables["TRIO_LOCK"].text
@@ -72,6 +74,8 @@ package struct MergeInputs {
     }
 
     var font: URL { rom.appendingPathComponent(String(fontPath.dropFirst(6))) }
+    // The device base has no DLC folders. It keeps this file under rom.
+    var sprites: URL { (dlc[spriteOwner] ?? rom).appendingPathComponent(spriteSource) }
     var originalMenu: URL { rom.appendingPathComponent(listPath) }
 
     package func readDeployment(_ mod: URL, manifest: String) throws -> (JSON, [SongIdentity], String) {
@@ -183,7 +187,7 @@ func validateContents(_ doc: JSON, profile: URL, payload: @autoclosure () throws
         try require((!rows.isEmpty || fromJP) && apple["language"].text == language
                     && apple["parent"].text.wholeMatch(of: #/[0-9a-f]{64}/#) != nil, "unrecognized localized overlay")
         if !fromJP || files.get(fontPath) != nil { accepted.insert(fontPath) }
-        for (jp, cn) in localizedSprites {
+        for (jp, cn) in spriteCopies {
             accepted.insert(cn)
             try require(files[cn].matches(files[jp]), "localized sprite differs: \(cn)")
         }

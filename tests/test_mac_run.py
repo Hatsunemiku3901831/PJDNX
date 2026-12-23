@@ -6,7 +6,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from pjdios import chart_access, cn_art, cn_font, embed, mac_product, mac_run, mac_session
+from pjdios import chart_access, cn_art, cn_font, cover, embed, mac_product, mac_run, mac_session
 from pjdios.common import MAC_PIN, MODULES, digest, save
 
 
@@ -60,7 +60,7 @@ class MacRunTests(unittest.TestCase):
             rules, apple = mac_product.localized("ensemble", source, active)
             control, _ = mac_product.localized("selected", source, active)
         self.assertEqual(len(source["files"]), 2)
-        self.assertEqual(len(apple["files"]), 6)
+        self.assertEqual(len(apple["files"]), 6 + len(cover.SPRITES["copies"]))
         self.assertEqual(rules["language"], "zh-Hans")
         self.assertEqual(rules["scoreHook"], "jp108-records-v1")
         self.assertEqual(rules["lyricHook"], mac_product.LONG_LYRIC)

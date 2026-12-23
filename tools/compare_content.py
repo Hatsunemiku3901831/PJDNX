@@ -95,7 +95,8 @@ def check_device(run):
 
     diva = files(mod)
     cn = Path("romfs/rom_switch_cn/rom/2d")
-    extra = {str(cn / cn_art.DB), str(cn / cn_art.TMB), str(cn_font.FONTMAP)}
+    copies = {"romfs/" + path for path in cover.SPRITES["copies"]}
+    extra = {str(cn / cn_art.DB), str(cn / cn_art.TMB), str(cn_font.FONTMAP)} | copies
     sprite = cn_art.JP / cn_art.DB
     expected = files(eden_preset.OUTPUT) | dict.fromkeys(extra)
     errors = device_diffs(diva, expected, ignore=extra | {str(sprite), "rules/active.json", "manifest.json"})
@@ -110,7 +111,7 @@ def check_device(run):
             errors = {p: "same as diva" for p, value in layer.items() if diva.get("romfs/" + p) == value}
             failed |= device_result("both minimal", errors, f"{len(layer)} files")
         else:
-            differ = {str(p.relative_to("romfs")) for p in (sprite, cn / cn_art.DB)}
+            differ = {str(p.relative_to("romfs")) for p in (sprite, cn / cn_art.DB, *map(Path, copies))}
             errors = device_diffs(overlay, reference, differ=differ)
             try:
                 rows = (root / "layer/tables/roster.tsv").read_text().splitlines()
@@ -118,7 +119,7 @@ def check_device(run):
                 cover.check_extension(root / "overlay", slots, wide=True, from_jp=False, previews=0)
             except (OSError, ValueError) as exc:
                 errors["overlay"] = str(exc)
-            failed |= device_result("dingzhen overlay", errors, "2 differ")
+            failed |= device_result("dingzhen overlay", errors, f"{len(differ)} differ")
     failed |= device_tables(run / "both/layer/tables")
     return int(failed)
 
