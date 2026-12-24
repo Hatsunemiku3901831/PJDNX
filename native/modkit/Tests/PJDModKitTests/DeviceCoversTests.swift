@@ -1,0 +1,99 @@
+import Foundation
+import Testing
+@testable import PJDModKit
+
+private let red: [UInt8] = [255, 0, 0, 255], blue: [UInt8] = [0, 0, 255, 255]
+
+/// Rows run bottom up in a texture, so the lower half of the picture comes first.
+private func halves(_ w: Int, _ h: Int) -> Data {
+    Data((0..<(w * h)).flatMap { $0 < w * h / 2 ? blue : red })
+}
+
+struct DeviceCoversTests {
+    private let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+
+    private func put(_ name: String, _ data: Data) throws {
+        try farcPack((name as NSString).lastPathComponent.replacingOccurrences(of: ".farc", with: ".bin"), data)
+            .writeFile(root.appendingPathComponent(name))
+    }
+
+    private func cover(_ textures: Int = 2) throws {
+        let jacket = texture(8, 8, 2, halves(8, 8)), other = texture(4, 4, 9, Data(count: 16))
+        let images = [("PV007_SH TEXTURE #0", jacket), ("PV007_SH TEXTURE #1", other)]
+        let side = textures * 4
+        try put("rom/2d/spr_sel_pv007.farc", spriteData(images.suffix(textures), [
+            ("SONG_LOGO12", rectangle(textures - 1, 0, 0, 4, 4, 4, 4)),
+            ("SONG_BG007", rectangle(textures - 1, 0, 0, 4, 4, 4, 4)),
+            ("SONG_JK007", rectangle(0, 0, 0, side, side, side, side, bad: true)),
+        ]))
+    }
+
+    private func pixel(_ image: Data, _ x: Int, _ y: Int) throws -> [UInt8] {
+        try Array(image.part(4 * (y * 128 + x), 4))
+    }
+
+    @Test func rewritesCover() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        try cover()
+        let art = try Artwork(deviceArt([root], pv: 7).cover), names = try art.coverNames()
+        #expect(names.0 == ["MERGE_D5COMP_0", "MERGE_D5COMP_1"])
+        #expect(names.1 == ["SONG_BG007", "SONG_JK007", "SONG_LOGO007"])
+        let upper = Data(Array(repeating: red, count: 32).joined())
+        let lower = Data(Array(repeating: blue, count: 32).joined())
+        #expect(try art.decode("SONG_JK007").2 == upper + lower)
+    }
+
+    @Test func takesPackedThumbnail() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        try cover()
+        let tex = texture(4, 4, 9, Data(count: 16)), rect = rectangle(0, 0, 0, 4, 4, 4, 4)
+        let tiles = spriteData([("A", tex), ("B", texture(128, 64, 2, halves(128, 64)))],
+                               [("001", rect), ("007", rectangle(1, 0, 0, 128, 64, 128, 64))])
+        try put("rom/2D/spr_sel_pvtmb_live.farc", tiles)
+        let made = try deviceArt([root], pv: 7)
+        var groups = (0..<3916).map { SpriteGroup($0 + 1, "SPR_TEST_\($0)", "s\($0).bin", $0) }
+        groups[3915] = SpriteGroup(3916, "SPR_SEL_PVTMB", "spr_sel_pvtmb.bin", 3915)
+        let rows = [SpriteRow(42, "SPR_TEST_1_A", 1 << 16)]
+        let db = try SpriteDB(SpriteDB(groups, rows).serialized())
+        let base = spriteData((0..<4).map { ("MERGE_D5COMP_\($0)", tex) }, (0..<258).map { ("old\($0)", rect) })
+        let out = try appendArt(db, base, [(7, 900, made.cover, made.thumbs)], jpShape, wide: false)
+        let atlas = try #require(out.first { $0.0.hasSuffix("spr_sel_pvtmb.farc") }).1
+        let (w, h, image) = try Artwork(atlas).decode("900")
+        #expect(w == 128 && h == 64)
+        for x in [0, 127] {
+            #expect(try pixel(image, x, 0) == red)
+            #expect(try pixel(image, x, 63) == blue)
+        }
+    }
+
+    @Test func drawsMissingThumbnail() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        try cover()
+        let (_, _, image) = try Artwork(deviceArt([root], pv: 7).thumbs).decode("007")
+        for (x, y) in [(28, 10), (113, 10), (40, 52), (127, 52), (64, 0), (64, 62)] {
+            #expect(try pixel(image, x, y)[3] == 0, "\(x),\(y)")
+        }
+        for (x, y) in [(34, 10), (108, 10), (64, 4)] {
+            #expect(try pixel(image, x, y) == red, "\(x),\(y)")
+        }
+        for (x, y) in [(46, 52), (122, 52), (80, 58)] {
+            #expect(try pixel(image, x, y) == blue, "\(x),\(y)")
+        }
+    }
+
+    @Test func refusesOtherCovers() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        try cover(1)
+        let error = #expect(throws: ModKitError.self) { try deviceArt([root], pv: 7) }
+        #expect(error?.message == "封面图的格式不认识")
+    }
+
+    @Test func drawsOverOddThumbnail() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        try cover()
+        let drawn = try deviceArt([root], pv: 7).thumbs
+        let tile = spriteData([("A", texture(4, 4, 9, Data(count: 16)))], [("007", rectangle(0, 0, 0, 4, 4, 4, 4))])
+        try put("rom/2d/spr_sel_pvtmb.farc", tile)
+        #expect(try deviceArt([root], pv: 7).thumbs == drawn)
+    }
+}
