@@ -50,6 +50,21 @@ private final class AssetFixture {
 }
 
 struct DeviceFactsTests {
+    @Test func stagesNeedArchive() throws {
+        let fixture = try AssetFixture()
+        let base = fixture.rom.appendingPathComponent("rom_switch/rom")
+        try Data().writeFile(base.appendingPathComponent("objset/a.farc"))
+        let stages = [1, 3].map { id in
+            var raw = [Int32](repeating: 0, count: 28)
+            raw[2] = Int32(id)
+            return StageRow(name: "STG\(id)", auth: "C", collision: nil, raw: raw, effects: Data(count: 96),
+                            reflect: Data(), refract: Data(), uids: [])
+        }
+        try stageTable(stages).writeFile(base.appendingPathComponent("stage_data.bin"))
+        let doc = try fixture.inputs.deviceScenes()
+        #expect(try doc["stages"].strings == ["STG1"])
+    }
+
     @Test func collectsAssets() throws {
         let fixture = try AssetFixture()
         let doc = try fixture.inputs.deviceAssets()

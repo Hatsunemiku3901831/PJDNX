@@ -132,12 +132,12 @@ private func menuIDs(_ file: URL, _ member: String, _ group: String) throws -> S
     }
 }
 
-private struct GameFile {
+struct GameFile {
     let rank: Int, root: String, path: String, url: URL
     var chinese: Bool
 }
 
-private func gameFiles(_ folders: [URL]) throws -> ([String: GameFile], [URL]) {
+func gameFiles(_ folders: [URL]) throws -> ([String: GameFile], [URL]) {
     var found = [String: GameFile](), info = [URL]()
     for folder in folders {
         for name in try inventory(folder.path) {

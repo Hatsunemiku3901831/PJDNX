@@ -11,7 +11,10 @@ extension MergeInputs {
         let previous = plan?.get("previousSongs") ?? plan?.get("songs") ?? .array([])
         let assets = out.appendingPathComponent("files/assets.json")
         try deviceAssets().save(assets.path)
-        try DeviceBase.write(out, sources: deviceSources + [("assets.json", assets)], occupied: occupied,
+        let scenes = out.appendingPathComponent("files/scenes.json")
+        try deviceScenes().save(scenes.path)
+        let sources = deviceSources + [("assets.json", assets), ("scenes.json", scenes)]
+        try DeviceBase.write(out, sources: sources, occupied: occupied,
                              romfs: inventory(rom.path), ledger: previous.items, kit: kit)
     }
 
