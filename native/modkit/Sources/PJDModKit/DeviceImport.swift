@@ -21,7 +21,7 @@ extension DeviceLibrary {
             } else {
                 folder = work.appendingPathComponent(source.deletingPathExtension().lastPathComponent)
                 try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
-                try extractArchive(source, to: folder) { bytes, count in
+                try extractArchive(source, to: folder, movies: true) { bytes, count in
                     written = count
                     progress("解包", bytes ?? size, size, written)
                     try require(!cancelled(), "已取消")
@@ -89,8 +89,9 @@ extension DeviceLibrary {
             do {
                 let entry: JSON
                 do {
-                    entry = try autoreleasepool {
-                        try song.convert(row, folder: pack.folder, work: work, media: media) { role, cos, location in
+                    (entry, pack.prepared[song.id]) = try autoreleasepool {
+                        try song.convert(row, folder: pack.folder, files: pack.files, work: work,
+                                         media: media) { role, cos, location in
                             try importedCostume(role, cos, location, title: row["title"].text,
                                                 japanese: japanese, pack: pack, others: others)
                         }
@@ -225,7 +226,7 @@ extension DeviceLibrary {
                                                       costumes: files.costumes, step: step)
             pack.resources = try answer["resources"].items
             pack.skipped = try answer["skipped"].items
-            pack.notes = try answer["notes"].items
+            pack.notes += try answer["notes"].items
             if let part { try save(part, to: out) }
         }
         return (parts, costumes)
@@ -311,6 +312,7 @@ private struct DevicePackage {
     var files: DevicePackFiles?
     var rows = [JSON](), costumes = [JSON](), items = [JSON]()
     var resources = [JSON](), skipped = [JSON](), notes = [JSON]()
+    var prepared = [String: (song: DeviceSong, movie: Bool)]()
     var inspected = false
 
     var report: JSON {
@@ -337,11 +339,12 @@ private struct DevicePackage {
         } else {
             fields = try toml(Data(contentsOf: folder.appendingPathComponent("config.toml")))
             id = packagePrefix(folder, config: fields)
-            let (_, roots) = try sources(folder, config: fields)
+            let (_, roots) = try sources(folder, config: fields, device: true)
+            notes = try packNotes(folder, fields).map(JSON.string)
             if try existingFile(roots, "rom/mod_pv_db.txt").isEmpty {
                 songs = []
             } else {
-                let tracks = try discoverSongs(folder, metadata: (fields,id))
+                let tracks = try discoverSongs(folder, metadata: (fields,id), device: true)
                 try require(!tracks.isEmpty, "歌曲包没有可导入的歌曲")
                 songs = tracks.map { DeviceTrack(id: $0.pid, original: $0.pv, fields: $0.song, source: .dml($0)) }
             }
@@ -361,24 +364,43 @@ private struct DeviceTrack {
     }
     let id: String, original: Int, fields: SongFields, source: Source
 
-    func convert(_ row: JSON, folder: URL, work: URL, media: URL,
-                 imported: (String, Int, String) throws -> JSON?) throws -> JSON {
+    func convert(_ row: JSON, folder: URL, files: DevicePackFiles?, work: URL, media: URL,
+                 imported: (String, Int, String) throws -> JSON?) throws -> (JSON, (song: DeviceSong, movie: Bool)?) {
         let slot = try row["slot"]
         let entries = fields.sorted { $0.key.utf8.lexicographicallyPrecedes($1.key.utf8) }
         let refs = try costumeBindings(entries, source: "\(folder.lastPathComponent) PV\(original)", imported: imported)
         let choice: JSON, charts: JSON
+        var background = [(String, JSON)](), scene: (song: DeviceSong, movie: Bool)?
         switch source {
         case .dml(let item):
-            let job = try SongConversion(item, slot: slot, root: work, bindings: refs.costumes)
-            choice = try job.convert(media: media, movies: work.appendingPathComponent("movies"),
-                                     out: work.appendingPathComponent("ready/songs/" + id))
+            let files = files!, movies = work.appendingPathComponent("movies")
+            let out = work.appendingPathComponent("ready/songs/" + id)
+            var (movie, notes) = try deviceBackground(item, files: files, out: movies.appendingPathComponent(id))
+            // These two are converted as they always were, so that their scores carry over.
+            let song = [dingzhen, doatz].contains(item.sourceHash) ? nil
+                : try DeviceSong(item, files: files, movie: movie != nil,
+                                 out: work.appendingPathComponent("converted/\(id)/pack"))
+            let job = try SongConversion(song?.item ?? item, slot: slot, root: work, bindings: refs.costumes,
+                                         relaxed: song?.sources)
             charts = job.charts
+            if let movie {
+                let duration = try audioDuration(Data(contentsOf: job.audio, options: .alwaysMapped)).description
+                let report = try movie.info.merging(["ogg_duration": .string(duration)])
+                choice = try job.convert(movie: movie.file, report: report, out: out, source: true)
+                notes = try movieNotes(charts, movie.info)
+            } else {
+                choice = try job.convert(media: media, movies: movies, out: out)
+            }
+            background = [("pv", ["base": .string(movie == nil ? "cover" : "movie"),
+                                  "charts": .strings(song?.notes ?? []), "movie": .strings(notes)])]
+            scene = song.map { ($0, movie != nil) }
         case .ready(let lock):
             choice = try convertReady(folder, pid: id, root: work, slot: slot.integer, lock: lock)
             charts = try JSON.read(folder.appendingPathComponent("songs.json").path).items[0]["charts"]
         }
         let identity = try SongIdentity(["slot": slot, "key": .string("\(id)/pv-\(original)"), "charts": charts])
-        return try row.merging(["status": .string("ok"), "lock": choice["lock"], "revision": .string(identity.revision),
-                                "charts": charts, "bindings": refs])
+        let entry = try row.merging(["status": .string("ok"), "lock": choice["lock"],
+                                     "revision": .string(identity.revision), "charts": charts, "bindings": refs])
+        return try (entry.merging(.object(background)), scene)
     }
 }

@@ -24,7 +24,8 @@ package func discoverInbox(_ mods: URL, scratch: URL) throws -> [JSON] {
     return try discoverPackages(entries)
 }
 
-func extractArchive(_ file: URL, to root: URL, member: (Int?, Int) throws -> Void = { _, _ in }) throws {
+func extractArchive(_ file: URL, to root: URL, movies: Bool = false,
+                    member: (Int?, Int) throws -> Void = { _, _ in }) throws {
     let input = try FileHandle(forReadingFrom: file)
     defer { try? input.close() }
     let data = try input.read(upToCount: 65536) ?? Data()
@@ -75,7 +76,8 @@ func extractArchive(_ file: URL, to root: URL, member: (Int?, Int) throws -> Voi
         try require(mode == S_IFREG || mode == S_IFDIR, "不支持设备或特殊文件 \(name)")
         let directory = mode == S_IFDIR
         let relative = try safeRelative(directory && (name.hasSuffix("/") || name.hasSuffix("\\")) ? String(name.dropLast()) : name)
-        if directory || relative.hasPrefix("__MACOSX/") || relative.lowercased().hasSuffix(".usm") { continue }
+        if directory || relative.hasPrefix("__MACOSX/") { continue }
+        if !movies && relative.lowercased().hasSuffix(".usm") { continue }
         let target = root.appendingPathComponent(relative)
         try FileManager.default.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
         let fd = open(target.path, O_WRONLY | O_CREAT | O_EXCL, 0o666)

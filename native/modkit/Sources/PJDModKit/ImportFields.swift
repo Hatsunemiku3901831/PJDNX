@@ -1,7 +1,7 @@
 import Foundation
 
 private let repairs = try! tables["import"]
-private let dingzhen = try! repairs["DINGZHEN"].text
+let dingzhen = try! repairs["DINGZHEN"].text
 let doatz = try! repairs["DOATZ"].text
 
 extension DMLSong {

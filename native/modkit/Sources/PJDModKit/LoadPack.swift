@@ -60,7 +60,7 @@ package func loadPack(_ root: URL, choice: JSON, bindings: [String:Int] = [:], c
     let plain = try JSON.object(declared.pairs.map { ($0.0, .object(try $0.1.pairs.filter { $0.0 != "source" })) })
     try require(charts.canonical() == plain.canonical() &&
                 item["title"].text.utf8.elementsEqual(song["song_name"]!.utf8), "\(pid): chart metadata")
-    if checkMedia {
+    if checkMedia && !extra.contains(sourceMovie) {
         let report = try verifyMedia(blobs[movie]!,blobs[audio]!,chartEnd(charts))
         try require(item["media"].canonical() == report.canonical(), "\(pid): media fingerprint changed")
     }

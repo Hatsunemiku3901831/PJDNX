@@ -2,7 +2,7 @@ import Foundation
 
 private let plugins = try! tables["features"].items
 private let enabledFeatures = try! tables["active"].strings
-private let enabledMods = Set(try! tables["mods"].strings)
+let enabledMods = Set(try! tables["mods"].strings)
 
 package func dependency(_ value: JSON, enabled: Set<String>) throws {
     guard case .string(let name) = value else { throw ModKitError("无效的 DML 依赖 \(value.pythonString)") }
@@ -62,12 +62,7 @@ func identityPrefix(_ identity: String) -> String {
     return "mods-\(name)-\(sha256(Data(identity.utf8)).prefix(8))"
 }
 
-package func sources(_ folder: URL, config parsed: JSON? = nil) throws -> (JSON, [URL]) {
-    try checkPlain(folder.path)
-    let config = try parsed ?? toml(Data(contentsOf: URL(fileURLWithPath: checkedFile(folder.path, "config.toml"))))
-    guard case .bool(true) = config.get("enabled") ?? .bool(true) else {
-        throw ModKitError("\(folder.lastPathComponent) 在 config.toml 中已停用，请移出 MODS 或启用")
-    }
+func dllNames(_ folder: URL, _ config: JSON) throws -> [String] {
     let dll = config.get("dll") ?? .array([])
     var names: [String]
     if case .string(let name) = dll { names = [name] } else { names = try dll.strings }
@@ -76,13 +71,27 @@ package func sources(_ folder: URL, config parsed: JSON? = nil) throws -> (JSON,
             names.append(url.lastPathComponent)
         }
     }
-    if !names.isEmpty { throw try ModKitError(dllMessage(names, config.get("name")?.pythonString ?? folder.lastPathComponent)) }
-    for key in ["dependencies", "depends", "dependency"] {
-        guard let dependencies = config.get(key) else { continue }
-        guard case .array(let values) = dependencies else {
-            throw ModKitError("\(folder.path): invalid \(key)=\(dependencies.pythonString)")
+    return names
+}
+
+package func sources(_ folder: URL, config parsed: JSON? = nil, device: Bool = false) throws -> (JSON, [URL]) {
+    try checkPlain(folder.path)
+    let config = try parsed ?? toml(Data(contentsOf: URL(fileURLWithPath: checkedFile(folder.path, "config.toml"))))
+    guard case .bool(true) = config.get("enabled") ?? .bool(true) else {
+        throw ModKitError("\(folder.lastPathComponent) 在 config.toml 中已停用，请移出 MODS 或启用")
+    }
+    if !device {
+        let names = try dllNames(folder, config)
+        if !names.isEmpty {
+            throw try ModKitError(dllMessage(names, config.get("name")?.pythonString ?? folder.lastPathComponent))
         }
-        for name in values { try dependency(name, enabled: enabledMods) }
+        for key in ["dependencies", "depends", "dependency"] {
+            guard let dependencies = config.get(key) else { continue }
+            guard case .array(let values) = dependencies else {
+                throw ModKitError("\(folder.path): invalid \(key)=\(dependencies.pythonString)")
+            }
+            for name in values { try dependency(name, enabled: enabledMods) }
+        }
     }
     guard case .array(let includes) = config.get("include") ?? .strings(["."]), !includes.isEmpty else {
         throw ModKitError("\(folder.path): invalid include")
@@ -142,8 +151,8 @@ func packagePrefix(_ folder: URL, config: JSON) -> String {
     return identityPrefix(identity)
 }
 
-package func discoverSongs(_ folder: URL, metadata: (JSON,String)? = nil) throws -> [DMLSong] {
-    let (config, roots) = try sources(folder, config: metadata?.0)
+package func discoverSongs(_ folder: URL, metadata: (JSON,String)? = nil, device: Bool = false) throws -> [DMLSong] {
+    let (config, roots) = try sources(folder, config: metadata?.0, device: device)
     let prefix = metadata?.1 ?? packagePrefix(folder, config: config)
     let files = try existingFile(roots, "rom/mod_pv_db.txt")
     try require(!files.isEmpty, "missing rom/mod_pv_db.txt")

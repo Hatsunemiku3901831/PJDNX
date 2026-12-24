@@ -5,18 +5,20 @@ package struct SongConversion {
     let slot: Int
     let part: Data, song: SongFields, files: [String:URL]
     let changes: [JSON], revisions: [JSON], charts: JSON, alternates: JSON
-    let wide: Bool
+    let wide: Bool, relaxed: [String: String]?
     package let end: Int
 
     package var cover: URL { files["cover"]! }
     package var audio: URL { files[song["song_file_name"]!]! }
 
-    package init(_ item: DMLSong, slot: JSON, root: URL, bindings: [String:Int]) throws {
+    package init(_ item: DMLSong, slot: JSON, root: URL, bindings: [String:Int],
+                 relaxed: [String: String]? = nil) throws {
         guard case .int(let number) = slot, (1...999).contains(number) else {
             throw ModKitError("invalid slot \(slot.pythonString)")
         }
         self.item = item
         self.slot = number
+        self.relaxed = relaxed
         let (part, entries, sources, changes) = try item.imported(bindings)
         self.part = part
         self.changes = changes
@@ -29,13 +31,24 @@ package struct SongConversion {
         if item.sourceHash == doatz { files["cover"] = try doatzRectangles(files["cover"]!, folder) }
         self.files = files
         wide = needsLongLyrics(song)
-        charts = try analyzeCharts(entries, files: files, name: item.pid, longLyrics: wide)
+        let analysed = try analyzeCharts(entries, files: files, name: item.pid, longLyrics: wide,
+                                         relaxed: relaxed != nil)
+        if let relaxed {
+            charts = try .object(analysed.pairs.map { name, chart in
+                guard let source = relaxed[name] else { return (name, chart) }
+                return (name, try chart.merging(["source": .string(source)]))
+            })
+        } else {
+            charts = analysed
+        }
         alternates = try audioInfo(song, files: files)
         end = try chartEnd(charts)
     }
 
-    package func convert(movie: URL, report: JSON, out: URL) throws -> JSON {
-        let actual = try JSON.object(report.pairs.filter { !["cover_sha256","sprite","preview_sha256","purpose"].contains($0.0) })
+    package func convert(movie: URL, report: JSON, out: URL, source: Bool = false) throws -> JSON {
+        let actual = try source ? report : JSON.object(report.pairs.filter {
+            !["cover_sha256","sprite","preview_sha256","purpose"].contains($0.0)
+        })
         let movieName = song["movie_file_name"]!, audioName = song["song_file_name"]!
         var resources = [("db","database/song.txt"), ("cover","art/cover.farc"), ("thumbs","art/thumbs.farc"),
                          (movieName,"movie/cover.mp4"), (audioName,"audio/song.ogg")]
@@ -48,6 +61,8 @@ package struct SongConversion {
         var required = capabilities
         if alternates.truth { required.append("another-song") }
         if wide { required.append(longLyric) }
+        if relaxed != nil { required.append(relaxedDSC) }
+        if source { required.append(sourceMovie) }
         let version = item.config.get("version") ?? .null
         var pack: [(String,JSON)] = [
             ("format",.string("a1-song-pack/1")), ("id",.string(item.pid)), ("version", version.truth ? version : .string("1")),

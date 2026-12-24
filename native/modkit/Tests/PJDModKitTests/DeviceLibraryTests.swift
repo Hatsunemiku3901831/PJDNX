@@ -27,15 +27,14 @@ struct DeviceLibraryTests {
         #expect(try stored["kit"].matches(base["kit"]))
     }
 
-    @Test func rejectsDLL() throws {
-        let folder = try f.pack("blocked", charts: [1])
+    @Test func keepsDLLPack() throws {
+        let folder = try f.pack("addon", charts: [1])
         try Data().write(to: folder.appendingPathComponent("addon.dll"))
         let report = try receive(folder)
         #expect(try report["rejected"].matches(.null))
         let pack = try #require(report["packs"].items.first)
-        #expect(try pack["result"].text == "rejected")
-        #expect(try pack["reason"].text == "blocked 含 PC 插件 ['addon.dll']，没有已登记的原生替代，请移出 MODS")
-        try expectEmptyLibrary()
+        #expect(try pack["result"].text == "imported")
+        #expect(try pack["notes"].strings == ["PC 插件 addon.dll 不会运行，靠它的效果会没有"])
     }
 
     @Test func mixedArchive() throws {
