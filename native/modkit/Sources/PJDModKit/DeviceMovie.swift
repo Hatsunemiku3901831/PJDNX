@@ -124,12 +124,14 @@ private func mp4(_ chunks: [Data], rate: Int) throws -> Remuxed {
     let units = try chunks.map(nals)
     guard let sps = units[0].first(where: { $0.kind == 7 })?.data,
           let pps = units[0].first(where: { $0.kind == 8 })?.data,
+          sps.count <= Int(UInt16.max), pps.count <= Int(UInt16.max),
           units.joined().allSatisfy({ ![7, 8].contains($0.kind) || $0.data == sps || $0.data == pps })
     else { throw unusualMovie }
     let picture = try pictureSize(sps)
     guard rate > 0, let orderBits = picture.orderBits else { throw unusualMovie }
     let (shown, keys) = try displayOrder(units, picture.numberBits, orderBits)
     let (scale, delta) = [2397: (24000, 1001), 2997: (30000, 1001), 5994: (60000, 1001)][rate] ?? (rate * 10, 1000)
+    guard scale <= Int(UInt32.max) else { throw unusualMovie }
     let count = units.count, total = count * delta, delay = shown.enumerated().map { $0.offset - $0.element }.max()!
     let samples = units.map { unit in
         unit.filter { [1, 5, 6].contains($0.kind) }.flatMap { [bigBytes($0.data.count, 4), $0.data] }
