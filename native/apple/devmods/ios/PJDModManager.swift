@@ -232,7 +232,7 @@ final class PJDModManager: ObservableObject {
         let start = ProcessInfo.processInfo.systemUptime
         return try! library.importReport(item.url, available: Int(values.volumeAvailableCapacityForImportantUsage!),
                                          media: media, imported: imported, progress: { stage, done, total, written in
-            if ["转制", "试合并", "衣装", "资源"].contains(stage) {
+            if ["转制", "试合并", "场景", "衣装", "资源"].contains(stage) {
                 pjdLogMemory("modimport \(stage) \(done)/\(total)")
             }
             let line = DeviceText.progress(stage, done: done, total: total, written: written,

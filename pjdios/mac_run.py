@@ -19,7 +19,8 @@ DIVA = WORK / "devmods/mac"
 DATABASE = "JP108-user1-records.sqlite3"
 GFX = WORK / "mac/graphics/result"
 LIB = f"mac/b-{CHAIN}.img"
-LAYERS = dict(resources="PJD_DEVICE_RESOURCES", costumes="PJD_DEVICE_COSTUMES", layer="PJD_DEVICE_LAYER")
+LAYERS = dict(resources="PJD_DEVICE_RESOURCES", costumes="PJD_DEVICE_COSTUMES",
+              scenes="PJD_DEVICE_SCENES", layer="PJD_DEVICE_LAYER")
 
 
 def environment(folder, graphics, language=LANGUAGE):
@@ -160,13 +161,14 @@ def main():
     source.add_argument("--variant", choices=PRODUCTS, default="baseline")
     source.add_argument("--diva", type=Path)
     parser.add_argument("--layer", type=Path)
+    parser.add_argument("--scenes", type=Path)
     parser.add_argument("--costumes", type=Path)
     parser.add_argument("--resources", type=Path)
     parser.add_argument("--language", choices=(LANGUAGE, "ja"), default=LANGUAGE)
     args = parser.parse_args()
     layers = {name: path.absolute() for name in LAYERS if (path := getattr(args, name))}
     if layers and (not args.diva or args.action != "run"):
-        parser.error("--layer、--costumes、--resources 仅用于 run --diva")
+        parser.error("--layer、--scenes、--costumes、--resources 仅用于 run --diva")
     expansion = None
     if args.diva:
         if args.action == "images" or args.resume or args.profile_memory or args.language != LANGUAGE:

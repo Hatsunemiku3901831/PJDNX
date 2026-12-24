@@ -81,13 +81,14 @@ NSDictionary<NSString *, NSString *> *pjd_device_layers(NSString *mods, NSString
         return nil;
     }
     NSMutableDictionary *layers = [NSMutableDictionary dictionary];
-    for (NSString *key in @[@"layer", @"costumes", @"resources"]) {
+    for (NSString *key in @[@"layer", @"scenes", @"costumes", @"resources"]) {
         if (!record[key]) continue;
         NSDictionary *part = [key isEqual:@"layer"] ? record : record[key];
         NSString *root;
         NSString *error = checkLayer(mods, base, part, &root);
         if (error) {
-            NSDictionary *prefix = @{@"layer": @"", @"costumes": @"衣装层：", @"resources": @"资源层："};
+            NSDictionary *prefix = @{@"layer": @"", @"scenes": @"场景层：",
+                                     @"costumes": @"衣装层：", @"resources": @"资源层："};
             *reason = [prefix[key] stringByAppendingString:error];
             return nil;
         }

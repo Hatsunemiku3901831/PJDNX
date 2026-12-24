@@ -307,6 +307,15 @@ struct DeviceLibraryTests {
         #expect(!exists(ready))
     }
 
+    @Test func missingScenePartStillLists() throws {
+        try f.addSceneFacts()
+        let folder = try f.pack("scene", charts: [1], fields: ["field.0.stage=STG_A"])
+        let id = try receive(folder)["packs"].items[0]["id"].text
+        try #require(exists(f.mods.appendingPathComponent("ready/scenes/\(id)/part.json")))
+        try fm.removeItem(at: f.mods.appendingPathComponent("ready"))
+        #expect(try listedIDs() == [identityPrefix("scene")])
+    }
+
     @Test func resourceOrder() throws {
         let first = identityPrefix("first"), second = identityPrefix("second")
         try importResource("first")
@@ -393,6 +402,15 @@ struct DeviceLibraryTests {
         #expect(throws: (any Error).self) { try f.library.apply(mounted: []) }
         #expect(try Data(contentsOf: current) == before)
         #expect(try payloadFiles(layers.path).matches(files))
+    }
+
+    @Test func noScenesKeepsLayerNumbers() throws {
+        try applyThree()
+        let doc = try JSON.read(f.mods.appendingPathComponent("current").path)
+        #expect(doc.get("scenes") == nil)
+        #expect(try doc["layer"].text == "1")
+        #expect(try doc["costumes"]["layer"].text == "2")
+        #expect(try doc["resources"]["layer"].text == "3")
     }
 
     @Test func bootErrorRebuildsAll() throws {

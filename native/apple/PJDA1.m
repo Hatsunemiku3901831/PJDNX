@@ -128,6 +128,7 @@ bool pjd_boot(NSString *doc, NSString *bundle) {
         NSDictionary<NSString *, NSString *> *layers = pjd_device_layers(mods, @PJD_MANIFEST_SHA, &reason);
         static const char *const kinds[][3] = {
             {"layer", "PJD_DEVICE_LAYER", "PJDIOS: device layer"},
+            {"scenes", "PJD_DEVICE_SCENES", "PJDIOS: device scenes"},
             {"costumes", "PJD_DEVICE_COSTUMES", "PJDIOS: device costumes"},
             {"resources", "PJD_DEVICE_RESOURCES", "PJDIOS: device resources"},
         };

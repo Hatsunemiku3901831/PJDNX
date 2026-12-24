@@ -31,7 +31,8 @@ def make_layers(mods, base):
         save(manifest, dict(format="pjdios-device-layer/1", base=base, files={"romfs/example": record(file)}))
         return dict(layer=name, manifest=digest(manifest))
 
-    return dict(install("songs"), costumes=install("costumes"), resources=install("resources"))
+    return dict(install("songs"), scenes=install("scenes"),
+                costumes=install("costumes"), resources=install("resources"))
 
 
 class DeviceLayerTests(unittest.TestCase):
@@ -85,7 +86,7 @@ class DeviceLayerTests(unittest.TestCase):
         save(current, dict(costumes=parts["costumes"]))
         check(f"costumes {layers}/costumes")
         save(current, parts)
-        check(f"layer {layers}/songs\ncostumes {layers}/costumes\nresources {layers}/resources")
+        check(f"layer {layers}/songs\nscenes {layers}/scenes\ncostumes {layers}/costumes\nresources {layers}/resources")
         manifest = layers / "costumes/layer.json"
         original = manifest.read_bytes()
         manifest.write_bytes(original + b" ")
@@ -130,19 +131,24 @@ class DeviceLayerTests(unittest.TestCase):
             overlay = [Path(p).resolve() for p in values.pop("DM_ROMFS_OVERLAY").split(":")]
             return overlay, {k: Path(p).resolve() if p != "(null)" else None for k, p in values.items()}
 
-        empty = dict(PJD_DEVICE_LAYER=None, PJD_DEVICE_COSTUMES=None, PJD_DEVICE_RESOURCES=None)
+        empty = dict(PJD_DEVICE_LAYER=None, PJD_DEVICE_SCENES=None, PJD_DEVICE_COSTUMES=None, PJD_DEVICE_RESOURCES=None)
         self.assertEqual(boot(), ([rom.resolve()], empty))
         mods = home / "Library/Application Support/Mods"
         current, layers = mods / "current", mods / "Layers"
         parts = make_layers(mods, base)
         save(current, parts)
-        songs, costumes, resources = (layers / name for name in ("songs", "costumes", "resources"))
-        overlay = [(layer / "romfs").resolve() for layer in (resources, costumes, songs)] + [rom.resolve()]
-        self.assertEqual(boot(), (overlay, dict(PJD_DEVICE_LAYER=songs.resolve(), PJD_DEVICE_COSTUMES=costumes.resolve(),
+        songs, scenes, costumes, resources = (layers / name for name in ("songs", "scenes", "costumes", "resources"))
+        overlay = [(layer / "romfs").resolve() for layer in (resources, costumes, scenes, songs)] + [rom.resolve()]
+        self.assertEqual(boot(), (overlay, dict(PJD_DEVICE_LAYER=songs.resolve(), PJD_DEVICE_SCENES=scenes.resolve(),
+                                               PJD_DEVICE_COSTUMES=costumes.resolve(),
                                                PJD_DEVICE_RESOURCES=resources.resolve())))
         save(current, dict(costumes=parts["costumes"]))
         self.assertIsNone(boot()[1]["PJD_DEVICE_LAYER"])
         save(current, parts)
+        (scenes / "romfs/example").write_bytes(b"edit")
+        self.assertEqual(boot(), ([rom.resolve()], empty))
+        self.assertEqual((mods / "boot-error.txt").read_text(), "场景层：文件不符：romfs/example")
+        (scenes / "romfs/example").write_bytes(b"scenes")
         (resources / "romfs/example").write_bytes(b"edit")
         self.assertEqual(boot(), ([rom.resolve()], empty))
         self.assertEqual((mods / "boot-error.txt").read_text(), "资源层：文件不符：romfs/example")

@@ -3,7 +3,8 @@ import PJDModKit
 
 var pjdInbox = DeviceInbox(mods: URL.applicationSupportDirectory.appendingPathComponent("Mods"),
                            documents: .documentsDirectory)
-let pjdMounted: [String] = ["PJD_DEVICE_LAYER", "PJD_DEVICE_COSTUMES", "PJD_DEVICE_RESOURCES"].compactMap { key in
+let pjdMounted: [String] = ["PJD_DEVICE_LAYER", "PJD_DEVICE_SCENES", "PJD_DEVICE_COSTUMES",
+                            "PJD_DEVICE_RESOURCES"].compactMap { key in
     ProcessInfo.processInfo.environment[key].map { URL(fileURLWithPath: $0).lastPathComponent }
 }
 let pjdPendingChanged = Notification.Name("PJDDevModsPendingChanged")

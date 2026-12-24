@@ -15,11 +15,11 @@ extension DeviceLibrary {
     static func layerRecords(_ mods: URL) throws -> [JSON?] {
         let file = mods.appendingPathComponent("current")
         // A boot failure may have been caused by current itself.
-        guard !exists(mods.appendingPathComponent("boot-error.txt")), exists(file) else { return [nil, nil, nil] }
+        guard !exists(mods.appendingPathComponent("boot-error.txt")), exists(file) else { return [nil, nil, nil, nil] }
         let current = try JSON.read(file.path)
         let songs: JSON? = try current.get("layer") == nil ? nil
-            : .object(current.pairs.filter { $0.0 != "costumes" && $0.0 != "resources" })
-        return [songs, current.get("costumes"), current.get("resources")]
+            : .object(current.pairs.filter { $0.0 != "scenes" && $0.0 != "costumes" && $0.0 != "resources" })
+        return [songs, current.get("scenes"), current.get("costumes"), current.get("resources")]
     }
 
     public static func removeUnusedLayers(mods: URL, mounted: [String]) throws {
@@ -41,15 +41,19 @@ extension DeviceLibrary {
             try fingerprint(.array(rows)) != (record?.get("selection")?.text ?? empty)
         }
         let error = root.appendingPathComponent("boot-error.txt")
-        return try ["packs": .array(packs), "pending": .bool(pending), "pv": backgrounds(packs),
+        return try ["packs": .array(packs), "pending": .bool(pending), "pv": backgrounds(packs, selected.scenes),
                     "bootError": exists(error) ? .string(String(contentsOf: error, encoding: .utf8)) : .null]
     }
 
     // Songs imported before this was recorded have no entry.
-    private func backgrounds(_ packs: [JSON]) throws -> JSON {
+    private func backgrounds(_ packs: [JSON], _ plan: SceneLayerPlan) throws -> JSON {
         try .object(enabledSongs(packs).compactMap { song in
-            guard let pv = song.get("pv") else { return nil }
-            return try (song["id"].text, ["shown": pv["base"], "notes": .array(pv["charts"].items + pv["movie"].items)])
+            guard try song["status"].text == "ok", let pv = song.get("pv") else { return nil }
+            let id = try song["id"].text
+            let state = plan.states[id], shown = state?.shown == true
+            var notes = try (state?.notes ?? []) + pv["charts"].strings
+            if !shown { notes += try pv["movie"].strings }
+            return try (id, ["shown": shown ? .string("3d") : pv["base"], "notes": .strings(notes)])
         })
     }
 
@@ -93,7 +97,7 @@ extension DeviceLibrary {
         try edit { update in
             var keep = mounted, next = names.compactMap(Int.init).max() ?? 0
             var current: JSON = [:]
-            for (index, key) in ["songs", "costumes", "resources"].enumerated() {
+            for (index, key) in ["songs", "scenes", "costumes", "resources"].enumerated() {
                 let choices = selected.choices[index]
                 if choices.isEmpty { continue }
                 let selection = try fingerprint(.array(choices))
@@ -108,6 +112,13 @@ extension DeviceLibrary {
                     if key == "songs" {
                         hash = try catalog.compose(root, out: output, choices: choices,
                                                    bindings: selected.songs.bindings, labels: selected.songs.labels)
+                    } else if key == "scenes" {
+                        let layer = try layers.appendingPathComponent(current["layer"].text)
+                        let database = layer.appendingPathComponent("romfs/" + databasePath)
+                        let facts = try JSON.read(base.files.appendingPathComponent("scenes.json").path)
+                        hash = try sceneLayer(selected.scenes, ready: root.appendingPathComponent("ready"),
+                                              songs: sceneSongs(packs), database: database,
+                                              bones: facts["bones"].strings, out: output, base: catalog.manifest)
                     } else {
                         let folders = try choices.map {
                             try root.appendingPathComponent("ready/\(key)/\($0["id"].text)")
@@ -136,7 +147,8 @@ extension DeviceLibrary {
         return try ids.compactMap { byID[$0] } + packs.filter { !ordered.contains(Data(try $0["id"].text.utf8)) }
     }
 
-    private func selections(_ packs: [JSON]) throws -> (songs: DeviceSelection, choices: [[JSON]]) {
+    private func selections(_ packs: [JSON]) throws
+        -> (songs: DeviceSelection, scenes: SceneLayerPlan, choices: [[JSON]]) {
         let songs = try DeviceSelection(enabledSongs(packs))
         func parts(_ key: String) throws -> [JSON] {
             try packs.compactMap { pack in
@@ -144,10 +156,42 @@ extension DeviceLibrary {
                 return try ["id": pack["id"], "part": part]
             }
         }
+        let (plan, scenes) = try sceneSelection(packs, songs: songs.choices)
         let costumes = try parts("costumes").sorted {
             try $0["id"].text.utf8.lexicographicallyPrecedes($1["id"].text.utf8)
         }
-        return try (songs, [songs.choices, costumes, parts("resources")])
+        return try (songs, plan, [songs.choices, scenes, costumes, parts("resources")])
+    }
+
+    private func sceneSelection(_ packs: [JSON], songs: [JSON]) throws -> (SceneLayerPlan, [JSON]) {
+        typealias Pack = (id: String, title: String, part: JSON)
+        var shared = [Pack](), tracks = [Pack](), parts = [String: JSON]()
+        for pack in packs where try pack["enabled"].boolean {
+            guard let part = pack.get("parts")?.get("scenes") else { continue }
+            let id = try pack["id"].text
+            let file = root.appendingPathComponent("ready/scenes/\(id)/part.json")
+            guard exists(file) else { continue }
+            let entry: Pack = try (id, displayName(pack), JSON.read(file.path))
+            if try entry.part["songs"].truth { tracks.append(entry) } else { shared.append(entry) }
+            parts[id] = ["id": .string(id), "part": part]
+        }
+        let ordered = shared + tracks.sorted { $0.id.utf8.lexicographicallyPrecedes($1.id.utf8) }
+        let plan = try scenePlan(ordered)
+        if plan.songs.isEmpty { return (plan, []) }
+        let used = Set(plan.keys.map(\.pack) + plan.songs.map(\.pack))
+        var choices: [JSON] = try [["songs": .string(fingerprint(.array(songs)))]]
+        for pack in ordered where used.contains(pack.id) { choices.append(parts[pack.id]!) }
+        return (plan, choices)
+    }
+
+    private func sceneSongs(_ packs: [JSON]) throws -> [String: (slot: Int, movie: Bool)] {
+        var songs = [String: (Int, Bool)]()
+        for song in try enabledSongs(packs) where try song["status"].text == "ok" {
+            if let pv = song.get("pv") {
+                songs[try song["id"].text] = try (song["slot"].integer, pv["base"].text == "movie")
+            }
+        }
+        return songs
     }
 
     private func requireUnused(_ id: String, in packs: [JSON]) throws {
