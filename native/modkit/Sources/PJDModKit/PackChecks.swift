@@ -34,7 +34,7 @@ func needsLongLyrics(_ fields: SongFields) -> Bool {
 }
 
 package func analyzeCharts(_ entries: Properties, files: [String: URL], name: String, longLyrics: Bool = false,
-                           geometry: Bool = false, controls: Bool = false) throws -> JSON {
+                           geometry: Bool = false, controls: Bool = false, relaxed: Bool = false) throws -> JSON {
     let pack = String(name.prefix { $0 != "/" })
     let xCover = try byPack[pack] == reviewed["X_COVER"].text
     let rewind = try policy[pack] == reviewed["REWIND"].text
@@ -66,7 +66,8 @@ package func analyzeCharts(_ entries: Properties, files: [String: URL], name: St
             notice.hasSuffix(": " + mismatch) || info.approved.contains(notice) ||
                 (geometry && notice.hasSuffix(": " + geometryNotice)) ||
                 (controls && notice.hasSuffix(": " + controlsByHash[revision]!)) ||
-                (xCover && xReview.contains(notice.components(separatedBy: ": ").last!))
+                (xCover && xReview.contains(notice.components(separatedBy: ": ").last!)) ||
+                (relaxed && relaxedNotices.contains(notice.components(separatedBy: ": ").last!))
         }
         try require(accepted, "\(name) \(ref): \(JSON.strings(info.review).pythonString)")
         try require(lyrics.isSuperset(of: info.lyrics), "unresolved lyrics: \(ref)")

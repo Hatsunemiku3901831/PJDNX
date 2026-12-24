@@ -128,7 +128,7 @@ package struct SongIdentity: Equatable {
         key = try row["key"].text
         try require(key.wholeMatch(of: #/[a-z0-9_-]+\/pv-[0-9]+/#) != nil, "invalid song identity: \(key)")
         let charts = try row["charts"].pairs.map { _, chart in
-            try (chart["difficulty"].text, chart["edition"].integer, chart["revision"].text)
+            try (chart["difficulty"].text, chart["edition"].integer, (chart.get("source") ?? chart["revision"]).text)
         }.sorted { a, b in
             if !a.0.utf8.elementsEqual(b.0.utf8) { return a.0.utf8.lexicographicallyPrecedes(b.0.utf8) }
             if a.1 != b.1 { return a.1 < b.1 }

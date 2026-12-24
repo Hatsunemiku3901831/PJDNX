@@ -39,7 +39,8 @@ package func loadPack(_ root: URL, choice: JSON, bindings: [String:Int] = [:], c
         return false
     }
     let special = try specialRequirements(pack, pid, pv, blobs, wide, geometry)
-    let required = capabilities + (alts.isEmpty ? [] : ["another-song"]) + special
+    let extra = [relaxedDSC, sourceMovie].filter(requestedFeatures.compactMap { try? $0.text }.contains)
+    let required = capabilities + (alts.isEmpty ? [] : ["another-song"]) + special + extra
     try require(pack["requires"].canonical() == JSON.strings(required).canonical(), "\(pid): unimplemented capability")
     try require(Set(resources.map { Data($0.0.utf8) }) == Set((Array(refs.keys) + ["db","cover","thumbs"]).map { Data($0.utf8) }),
                "\(pid): missing or extra reference")
@@ -53,8 +54,11 @@ package func loadPack(_ root: URL, choice: JSON, bindings: [String:Int] = [:], c
     try require(alternates.canonical() == audioInfo(song,files:blobs).canonical(), "\(pid): alternate fingerprint")
     let controls = try [reviewed["HEADER"].text,reviewed["MODE"].text].contains(policy[pid] ?? "")
     let ordered = uniqueKeys(parsed.rows).map { ($0,song[$0]!) }
-    let charts = try analyzeCharts(ordered, files: blobs, name: pid, longLyrics: wide, geometry: geometry, controls: controls)
-    try require(charts.canonical() == item["charts"].canonical() &&
+    let charts = try analyzeCharts(ordered, files: blobs, name: pid, longLyrics: wide, geometry: geometry,
+                                   controls: controls, relaxed: extra.contains(relaxedDSC))
+    let declared = try item["charts"]
+    let plain = try JSON.object(declared.pairs.map { ($0.0, .object(try $0.1.pairs.filter { $0.0 != "source" })) })
+    try require(charts.canonical() == plain.canonical() &&
                 item["title"].text.utf8.elementsEqual(song["song_name"]!.utf8), "\(pid): chart metadata")
     if checkMedia {
         let report = try verifyMedia(blobs[movie]!,blobs[audio]!,chartEnd(charts))
@@ -63,7 +67,8 @@ package func loadPack(_ root: URL, choice: JSON, bindings: [String:Int] = [:], c
     let logical = refs.mapValues { "rom_switch/" + $0 }
     var catalog: [(String,JSON)] = [
         ("key",.string("\(pid)/pv-\(pv)")), ("title",.string(song["song_name"]!)),
-        ("slot",.int(slot)), ("charts",charts), ("resources",.fields(logical)), ("background",.string("static-cover-test")),
+        ("slot",.int(slot)), ("charts",declared), ("resources",.fields(logical)),
+        ("background",.string("static-cover-test")),
     ]
     if !alts.isEmpty { catalog.append(("alternates",alternates)) }
     if !special.isEmpty { catalog.append(("requires",.strings(special))) }

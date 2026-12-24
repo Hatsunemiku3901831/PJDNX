@@ -5,6 +5,11 @@ let deviceCommands: [String: Operation] = [
     "device-inspect": { request in
         try ["files": .array(request["files"].strings.map { try inspectFormat(URL(fileURLWithPath: $0)) })]
     },
+    "device-chart": { request in
+        try backgroundChart(Data(contentsOf: request.url("source")), movie: request["movie"].boolean)
+            .write(to: request.output)
+        return [:]
+    },
     "device-base": { request in
         let ledger = try request.get("ledger").map { try URL(fileURLWithPath: $0.text) }
         try request.mergeInputs.deviceBase(request.output, ledger: ledger, kit: request["kit"].text)
