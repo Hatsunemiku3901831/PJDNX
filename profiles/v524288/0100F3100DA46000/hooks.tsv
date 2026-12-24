@@ -1,5 +1,6 @@
 cut	achievement-display	0x87795c	08011a0b	4803084b	achievement: end at the true number of digits
 cut	achievement-display	0x8779d0	e80b40f93f0308eb62000054	3f0b00710897981a6800f836	achievement: account for the decimal point and pad only negative indices
+cut	edit-motion-stop	0x187100	4c9e0e94	1f2003d5	JP: do not force an edit motion to loop
 cut	high-frame-rate	0x1fedd4		1c000014600e40bd611240bd68624039c8000034628e432d4218231e03102e1e4248231e0008221e623241bd0004021f0800381e0101221e0038211e601200bd681600b9ae000014	JP: accumulate whole logic ticks from the current fractional frame
 cut	high-frame-rate	0x1ff090		0190241e0158211e680a40391f2003d5	JP: min(elapsed * 60, 10) without rounding subframes up to one
 cut	high-frame-rate	0x1ff0b4		e800003548ffff17	JP: preserve paused tick state, otherwise accumulate before tasks

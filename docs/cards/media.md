@@ -69,7 +69,7 @@
 
 | 类别 | 路径 |
 | --- | --- |
-| 构建与扩展 | [wide-sprites](../../features/wide-sprites) · [zh-hans](../../features/zh-hans) |
+| 构建与扩展 | [wide-sprites](../../features/wide-sprites) · [zh-hans](../../features/zh-hans) · [edit-motion-stop](../../features/edit-motion-stop) |
 | 原生字体 | [features/zh-hans/native](../../features/zh-hans/native) |
 | 代码 | [cn_art.py](../../pjdios/cn_art.py) · [cn_font.py](../../pjdios/cn_font.py) · [media.py](../../pjdios/media.py) · [cover.py](../../pjdios/cover.py) · [static_movie.py](../../pjdios/static_movie.py) · [jacket_check.py](../../pjdios/jacket_check.py) · [backdrop.py](../../pjdios/backdrop.py) · [scene_probe.py](../../pjdios/scene_probe.py) · [scene_export.py](../../pjdios/scene_export.py) · [xpack.py](../../pjdios/xpack.py) · [f2nd.py](../../pjdios/f2nd.py) |
 | 测试 | [test_media.py](../../tests/test_media.py) · [test_jackets.py](../../tests/test_jackets.py) · [test_scene_probe.py](../../tests/test_scene_probe.py) · [test_scene_export.py](../../tests/test_scene_export.py) · [test_xpack.py](../../tests/test_xpack.py) · [test_f2nd.py](../../tests/test_f2nd.py) |

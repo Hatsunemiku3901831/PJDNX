@@ -1,0 +1,21 @@
+{
+  "id": "edit-motion-stop",
+  "name": "Edit motion stop",
+  "kind": "content",
+  "version": "1",
+  "target": {
+    "title": "0100F3100DA46000",
+    "versions": ["1.0.8", "1.0.9"]
+  },
+  "provides": {},
+  "replaces": [],
+  "requires": [],
+  "conflicts": [],
+  "params": {},
+  "sources": {},
+  "gates": [],
+  "env": {},
+  "when": {
+    "device": true
+  }
+}
