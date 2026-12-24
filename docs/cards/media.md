@@ -32,7 +32,7 @@
 **封面与纹理**
 
 - 〔规则〕只处理实测的单成员 gzip FArC 和 classic TXP。单曲 BG、JK、LOGO 保留原始数据，只更新外层成员名和数据库注册，直接移植压缩块、无重压缩，不整体引入 PC 图集中未选资源。[COVER](../../PROJECT/media/history/COVER.md)
-- 〔规则〕JP `spr_db.bin` 原 3,926 个 set、31,939 条 sprite/texture 记录逐条回读，原共享 set 索引 3915 保留；`spr_sel_pvtmb.bin` 保留 4 张原纹理、258 个原小图及原始名称、模式和矩形。[COVER](../../PROJECT/media/history/COVER.md)
+- 〔规则〕JP `spr_db.bin` 原 3,926 个 set、31,939 条 sprite/texture 记录逐条回读，原共享 set 索引 3915 保留；1.0.9 的底表改用 DLC 47024 自带的那份（条数相同，游戏先找到它），合好的表多写一份到 `rom_switch_dlc/dlc_patch/rom/2d/`；`spr_sel_pvtmb.bin` 保留 4 张原纹理、258 个原小图及原始名称、模式和矩形。[COVER](../../PROJECT/media/history/COVER.md)
 - 〔规则〕新增小图按 4×4 BC3 块截取 132×68 的带边距区域，显示内框 128×64；源 UV 的角点、尺寸、8 倍尺寸、8 倍角点四种表达，写回统一用原版角点。`private/cover` 只留早期双曲试验，现行生成走 `pjdios.fixed`。[COVER](../../PROJECT/media/history/COVER.md)
 - 〔规则〕按实测格式处理，不按纹理名猜：格式 6（DXT1，alpha 强制不透明）、9（DXT5）和 X 组合的格式 2（RGBA8）可用，格式 7（DXT1a）和未知格式拒绝。X 组 `MERGE_BC5COMP_0` 实为格式 2 的 RGBA8 Logo，`MERGE_D5COMP_0` 为格式 6 的 DXT1 背景与 500 × 500 JK。[ART_VARIANTS](../../PROJECT/media/history/ART_VARIANTS.md) · [X_PACK](../../PROJECT/media/history/X_PACK.md)
 - 〔规则〕sprite 按实际名称匹配，不固定后缀：1199 为 SONG_BG199 / SONG_JK199 / SONG_LOGO199，其余四首为 *001。保留原始 UV 和矩形，不统一改写；四首 LOGO 的 UV 高 300、像素矩形高 420（`uv_matches_rect=false`），`decode_sprite` 拒绝猜测，不代表图片损坏。[ART_VARIANTS](../../PROJECT/media/history/ART_VARIANTS.md)

@@ -8,7 +8,7 @@
 
 - **真实输入检查** 14 个 Eden 曲包的 182 个包内 PV 已逐包、逐活动谱面核对内联与外置歌词。131 曲满足内联 JP 字段静态条件，45 曲需复核，6 曲在已解析谱面没有非零歌词事件，这些都不等于可播放。[LYRIC_SOURCES](../../PROJECT/lyrics/history/LYRIC_SOURCES.md)
 - **真实输入检查** 缺日文键的六首 1208、1212、1222、1220、1298、1215 已逐事件定位缺号，仍在[待处理清单](../../profiles/0100F3100DA46000/held-songs.tsv)。144 首组合里有 20 首另带同号外置行，当前沿用 JP 内嵌日文路径，两源身份与已引用差异记在[逐曲对照](../../private/probe/source-parity.json)。[LYRIC_GAPS](../../PROJECT/lyrics/history/LYRIC_GAPS.md) · [LYRIC_SOURCES](../../PROJECT/lyrics/history/LYRIC_SOURCES.md)
-- **改写与接入** OBS 17 的 7 个事件门以 main 的 SHA-256、build ID 与 9 个区间为依据。整合版 22 个观察点已装入 Mac 运行宿主并链接到 iOS。原版和双曲保留原路径。[接入](../../PROJECT/scores/MAC_SESSION.md)
+- **改写与接入** OBS 17 的 7 个事件门以 main 的 SHA-256、build ID 和每处的原指令为依据，地址写在每版的 `hooks.tsv`，下面列的是 1.0.8 的。整合版 22 个观察点已装入 Mac 运行宿主并链接到 iOS。原版和双曲保留原路径。[接入](../../PROJECT/scores/MAC_SESSION.md)
 - **局部测试** [features/long-lyrics/native](../../features/long-lyrics/native) 的 C 适配器用自制夹具覆盖 75/76/255/256 字节、跨界多字节 UTF-8、非法编码、清空、对象隔离、32 对象满载和不完整复制，`-Wall -Wextra -Werror` 与 ASan/UBSan 通过。[LYRIC_RUNTIME](../../PROJECT/lyrics/history/LYRIC_RUNTIME.md)
 - **真实输入检查** 用真实歌词和谱面做模拟回放。文本拷贝模型逐字节回放 555 条原始发现，其中 439 条超过 75 字节，最长 138 字节。七门回放 14 首、33 张谱共 1747 个 LYRIC 事件，含 75 个长行和 157 个 0 号清空。最终组合 332 张谱共 20,089 次日文路径歌词事件，224 次长行，最长 122 字节，3,141 次清空，见 [product.json](../../private/lyric-runtime/product.json)。注册器是模拟的，指针都是测试程序内存，不按刻度等待。[LYRIC_RUNTIME](../../PROJECT/lyrics/history/LYRIC_RUNTIME.md)
 - **Mac 游戏内** PV850、PV888 实跑分别捕获 77、97 字节中文长行，绘制回调和画面均已核对。Mac 联合回放覆盖 332 张谱及 224 次长行。尚无真机画面。[简中证据](../../PROJECT/media/MAC_CN.md) · [回放](../../PROJECT/scores/MAC_BINDING.md)

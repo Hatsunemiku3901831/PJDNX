@@ -8,7 +8,7 @@
 
 - **功能与内容分离** [一键构建](../../PROJECT/catalog/BUILD_EDAN.md) 默认从 JP 与可为空的 MODS 直接生成，原 Eden 144 首成为显式预设。单曲内容、选曲和原生表生成已通过。108.4 已[重建完整预设](../../PROJECT/catalog/BUILD_EDAN.md#1084-预设重建)，追加两包后完成 [255 首版签名和打包](../../PROJECT/host/MAC_IOS.md#1084-整合版交付)。
 - **来源与审计** Windows 原机清点 16 个目录，共 451 条表记录、436 个不同 PV 号。逐曲原始审计和 Core/Module 字段审计已落盘到 `private/eden/`、`private/eligibility/`、`private/core/`。完整 Steam 曲包未随迁，本机暂时不能重跑这几步。级别：真实输入检查。[EDEN](../../PROJECT/catalog/history/EDEN.md) · [ELIGIBILITY](../../PROJECT/catalog/history/ELIGIBILITY.md) · [CORE](../../PROJECT/catalog/history/CORE.md) · [MACOS](../../PROJECT/workspace/MACOS.md)
-- **固定组合** 主线逐级生成 baseline → single → selected → expanded（83 首）→ extended（139 首）→ modules（144 首）→ ensemble，eden、integrated 为旁支对照。144 首组合 GM 221→365，332 张谱、275,376 条 TARGET、8 张 Extra Extreme。ensemble 在 modules 上对 7 首原曲加入 91 行另唱声明与 10 个 OGG，共 919 个清单内文件、2,212,632,827 字节，[manifest.json](../../private/products/ensemble/MOD/manifest.json) 的 SHA-256 为 `a5064c0ed0504e514090f70a03c89330d2895b96534e838b9a61bd3e97cad206`。级别：离线改写。[EXPERIMENTS](../../PROJECT/catalog/history/EXPERIMENTS.md)
+- **固定组合** 主线逐级生成 baseline → single → selected → expanded（83 首）→ extended（139 首）→ modules（144 首）→ ensemble，eden、integrated 为旁支对照。144 首组合 GM 221→365，332 张谱、275,376 条 TARGET、8 张 Extra Extreme。ensemble 在 modules 上对 7 首原曲加入 91 行另唱声明与 10 个 OGG，共 919 个清单内文件、2,212,632,827 字节，[manifest.json](../../private/products/ensemble/MOD/manifest.json) 的 SHA-256 为 `a5064c0ed0504e514090f70a03c89330d2895b96534e838b9a61bd3e97cad206`。1.0.9 用同一份素材重做，Eden 144 预设的清单是 `a013d09bba6ef15ff557abf6f55a1250dbe379f5eb2f0563120f42e3f13bb863`，五套内容与 1.0.8 的逐个文件比过，只有五类文件不同，`manifest.json`、`plan.json`、`selection.json`、`verified.json` 随版本、输入摘要、曲号容量和成绩规则变化，`spr_db.bin` 改用 DLC 47024 的底表，其中四套在补丁目录多写一份。级别：离线改写。[EXPERIMENTS](../../PROJECT/catalog/history/EXPERIMENTS.md)
 - **回读与源件比对** Windows 阶段完成 [modules 回读](../../private/MOD/reports/modules-readback.json) 与 [ensemble 增量回读](../../private/MOD/reports/ensemble-readback.json)。[源件比对](../../private/probe/source-parity.json) 绕过 `ready/` 回到 Steam 原件：144 份封面内层与 252 条音轨相同，295 份 DSC 字节相同，6 份 Edit、21 份 X、9 份精灵背景、1 份歌词重编号按改动边界核对。级别：真实输入检查。[EXPERIMENTS](../../PROJECT/catalog/history/EXPERIMENTS.md) · [CORE_REQUIREMENTS](../../PROJECT/catalog/history/CORE_REQUIREMENTS.md)
 - **macOS 复验** 迁移后用标准库核对 221 + 144 条 GM、332 张谱和 91 个 Core 字段；selected 与 modules 在内存回读，结果与迁移前报告一致。级别：真实输入检查。[MACOS](../../PROJECT/workspace/MACOS.md)
 - **覆盖范围** 14 个曲包 182 条中进入测试 144 条，[38 条待处理](../../private/windows-report/remaining.tsv)，另见 Windows 阶段的[离线核对页](../../private/windows-report/index.html)和[试听页](../../private/windows-report/listen.html)。Mac 已从同一原生菜单读取新增歌曲。简体中文 Apple 组合增加三个资源路径，签名包共 922 个清单成员。GM 行数与各难度实际曲数见 [实测](../../PROJECT/catalog/MAC_COUNTS.md)。
@@ -21,7 +21,7 @@
 标注：（静态观察）指对 `main` 程序的静态分析，（夹具）属运行验证，（推测）为推断。未标注的数字来自对真实文件或离线产物的核对。
 
 - 历史实验从 `private/MOD/selection.json` 选择双曲对照，其余固定试验分别使用 `private/MOD/experiments/` 中的显式清单，按身份锁定 `ready/` 的内容。不要把临时目录扫描结果当作选择。不得靠忽略依赖、截断曲库、替换原歌曲或静默退回空组合通过验收。[AGENTS](../../AGENTS.md)
-- 所有组合保留标准判定，不启用自动演奏或判定调整，`scoreHook=false`。原本体、20 份 DLC 和 Mix Mode 的曲库与路径不删除、不替换。[EXPERIMENTS](../../PROJECT/catalog/history/EXPERIMENTS.md)
+- 所有组合保留标准判定，不启用自动演奏或判定调整，`scoreHook=false`。原本体、全部 DLC 和 Mix Mode 的曲库与路径不删除、不替换。[EXPERIMENTS](../../PROJECT/catalog/history/EXPERIMENTS.md)
 
 ### 流水线入口
 
@@ -37,7 +37,7 @@
 | 源件比对 | `Sources` 中的 `pjdios.provenance`、`pjdios.core_requirements` | `private/probe/source-parity.json`、`private/core-review/audit.json`。绕过 ready 回到 Steam 原件，本机缺原始目录。[EXPERIMENTS](../../PROJECT/catalog/history/EXPERIMENTS.md) · [CORE_REQUIREMENTS](../../PROJECT/catalog/history/CORE_REQUIREMENTS.md) |
 
 - `pjdios.songs` 是双曲格式研究，独立于 `selection.json`，只写 `private/songs/probe.json`，不发布 ready、MOD 或 IPA。[SONGS](../../PROJECT/catalog/history/SONGS.md)
-- **加新包** 普通歌曲按[一键构建](../../PROJECT/catalog/BUILD_EDAN.md)生成独立的固定清单，需求见 [A1](../../PROJECT/IOS_A1_INTEGRATION.md) §3。母版审计核对固定的 16 个包。现有号段登记在 [batch.py](../../pjdios/batch.py)（900–982）和 [lab.py](../../pjdios/lab.py)（extended 段）的显式映射里，Module 曲另见 [modules](modules.md)。运行号须避开 `reserved_ids` 保守预留的 260 个号，分配前还要查文件名以外的二进制引用、内部哨兵、跨包冲突和专用功能的 ID 假设。源素材更新后先跑 `Audit`，任何问题解决后都要重走完整检查。[ELIGIBILITY](../../PROJECT/catalog/history/ELIGIBILITY.md) · [SONGS](../../PROJECT/catalog/history/SONGS.md) · [CAPACITY](../../PROJECT/catalog/history/CAPACITY.md) · [EXPERIMENTS](../../PROJECT/catalog/history/EXPERIMENTS.md) · [WINDOWS](../../PROJECT/workspace/history/WINDOWS.md)
+- **加新包** 普通歌曲按[一键构建](../../PROJECT/catalog/BUILD_EDAN.md)生成独立的固定清单，需求见 [A1](../../PROJECT/IOS_A1_INTEGRATION.md) §3。母版审计核对固定的 16 个包。现有号段登记在 [batch.py](../../pjdios/batch.py)（900–982）和 [lab.py](../../pjdios/lab.py)（extended 段）的显式映射里，Module 曲另见 [modules](modules.md)。运行号须避开 `reserved_ids` 保守预留的号（1.0.9 是 265 个，1.0.8 是 260 个），分配前还要查文件名以外的二进制引用、内部哨兵、跨包冲突和专用功能的 ID 假设。源素材更新后先跑 `Audit`，任何问题解决后都要重走完整检查。[ELIGIBILITY](../../PROJECT/catalog/history/ELIGIBILITY.md) · [SONGS](../../PROJECT/catalog/history/SONGS.md) · [CAPACITY](../../PROJECT/catalog/history/CAPACITY.md) · [EXPERIMENTS](../../PROJECT/catalog/history/EXPERIMENTS.md) · [WINDOWS](../../PROJECT/workspace/history/WINDOWS.md)
 
 ### 产品目录
 

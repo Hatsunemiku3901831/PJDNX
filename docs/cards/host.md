@@ -22,18 +22,20 @@
 - **EDAN 键盘** ensemble 构建时校验并编入键位表，核验时比对可执行文件内的摘要。Mac 原生夹具已验证按钮、双滑与重置，255 首版已[签名回读](../../PROJECT/host/MAC_IOS.md#edan-1083)。[键位与接线](../../PROJECT/host/KEYBOARD.md)
 - **仓内运行层** 现行 Apple 主线使用 [native/runtime](../../native/runtime)，含工具、原件摘要和本地改动记录。来源为 703b16ba，Windows 77c6b875 只作历史回读。见[集成与实测](../../PROJECT/host/NXNATIVE_IMPORT.md)及[迁移时的基线复核](../../PROJECT/host/MAC_BASELINE.md)。
 - **歌姬计划** 新应用（后缀 `diva`）带 PJD_DEVMODS 构建，签名内是 Eden 预设加零首、13 位精灵组，启动时核对并挂载设备端合成的资源层、衣装层和歌曲层，前面的优先，有一层不过就都不挂。歌曲层的 Mac 运行预检通过（2026-12-21）；真机签名装机、导入两包、重启生效和游戏内核对通过，内存峰值 1,628 MiB（2026-12-22）。此后的修补（管理页开着时切后台再回来，游戏保持暂停）和资源层、衣装层、导入衣装的名称都在真机上核对过，内存峰值 2073 MiB（2026-12-23）。名称靠单独一份 ARM64 改写产物里的两个观察点，EDAN 和 jp 的产物不变。
+- **歌姬计划M** 1.0.9 加 27 份 DLC 的设备版，是另一个应用，标识 `local.pjdios.jp109.diva`，与“歌姬计划”并排装，代码和功能相同。已编译、回读，约 44 GB，还没有签名。Mac 实跑（2026-12-24）核对过シーズン3 的歌、设备端的三层和影片，仅 Mac。1.0.9 不做原版和双曲，EDAN 和 jp 编译回读过、在 Mac 上各开过一次，不装 iPad。两版签好的应用都是各自工作区的 `release/DmIOS.app`，不再写 IPA。规格和报告在本机 `local/memory/jp109/`。
+- **官方影片** 歌里和片头的影片以前放几帧就停，现在能放到尾，三种应用一起改，仅 Mac。改了两处，缺一不可：宿主给 H.264 的输出槽从 16 个减到 4 个，结尾的空输出补上时间戳。
 
 ## 已定结论与规则
 
 **版本与来源**
 
 - 规则：路径与上游位置统一由 [common.py](../../pjdios/common.py) 解析，归 [workspace](workspace.md)。固定组合的内容与产物归 [catalog](catalog.md)。[AGENTS](../../AGENTS.md)
-- 规则：目标为 JP `0100F3100DA46000` v1.0.8（v524288）和 20 份 DLC，只处理本地已有明文。DLC 镜像号为真实 ID 减去 `0100F3100DA47000`，即 1–13、16–20、23、24。[BASELINE](../../PROJECT/host/history/BASELINE.md)
+- 规则：目标为 JP `0100F3100DA46000` 两版，v1.0.9（v589824）加 27 份 DLC 是默认，另一版是 v1.0.8（v524288）加 20 份 DLC，只处理本地已有明文。DLC 镜像号为真实 ID 减去 `0100F3100DA47000`，1.0.8 是 1–13、16–20、23、24，1.0.9 多出 14、15、33–37。[BASELINE](../../PROJECT/host/history/BASELINE.md)
 - 规则：历史基线固定为 `77c6b875b1cc80837d0b0037dfac2903ef96f58a`，即 common.py 的 `PIN`。迁移时本机 HEAD 为 `703b16ba735652f06755226043f0536a67afbe63`。当前运行层只从仓内 native/runtime 加载，不能为通过检查改 PIN。[MACOS](../../PROJECT/workspace/MACOS.md) · [AGENTS](../../AGENTS.md)
 - 当前 Apple 入口直接调用仓内 dm 下的工具、宿主及工程模板。历史 NSP 调查脚本和旧 Apple 套件不参与当前构建。[首次使用](../../Harness.md#首次构建)
 - 静态观察：`game.py`、`hle_svc.c` 的内存上限，`sdk_patches.py` 的小 alias 分配，`hle_fs.c` 的容量兜底，以及加载器、宿主模块和 Metal 命令的变动已逐项分析。[基线差异](../../PROJECT/host/MAC_BASELINE.md)
 - 规则：NXNative 主许可 MIT，Copyright (c) 2026 seedds，复用时保留上游 LICENSE 和第三方许可清单。Unicorn 2.1.4 按 GPL-2.0 只作本机试验，未复制示例，也未打进组合。[BASELINE](../../PROJECT/host/history/BASELINE.md) · [ARM_REPLAY](../../PROJECT/host/history/ARM_REPLAY.md)
-- 规则：仅采用本项目核验过的日版 1.0.8 映像、地址和资源。美版案例不能证明日版真机效果。[BASELINE](../../PROJECT/host/history/BASELINE.md)
+- 规则：仅采用本项目核验过的日版映像、地址和资源，1.0.9 和 1.0.8 各用自己的一份，不混用。美版案例不能证明日版真机效果。[BASELINE](../../PROJECT/host/history/BASELINE.md)
 - 静态观察：Core 的 OldMan.dll 和 SaveDataMigrator.dll 均为 PE32+ AMD64，只做过静态资源检查，没有运行。资源检查不说明函数语义或迁移规则。[BASELINE](../../PROJECT/host/history/BASELINE.md)
 
 **配置与改写**
@@ -55,7 +57,7 @@
 **Apple 套件与真机**
 
 - 规则：早期套件和 `private/unpacked/apple-nxnative` 只对应原版与双曲实验，两套上游源码都不得直接当作当前 144 首宿主。[MACOS](../../PROJECT/workspace/MACOS.md)
-- 规则：原版、双曲、EDAN 三个目标的应用内只挂载固定内容，不导入 PC 文件。“歌姬计划”另挂设备端合成的资源层、衣装层和歌曲层，来源只有用户在设备上导入的包，启动时逐文件核对，有一层不通过就三层都不挂，只用固定内容。Xcode 资源阶段在签名前拷贝 MOD。各目标用不同 bundle ID 后缀和独立容器，测试时保持同一前缀，不覆盖其他版本的安装或用户存档。[APPLE](../../PROJECT/host/history/APPLE.md)
+- 规则：原版、双曲、EDAN 三个目标的应用内只挂载固定内容，不导入 PC 文件。“歌姬计划”另挂设备端合成的资源层、衣装层和歌曲层，来源只有用户在设备上导入的包，启动时逐文件核对，有一层不通过就三层都不挂，只用固定内容。Xcode 资源阶段在签名前拷贝 MOD。各目标用不同 bundle ID 后缀和独立容器，同一版用同一前缀，两版的前缀不同，不覆盖其他版本的安装或用户存档。[APPLE](../../PROJECT/host/history/APPLE.md)
 - 开发签名使用自己的团队和与应用标识匹配的描述文件。具体选项见 [Apple 构建](../../PROJECT/host/MAC_IOS.md)。Xcode 直装只计诊断结果。
 - 规则：构建不请求 `increased-memory-limit`，签名核验拒绝带该授权的应用。描述文件可以保留这项能力。这台 iPad 的单进程上限为 5 GiB，启动余量只比 4.81 GB 的切换线高 0.18 GB。若系统下调默认上限，使启动余量低于切换线，游戏内存将改用磁盘文件。这条路径在 DIVA 上尚未经过真机验证。
 - 真机按原版、双曲、整合版的顺序测试。Documents/log.txt 中 PJDIOS open 记录实际读取，PJDIOS: attached 只说明注册了观察点。
@@ -124,8 +126,8 @@
 
 在 [features](../../features) 下建立一个以小写字母、数字、连字符命名的目录，参考 [song-limit](../../features/song-limit/feature.json) 与 [测试夹具](../../tests/test_registry.py)。只有仓内受信任的插件可以运行 Python，歌曲包只提供数据。
 
-1. 用 `feature.json` 声明 id、version、name、kind、target、provides、replaces、requires、conflicts、params、sources、gates、env。target 必须匹配所有装载角色。sources 从插件内的相对路径映射到宿主的 dm/ 位置。gates 可以登记整族门号，或者登记由门号与事件号组成的完整整数。现有 EX 占用门 18 的事件 16，必须与成绩模块一起启用。
+1. 用 `feature.json` 声明 id、version、name、kind、target、provides、replaces、requires、conflicts、params、sources、gates、env。target 写标题号和支持的版本号 `versions`，当前版本不在里面就停，build ID 只写在版本目录里。sources 从插件内的相对路径映射到宿主的 dm/ 位置。gates 可以登记整族门号，或者登记由门号与事件号组成的完整整数。现有 EX 占用门 18 的事件 16，必须与成绩模块一起启用。
 2. 在 [features.json](../../profiles/0100F3100DA46000/features.json) 的 enabled 中加入 id 和参数。function 为功能，host 为宿主模块，content 根据 when.spriteSetBits 或 when.device 自动加入，后一种只进“歌姬计划”。高刷 framerate 支持 60、120，vsync 固定开启。内置固定会话需要成绩、歌词、键盘、触控、简中和曲号等现有适配器。
 3. 可选的 hooks.py 只定义双参数的 cuts、observers、host_sources、content 和 check。前两项接收主程序原始文本与上下文，返回偏移、原字节、新字节、说明，或偏移、门事件号、原指令字、说明。均作用于 main，单位为字节。地址写在每版的 `hooks.tsv`，用 `common.hook_rows` 取。注册表按 id 合成并拒绝冲突。原有观察点用 order 保持已部署跳板顺序。host_sources 返回目标路径到源码文本的映射。content 收到阶段 plan、allocate、overlay 或 catalog，可在上下文中提供相应结果。check 接收应用路径及包含 executable 和 proof 的上下文。
-4. 新组合先跑自制夹具。确认目标与原字节后，用 `.venv/bin/python -B -m pjdios.mac_arm --record-lock` 记录 12 位组合，13 位另加 `--wide-sprites`，“歌姬计划”用 `--device`。逐项评审 private/mac/arm/review（“歌姬计划”在 private/devmods/arm/review）下的报告、表和 [arm-locks.json](../../profiles/v524288/0100F3100DA46000/arm-locks.json) 的差异。普通构建不登记或改写锁。不同 clang 仍检查改写映像及对象各节相等，报告记录版本和实际摘要。
+4. 新组合先跑自制夹具。确认目标与原字节后，用 `.venv/bin/python -B -m pjdios.mac_arm --record-lock` 记录 12 位组合，13 位另加 `--wide-sprites`，“歌姬计划”用 `--device`。两版各记一次。逐项评审 private/v589824/mac/arm/review（设备版在 private/v589824/devmods/arm/review，1.0.8 的路径里没有 v589824）下的报告、表和 arm-locks.json（[1.0.9](../../profiles/v589824/0100F3100DA46000/arm-locks.json)、[1.0.8](../../profiles/v524288/0100F3100DA46000/arm-locks.json)）的差异。普通构建不登记或改写锁。不同 clang 仍检查改写映像及对象各节相等，报告记录版本和实际摘要。
 5. 在对应入口卡的归属表登记插件目录，运行 [检查命令](../../Harness.md#日常检查)。签名、设备安装和游戏内验证分开记录。

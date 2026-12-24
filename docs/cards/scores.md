@@ -14,13 +14,13 @@
 - **局部测试** 联合回放在隔离 ARM64 模拟器里跑 22 个观察点、75,432 次分派和 332 份谱面的 20,089 次歌词（224 次长行），独立进程 221 + 144 回读通过。合成库 130 → 137、130 → 144 往返后旧 130 条负载不变，备份工具对 83、130、144 条合成库的检查、备份、恢复均通过。[JOINT](../../PROJECT/scores/history/JOINT.md) · [UPGRADE](../../PROJECT/scores/history/UPGRADE.md) · [EXTENSION_BACKUP](../../PROJECT/scores/history/EXTENSION_BACKUP.md) · [rebuild-144.log](../../private/probe/rebuild-144.log) · [latest.json](../../private/upgrade/latest.json)
 - **Mac 本机回归** 已重算标准成绩规则、独立 C 曲目表和 22 项观察数据。Mac 原生扩展夹具、Unicorn 与合成库的写入、独立进程复读通过。[联合复验](../../PROJECT/scores/MAC_BINDING.md)
 - **实际会话** 离线母版仍保持 scoreHook=false，签名 Apple 组合声明 jp108-records-v1。Mac 隔离新档在原游戏写入并复读非零达成率。iOS 合入同一固定会话，尚待指定设备运行。玩家存档未导入。[运行与复验](../../PROJECT/scores/MAC_SESSION.md)
-- **设备端导入** 成绩仍按身份和谱面修订记录。EDAN 的三份存档已复制到“歌姬计划”，Dingzhen、Doatz 在设备上导入后曲号与 EDAN 相同，成绩已接上（2026-12-22）。
+- **设备端导入** 成绩仍按身份和谱面修订记录。EDAN 的三份存档已复制到“歌姬计划”，Dingzhen、Doatz 在设备上导入后曲号与 EDAN 相同，成绩已接上（2026-12-22）。“歌姬计划M”（1.0.9）的成绩规则指纹不同，加的歌从零记起，旧成绩库搬过去也认不出。
 
 ## 已定结论与规则
 
 括号内标证据类型：静态观察、推测、运行验证（模拟或夹具）。未标的是设计约束或项目规则。
 
-- 原生固定成绩区容量为 **300 个曲目记录**，步长 **`0x11F4` 字节**，主表从 `0x4d0e171c` 开始，查、分配、读档重挂三条路径一致。首字段是有符号 32 位 PV ID，负值被拒，`-1` 表示空槽，满 300 后分配返回空指针。（静态观察）[GAMEPLAY](../../PROJECT/scores/history/GAMEPLAY.md) · [EXTENSION](../../PROJECT/scores/history/EXTENSION.md)
+- 原生固定成绩区容量为 **300 个曲目记录**，步长 **`0x11F4` 字节**，主表在 1.0.8 从 `0x4d0e171c`、在 1.0.9 从 `0x4d0f18cc` 开始，查、分配、读档重挂三条路径一致。首字段是有符号 32 位 PV ID，负值被拒，`-1` 表示空槽，满 300 后分配返回空指针。（静态观察）[GAMEPLAY](../../PROJECT/scores/history/GAMEPLAY.md) · [EXTENSION](../../PROJECT/scores/history/EXTENSION.md)
 - 入口均为 main RVA：`0x0C5A50` 查找并分配，`0x0C7100` 只查，`0x0C7F60` 注册且遇同号直接返回、不替换，`0x0C8F90` 保存时经 `savedata:/` 写固定大小 `0x15264C` 和 `0x2FCB8` 两份结构并调用 `nn::fs::Commit`，读档时枚举 300 条有效记录回注册树。容量与保存边界相互关联，不能只增大扫描上界。（静态观察）[GAMEPLAY](../../PROJECT/scores/history/GAMEPLAY.md)
 - `0x0C7F60` 的直接调用，旧导出列 9 处，原始代码段实测 12 处（多出 `c9dbc`、`ca074`、`ca3bc`）。只改 `c5a50` 会漏掉内联的分配逻辑。（静态观察）[EXTENSION](../../PROJECT/scores/history/EXTENSION.md)
 - 维持原生 300 槽布局和原曲身份：原曲成绩仍由游戏管理，不重写或扩展 `0x15264c` 原档长度；夹具中原 300 槽逐字节不变。（运行验证：夹具）[EXTENSION](../../PROJECT/scores/history/EXTENSION.md) · [SCORE_CATALOG](../../PROJECT/scores/history/SCORE_CATALOG.md)
@@ -34,7 +34,7 @@
 - 观察点共 22 处：成绩 15 个（事件 1–11 为登记前的 STR，12、13 为读档迭代，14 为主结构写入的返回项数，15 为 `nn::fs::Commit` 的结果），歌词 7 个。原版对照、仅成绩、联合三份离线改写是替代试验，不能串接。（静态观察）[EXTENSION](../../PROJECT/scores/history/EXTENSION.md) · [BASELINE](../../PROJECT/host/history/BASELINE.md) · [TRANSFER](../../PROJECT/workspace/history/TRANSFER.md)
 - 成绩观察号为 18、歌词为 17，均小于 30，与 `77c6b875` 的内置号不冲突；上游版本更新必须重新查证。（静态观察）[JOINT](../../PROJECT/scores/history/JOINT.md) · [EXTENSION](../../PROJECT/scores/history/EXTENSION.md)
 - 事件 14、15 在同一线程依次成功后，才把额外记录写入独立 SQLite 事务。侧档失败不回滚已提交的主档，失败回调须终止实验并保留诊断。[EXTENSION](../../PROJECT/scores/history/EXTENSION.md)
-- `main` 身份：SHA-256 `fd61b057421968e121cbf22801f1898e6599daea1f50db10601be8e8bf5682ce`，完整 build ID `e2c90615267660a5a9d164454fdc99ca1c348268000000000000000000000000`。[EXTENSION](../../PROJECT/scores/history/EXTENSION.md)
+- `main` 身份，1.0.9：SHA-256 `a370a68b4700a63d943a316916eb41ddedea5f5382c5b04eb3f126a9b8614e52`，完整 build ID `179265bd41f7781dac979e77702011241b442ba1000000000000000000000000`。1.0.8：SHA-256 `fd61b057421968e121cbf22801f1898e6599daea1f50db10601be8e8bf5682ce`，完整 build ID `e2c90615267660a5a9d164454fdc99ca1c348268000000000000000000000000`。[EXTENSION](../../PROJECT/scores/history/EXTENSION.md)
 - 固定会话 `pjd_eden_start_fixed` 要调用方独立实测三项：`main` 的 32 字节完整 build ID、ensemble `manifest.json` 的 SHA-256、联合版 `modules.o` 的 SHA-256，均为小写十六进制；任一不符就在注册回调和打开数据库前返回 −1。不要把头文件里的预期常量当实测值传回。（运行验证：夹具）[JOINT](../../PROJECT/scores/history/JOINT.md)
 - 版本相符后还要歌词 17、成绩 18 两组观察点齐备才进入会话，成绩初始化失败会撤回歌词回调，`pjd_eden_stop` 只在所有回调停止后调用。这些步骤不在数据包内自动执行。[JOINT](../../PROJECT/scores/history/JOINT.md)
 - `pjd_eden_catalog.h` 只含新增曲的运行号、稳定身份、修订，以及固定的 build ID、联合目标文件摘要、产品清单摘要和规则指纹。`bound.inc` 只供隔离模拟，业务代码不需要包含它；它与曲目绑定都禁止分发。[JOINT](../../PROJECT/scores/history/JOINT.md)

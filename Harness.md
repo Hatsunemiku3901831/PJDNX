@@ -2,7 +2,9 @@
 
 [协作规则](AGENTS.md) · [交接](HANDOFF.md)（仅本机，不入库）。入口卡中指向 PROJECT、private 和交接备份的链接只在本机工作区可用。
 
-把《Project DIVA MEGA39's》日版 `0100F3100DA46000` v1.0.8（524288）和 20 份 DLC 移植到 iOS 的离线自用工程。默认从 JP 本体、DLC 和自选曲包构建，固定 Eden 144 组合是可选预设。本页只放上手命令和索引，细节从领域入口卡进入。
+把《Project DIVA MEGA39's》日版 `0100F3100DA46000` 和它的 DLC 移植到 iOS 的离线自用工程，支持 1.0.9 加 27 份 DLC 和 1.0.8 加 20 份 DLC。默认从 JP 本体、DLC 和自选曲包构建，固定 Eden 144 组合是可选预设。本页只放上手命令和索引，细节从领域入口卡进入。
+
+选版本用环境变量 `PJD_PACKAGE`。不设就是 `v589824`（1.0.9），产物都在 `private/v589824/` 下。做 1.0.8 时每条命令前面写 `PJD_PACKAGE=v524288`，产物还在原来的位置。自己设 `PJD_BUNDLE_PREFIX` 的，两版要设得不同，不然后装的会盖掉先装的。入口卡和专题里没注明版本的数字、地址、产物路径和验收结果都是 1.0.8 的，功能和规则两版相同。
 
 ## 首次构建
 
@@ -13,7 +15,7 @@ python3.12 -m venv .venv
 .venv/bin/python -B -m pip install -r tools/requirements-macos.txt
 ```
 
-按[输入准备说明](docs/cards/workspace.md)指定已合并更新的 RomFS、更新版 ExeFS、20 个 DLC RomFS、解码后的图集及更新包 control 区目录。后者含 control.nacp 和 icon_Japanese.dat。导入器只读明文，重建索引并保存三份自备件。以下示例中的路径需换成自己的目录。
+按[输入准备说明](docs/cards/workspace.md)指定已合并更新的 RomFS、更新版 ExeFS、全部 DLC RomFS（1.0.9 是 27 个，1.0.8 是 20 个）、解码后的图集及更新包 control 区目录。后者含 control.nacp 和 icon_Japanese.dat。导入器只读明文，重建索引并保存三份自备件。以下示例中的路径需换成自己的目录。
 
 ```sh
 .venv/bin/python -B tools/import_inputs.py \
@@ -30,7 +32,7 @@ python3.12 -m venv .venv
 .venv/bin/python -B tools/build_edan.py
 ```
 
-第一条检查仓内运行层、输入路径和工具，不编译。第二条从明文重建镜像、ARM64 对象和 Metal 库，再生成 Xcode 工程。第三条是[一键入口](tools/build_edan.py)，合并曲包、编译、开发签名并打包 IPA，不安装到设备。签名使用自己的开发团队和描述文件，团队用 `--team` 或 `PJD_TEAM` 传入。只生成内容用 `--content-only`，固定 Eden 144 组合用 `--preset eden144`。其余参数、输入格式和产物位置从 [catalog](docs/cards/catalog.md) 进入。
+第一条检查仓内运行层、输入路径和工具，不编译。第二条从明文重建镜像、ARM64 对象和 Metal 库，再生成 Xcode 工程。第三条是[一键入口](tools/build_edan.py)，合并曲包、编译、开发签名，签好的应用放进各自工作区的 `release/DmIOS.app`，不安装到设备。签名使用自己的开发团队和描述文件，团队用 `--team` 或 `PJD_TEAM` 传入。只生成内容用 `--content-only`，固定 Eden 144 组合用 `--preset eden144`。其余参数、输入格式和产物位置从 [catalog](docs/cards/catalog.md) 进入。
 
 默认 JP 和 Eden 预设都使用[仓内插件](features)，包括扩展成绩、四位源曲号、衣装映射、原生高刷、长歌词、EX、达成率显示、简中、触控和键盘。扩展精灵表按曲库容量开启。JP 引用三套已适配衣装时另需本机 `private/MOD/ready/assets/module-trio-physics/`。
 
@@ -68,7 +70,7 @@ python3.12 -m venv .venv
 | `PROJECT/` | 本机专题、history 与 A1，不入库 |
 | [pjdios](pjdios) | 主机端 Python 工具。[common.py](pjdios/common.py) 统一解析路径与版本 |
 | [native](native) | 编进宿主的 C 与 Objective-C 适配器。[runtime](native/runtime) 是仓内运行层，来源与本地修改见 [ORIGIN.json](native/runtime/ORIGIN.json) |
-| [profiles](profiles/0100F3100DA46000) | 日版配置、功能清单、键位表和已复核的逐曲表 |
+| [profiles](profiles/0100F3100DA46000) | 两版共用的功能清单、键位表和已复核的逐曲表。配置、改写点地址和输入摘要每版一份，在旁边的 `v589824/`、`v524288/` |
 | [tests](tests) · [tools](tools) | 回归测试和开发工具 |
 | [docs/cards](docs/cards) | 十张领域入口卡，另有仅本机的 [交接备份](docs/handoffbackup) |
-| `MODS/` · `private/` | 自选曲包，以及本机私有的输入、证据和产物，都不入库。`private/` 下的 `inputs`、`transfer`、`unpacked` 只读 |
+| `MODS/` · `private/` | 自选曲包，以及本机私有的输入、证据和产物，都不入库。`private/` 下的 `inputs`、`v589824/inputs`、`transfer`、`unpacked` 只读 |

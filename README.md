@@ -1,8 +1,8 @@
 # PJDIOS
 
-把 Nintendo Switch 日版《初音ミク Project DIVA MEGA39's》（`0100F3100DA46000`，v1.0.8 / 524288）和 20 份 DLC 移植到 iOS 的离线自用工程。运行层基于仓内的 [NXNative](https://github.com/seedds/nxnative)：在 Mac 上离线改写游戏的 ARM64 代码，由宿主实现 Horizon 系统服务，并把 NVN 图形转到 Metal。歌曲和功能性 MOD 在 Mac 上合并，编进一个开发签名的 IPA，选曲、判定和结算都由原游戏完成。
+把 Nintendo Switch 日版《初音ミク Project DIVA MEGA39's》（`0100F3100DA46000`）和它的 DLC 移植到 iOS 的离线自用工程。同一套代码支持两个游戏版本：默认是 1.0.9 加 27 份 DLC，也能做 1.0.8 加 20 份 DLC。运行层基于仓内的 [NXNative](https://github.com/seedds/nxnative)：在 Mac 上离线改写游戏的 ARM64 代码，由宿主实现 Horizon 系统服务，并把 NVN 图形转到 Metal。歌曲和功能性 MOD 在 Mac 上合并，编进一个开发签名的应用，选曲、判定和结算都由原游戏完成。
 
-> PJDIOS is a personal, offline iOS port of the Japanese Nintendo Switch release of *Hatsune Miku: Project DIVA MEGA39's* (v1.0.8 with 20 DLC), built on the NXNative runtime. This repository holds build tools, host adapters and configuration only. No game data, keys or songs are included, and you must supply your own. Documentation is in Chinese.
+> PJDIOS is a personal, offline iOS port of the Japanese Nintendo Switch release of *Hatsune Miku: Project DIVA MEGA39's* (v1.0.9 with 27 DLC by default, or v1.0.8 with 20 DLC), built on the NXNative runtime. This repository holds build tools, host adapters and configuration only. No game data, keys or songs are included, and you must supply your own. Documentation is in Chinese.
 
 
 ## 功能
@@ -21,7 +21,24 @@
 
 ## 更新内容
 
-### 0.3 衣装和资源包
+### 0.3 游戏 1.0.9 和新应用“歌姬计划M”
+
+支持游戏 1.0.9，带上シーズン3 的 7 份 DLC，比原来多 73 首歌。用它做出来的是一个新应用“歌姬计划M”，不是旧“歌姬计划”的升级，两个可以同时装，互不影响。手里的游戏文件是哪一版，就做哪一个应用，两版的文件不能混着用。
+
+| | 歌姬计划M | 歌姬计划 |
+| --- | --- | --- |
+| 游戏版本 | 1.0.9，27 份 DLC | 1.0.8，20 份 DLC |
+| 怎么构建 | 默认就是它 | 每条命令前面加 `PJD_PACKAGE=v524288` |
+| 应用大小 | 约 44 GB | 约 23 GB |
+
+- **功能** 两个应用一样。存档、成绩和导入的包各存各的，同一个歌曲包要各导入一次。
+- **背景影片** 官方歌曲自带的影片以前放几帧就停，现在能从头放到尾。“歌姬计划”重新构建以后也有。
+- **安装** 不再生成 IPA。签好名的 `DmIOS.app` 可以用 `xcrun devicectl device install app` 装到设备上。
+- **验收** 仅在 Mac 上验过，还没有装到 iPad 上核对。
+
+下面 0.21 和 0.2 写的功能和限制，两个应用都一样，验收结果只是“歌姬计划”的。
+
+### 0.21 衣装和资源包
 
 “歌姬计划”除了歌曲包，还能在设备上导入 DivaModLoader 格式的衣装包和资源包。导入的入口和“MOD 管理”与 0.2 相同，一个包里可以同时有几种。
 
@@ -41,9 +58,9 @@
 - **管理** 从游戏内的齿轮菜单打开“MOD 管理”，可以启用、停用、删除歌曲包，查看每首歌的曲号、难度或未通过的原因。重新导入同一个包即为更新。点“应用更改”并重启游戏后生效，删除歌曲包会保留成绩。
 - **检查** 设备与 Mac 共用同一个 Swift 内核 [PJDModKit](native/modkit)，对[歌曲包](#歌曲包)的要求相同。每次启动逐文件核对导入的内容，不通过就只用签名包内的内容。
 - **限制** 导入时需要约三倍于压缩包的可用空间。游戏字库缺字时的补字空间共 1,080 格，Eden 144 预设已占 864 格，标题和歌词缺字较多的包可能被拒。
-- **验收** 已在 iPad Pro 11 英寸（第四代）上核对从“MOD 导入”文件夹导入两个 ZIP 包（共 111 首），以及启用、停用、删除后重导、演奏和成绩接续。分享后直接导入、7z 歌曲包、更新和此后的几处修补，在装 0.3 时核对过。RAR 歌曲包和部分合格只在 Mac 上验过。
+- **验收** 已在 iPad Pro 11 英寸（第四代）上核对从“MOD 导入”文件夹导入两个 ZIP 包（共 111 首），以及启用、停用、删除后重导、演奏和成绩接续。分享后直接导入、7z 歌曲包、更新和此后的几处修补，在装 0.21 时核对过。RAR 歌曲包和部分合格只在 Mac 上验过。
 
-完成[首次构建](#首次构建)后，先生成 Eden 预设（素材见[构建选项](#构建选项)），再构建“歌姬计划”。IPA 写到 `private/devmods/ios/diva/release/PJDIOS-DIVA.ipa`。
+完成[首次构建](#首次构建)后，先生成 Eden 预设（素材见[构建选项](#构建选项)），再构建应用。照下面原样跑，做出来的是“歌姬计划M”，放在 `private/v589824/devmods/ios/diva/release/DmIOS.app`。要做“歌姬计划”，两条命令前面都加 `PJD_PACKAGE=v524288`，放在 `private/devmods/ios/diva/release/DmIOS.app`。
 
 ```sh
 .venv/bin/python -B tools/build_edan.py --preset eden144 --content-only
@@ -61,13 +78,15 @@
 | iPad 真机 | 在 iPad Pro 11 英寸（第四代）上，整合版的单个 IPA 可以原位升级并保留存档，触控演奏四首歌，画面约 120 FPS。“歌姬计划”的情况见[更新内容](#更新内容)。断网启动与重开、触控到判定的延迟、外接手柄和键盘，以及原版和双曲版待核对 |
 | 单仓库 | Apple 构建主线直接使用仓内运行层，不需要外部 NXNative 检出。用全新克隆加私有输入从零构建全部组合尚未验收 |
 
+上表是 1.0.8 的结果。1.0.9 的“歌姬计划M”和两种整合版编译、回读通过，还没有签名。“歌姬计划M”核对过シーズン3 的歌、导入的歌曲、衣装和资源，以及背景影片，两种整合版各开过一次，都仅在 Mac 上。
+
 功能性 MOD 与曲库分离后，Eden 144 预设已从标准素材完整重建，清单与原锁一致，整合版也重新完成了编译、签名和打包。正式 PV、Edit 与 F 2nd 场景、Eden 的其余衣装和部分待处理歌曲仍未支持。逐项现状见各[领域入口卡](#文档)。
 
 ## 环境要求
 
 - Apple Silicon Mac，安装 Xcode（含 iPhoneOS SDK、Metal Toolchain 和 Swift）、[XcodeGen](https://github.com/yonaskolb/XcodeGen) 和 Python 3.12。FFmpeg / FFprobe 只在全部回归和内容对照工具里用，构建不需要。已验证的组合为 macOS 26.7.4、Xcode 27.3、iPhoneOS SDK 27.3、Metal 32023.928、XcodeGen 2.49.1 和 Python 3.12.0。
 - 自己的 Apple 开发团队，以及包含目标设备的开发描述文件。
-- 足够的磁盘空间。本体与 DLC 明文约 21 GB，IPA 与游戏内容同一量级，可超过 20 GB，构建时还要同时容纳新旧安装包和中间文件。
+- 足够的磁盘空间。1.0.9 的本体与 DLC 明文约 42 GB，打成的镜像和签好的应用也各有四十多 GB，还要留出中间文件的地方。1.0.8 的各项约是一半。
 - 着色器译器 `dmsh_xlate` 和 `spirv-cross` 已作为 macOS 可执行文件随运行层提供，无需另装。
 
 ## 首次构建
@@ -83,11 +102,11 @@ python3.12 -m venv .venv
 
 | 输入 | 内容 |
 | --- | --- |
-| JP 1.0.8 明文 | 已合并更新的 RomFS、更新版 ExeFS、20 个 DLC 的 RomFS、解码后的图集和更新包 control 区，位置不限，导入时只读。各目录的要求见[输入准备](docs/cards/workspace.md#输入准备) |
-| `private/jp108/` | 导入生成的内容索引 `pjd-content.index.json`、定位文件和三份自备件，不用手动准备 |
+| JP 明文，整套 1.0.9 或整套 1.0.8 | 已合并更新的 RomFS、更新版 ExeFS、全部 DLC 的 RomFS（1.0.9 是 27 个，1.0.8 是 20 个）、解码后的图集和更新包 control 区，位置不限，导入时只读。各目录的要求见[输入准备](docs/cards/workspace.md#输入准备) |
+| `private/v589824/jp109/`，1.0.8 是 `private/jp108/` | 导入生成的内容索引 `pjd-content.index.json`、定位文件和三份自备件，不用手动准备 |
 | `MODS/` | 自己的歌曲包，目录或压缩包（ZIP、7z、RAR），可以留空 |
 
-内容索引按 [common.py](pjdios/common.py) 中固定的 SHA-256 校验，标题、版本和 DLC 清单也逐项核对。然后预检、从明文重建并生成 Xcode 工程，最后编译、签名和打包：
+内容索引按这一版的 `content-lock.json`（在 `profiles/v589824/` 或 `profiles/v524288/` 下）里固定的 SHA-256 校验，标题、版本和 DLC 清单也逐项核对。然后预检、从明文重建并生成 Xcode 工程，最后编译和签名：
 
 ```sh
 .venv/bin/python -B tools/build_edan.py --check-inputs
@@ -95,7 +114,7 @@ python3.12 -m venv .venv
 .venv/bin/python -B tools/build_edan.py --team <开发团队 ID>
 ```
 
-第一条只检查，不编译。第二条重建镜像、ARM64 对象和双平台 Metal 库，并生成 Xcode 工程。第三条合并歌曲、编译、开发签名并打包，IPA 写到 `private/mac/ios/jp-mods/release/PJDIOS-EDAN-MODS.ipa`。只有签名、全包 CRC 和关键文件回读都通过，才会替换上一份 IPA。脚本不安装应用，也不删除旧构建或歌曲包。
+第一条只检查，不编译。第二条重建镜像、ARM64 对象和双平台 Metal 库，并生成 Xcode 工程。第三条合并歌曲、编译并开发签名，签好的应用是 `private/v589824/mac/ios/jp-mods/release/DmIOS.app`，1.0.8 的在 `private/mac/ios/jp-mods/release/`。只有签名和包内回读都通过，才会替换上一份。脚本不安装应用，也不删除旧构建或歌曲包。
 
 ## 构建选项
 
@@ -103,7 +122,7 @@ python3.12 -m venv .venv
 | --- | --- |
 | `--preset jp` | 默认。只用本体、DLC 和自选歌曲，`MODS/` 为空时只构建原版加内置功能 |
 | `--preset eden144` | 先从 `private/MOD/ready/` 的标准素材重建 Eden 144 组合，再追加自选歌曲，`MODS/` 可以为空 |
-| `--preset diva` | 构建在设备上导入歌曲、衣装和资源包的“歌姬计划”，不读 `MODS/`，需要先生成 Eden 144 预设，步骤见[更新内容](#更新内容) |
+| `--preset diva` | 构建在设备上导入歌曲、衣装和资源包的“歌姬计划M”（选 1.0.8 时是“歌姬计划”），不读 `MODS/`，需要先生成 Eden 144 预设，步骤见[更新内容](#更新内容) |
 | `--check-inputs` | 只检查运行层、输入路径和工具 |
 | `--plan` | 只列出本次歌曲、运行号和剩余容量，不转制、不编译 |
 | `--content-only` | 只生成并校验 MOD 内容，不需要 ARM64 对象、Metal 库或签名 |
@@ -113,7 +132,7 @@ python3.12 -m venv .venv
 | `--team <ID>` | 指定开发团队，也可设置环境变量 `PJD_TEAM` |
 | `--provision` | 允许 Xcode 更新开发描述文件，默认只用本机已有材料 |
 
-三种预设使用不同的应用标识和工作区（`jp-mods`、`edan-mods`、`diva`），数据容器和存档互不影响。参数以 `--help` 为准，输入格式、Eden 预设所需素材和产物位置从 [catalog](docs/cards/catalog.md) 入口卡进入。
+选游戏版本用环境变量 `PJD_PACKAGE`，写在每条命令最前面：`v589824` 是 1.0.9，不写就是它；`v524288` 是 1.0.8。要更新已经装好的 1.0.8 应用，就选 1.0.8。三种预设使用不同的应用标识和工作区（`jp-mods`、`edan-mods`、`diva`），两个版本之间也不同，数据容器和存档互不影响。参数以 `--help` 为准，输入格式、Eden 预设所需素材和产物位置从 [catalog](docs/cards/catalog.md) 入口卡进入。
 
 ## 歌曲包
 
@@ -156,7 +175,7 @@ MODS/
 | [features](features) | 内置功能插件：扩展成绩、四位源曲号、衣装映射、原生高刷、长歌词、难度开放、达成率显示、简中、触控、键盘、扩展精灵表和导入衣装的名称 |
 | [pjdios](pjdios) | 主机端 Python 工具：输入校验、镜像与 ARM64 改写、经 Swift 内核导入与合并歌曲、媒体、成绩与歌词绑定、iOS 工程生成与回读。[common.py](pjdios/common.py) 统一解析路径与版本 |
 | [tools](tools) | 一键构建 [build_edan.py](tools/build_edan.py)、文档检查、Python 依赖清单和离线核对页 |
-| [profiles/0100F3100DA46000](profiles/0100F3100DA46000) | 日版游戏配置、功能清单、键位表、Eden 144 配方和已复核的逐曲表 |
+| [profiles/0100F3100DA46000](profiles/0100F3100DA46000) | 两版共用的功能清单、键位表、Eden 144 配方和已复核的逐曲表。游戏配置、改写点地址和输入摘要每版一份，在旁边的 `v589824/`、`v524288/` |
 | [tests](tests) | Python 回归和 C 夹具，公开测试只用自制数据 |
 | [docs/cards](docs/cards) | 十张领域入口卡 |
 | `MODS/`、`PROJECT/`、`private/` | 本机的歌曲包、专题、私有输入、证据和产物，不入库 |
