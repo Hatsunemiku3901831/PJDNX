@@ -1,5 +1,22 @@
 import Foundation
 
+func isPublic(_ pack: DevicePackFiles) throws -> Bool {
+    for path in ["mod_stage_data.bin", "rob/mod_mot_db.farc", "mod_hand_item_data.txt"] {
+        if pack.files[path] != nil { return true }
+    }
+    if pack.files["2d/mod_aet_db.bin"] != nil {
+        let db = try AetDB(pack.read("2d/mod_aet_db.bin"))
+        if db.groups.contains(where: { $0.name.prefixMatch(of: #/AET_GAM_EFF\d/#) != nil }) { return true }
+    }
+    if pack.files["2d/mod_spr_db.bin"] != nil {
+        let db = try spriteTable(pack.read("2d/mod_spr_db.bin"))
+        if db.groups.contains(where: { $0.name.hasPrefix("SPR_EDIT_") }) { return true }
+    }
+    return !pack.keys.isEmpty && pack.keys.allSatisfy {
+        $0.wholeMatch(of: #/2d/(aet|spr)_gam_eff\d{3}\.(bin|farc)/#) != nil
+    }
+}
+
 func convertScenes(_ pack: DevicePackFiles, songs: [SceneSong], facts: SceneFacts, taken: [JSON], out: URL,
                    step: DeviceStep) throws -> (part: JSON, rows: JSON, counts: [(SceneKind, Int)]) {
     let active = songs.filter(\.isScene)

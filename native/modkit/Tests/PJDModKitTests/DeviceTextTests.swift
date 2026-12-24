@@ -187,6 +187,15 @@ struct DeviceTextTests {
         ])
     }
 
+    @Test func publicPackCounts() throws {
+        let counts: JSON = ["motion": .int(300), "stage": .int(2), "aet": .int(3), "item": .int(4), "back": .int(5)]
+        let shared = try pack("shared", "素材", author: "", version: "", songs: [])
+            .merging(["enabled": .bool(true), "imported": .string(""), "source": ["name": .string("素材.zip")],
+                      "scenes": counts])
+        let subtitle = try page([shared]).packs[0].subtitle
+        #expect(subtitle == "300 个动作、2 个舞台、3 个特效、4 个手持道具、5 张背景图")
+    }
+
     @Test func costumeDetails() throws {
         let packs = try page(samples).packs, frost = packs[2], stage = packs[4]
         #expect(frost.songs.isEmpty)

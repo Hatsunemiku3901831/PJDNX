@@ -139,10 +139,16 @@ private struct PackCount {
         let songs = try pack.rows("songs", "ok").count, badSongs = try pack.rows("songs", "rejected").count
         let items = try pack.rows("items", "ok")
         let hair = try items.filter { try $0["parts"].text == "KAMI" }.count
-        let counts = try [
+        var counts = try [
             (songs, "首"), (pack.rows("costumes", "ok").count, "套衣装"), (hair, "个发型"),
             (items.count - hair, "件配饰"), (pack.rows("resources").count, "个文件"),
         ]
+        if let scenes = pack.get("scenes") {
+            for (key, label) in [("motion", "个动作"), ("stage", "个舞台"), ("aet", "个特效"),
+                                 ("item", "个手持道具"), ("back", "张背景图")] {
+                if let n = try scenes.get(key)?.integer { counts.append((n, label)) }
+            }
+        }
         accepted = counts.filter { $0.0 > 0 }.map { "\($0.0) \($0.1)" }.joined(separator: "、")
         rejected = try badSongs + pack.rows("costumes", "rejected").count + pack.rows("items", "rejected").count
         unit = ["costumes", "items", "resources"].allSatisfy { pack.get($0) == nil } ? "首" : "项"

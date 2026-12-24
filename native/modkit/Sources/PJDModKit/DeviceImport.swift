@@ -75,9 +75,14 @@ extension DeviceLibrary {
         if let files = pack.files, files.costumes || songs.isEmpty {
             let data = try facts ?? DeviceFacts(base.files)
             facts = data
-            (parts, costumes) = try convertParts(files, resources: songs.isEmpty, pack: &pack, others: others,
-                                                 facts: data, work: work, written: &written,
-                                                 progress: progress, cancelled: cancelled)
+            if !files.costumes, try isPublic(files) {
+                try saveScenes(files, songs: [], facts: data)
+            }
+            if parts.isEmpty {
+                (parts, costumes) = try convertParts(files, resources: songs.isEmpty, pack: &pack, others: others,
+                                                     facts: data, work: work, written: &written,
+                                                     progress: progress, cancelled: cancelled)
+            }
         }
         var sources = [String:URL]()
         let japanese = try songs.isEmpty ? [:] : catalog.inputs.costumes(catalog.product.rom, assets: [:])
@@ -118,21 +123,7 @@ extension DeviceLibrary {
             if scenes.contains(where: \.isScene) {
                 let data = try facts ?? DeviceFacts(base.files)
                 facts = data
-                let sceneFacts = try SceneFacts(base.files, data)
-                var taken = [JSON]()
-                for other in others where other.get("parts")?.get("scenes") != nil {
-                    let path = try root.appendingPathComponent("ready/scenes/\(other["id"].text)/part.json")
-                    taken.append(try JSON.read(path.path)["numbers"])
-                }
-                let out = work.appendingPathComponent("scenes")
-                _ = try convertScenes(files, songs: scenes, facts: sceneFacts, taken: taken, out: out) {
-                    stage, done, total, bytes in
-                    progress(stage, done, total, written + bytes)
-                    try require(!cancelled(), "已取消")
-                }
-                let path = out.appendingPathComponent("part.json").path
-                parts.append(("scenes", .string(try digest(path))))
-                written += try deviceSize(out, directory: true)
+                try saveScenes(files, songs: scenes, facts: data)
             }
         }
         if sources.isEmpty && parts.isEmpty {
@@ -157,8 +148,31 @@ extension DeviceLibrary {
             }
         }
         let count = pack.rows.count + pack.costumes.count + pack.items.count + pack.resources.count
+            + pack.scenes.reduce(0) { $0 + $1.1 }
         progress("入库", count, count, written)
         return old == nil ? "imported" : "updated"
+
+        func saveScenes(_ files: DevicePackFiles, songs: [SceneSong], facts: DeviceFacts) throws {
+            let sceneFacts = try SceneFacts(base.files, facts)
+            var taken = [JSON]()
+            for other in others where other.get("parts")?.get("scenes") != nil {
+                let path = try root.appendingPathComponent("ready/scenes/\(other["id"].text)/part.json")
+                taken.append(try JSON.read(path.path)["numbers"])
+            }
+            let out = work.appendingPathComponent("scenes")
+            let result = try convertScenes(files, songs: songs, facts: sceneFacts, taken: taken, out: out) {
+                stage, done, total, bytes in
+                progress(stage, done, total, written + bytes)
+                try require(!cancelled(), "已取消")
+            }
+            if songs.isEmpty {
+                guard try result.part["assets"].truth else { return }
+                pack.scenes = result.counts.filter { $0.1 > 0 }
+            }
+            let path = out.appendingPathComponent("part.json").path
+            parts.append(("scenes", .string(try digest(path))))
+            written += try deviceSize(out, directory: true)
+        }
     }
 
     private func importedCostume(_ role: String, _ costume: Int, _ location: String, title: String,
@@ -334,6 +348,7 @@ private struct DevicePackage {
     var files: DevicePackFiles?
     var rows = [JSON](), costumes = [JSON](), items = [JSON]()
     var resources = [JSON](), skipped = [JSON](), notes = [JSON]()
+    var scenes = [(SceneKind, Int)]()
     var prepared = [String: (song: DeviceSong, movie: Bool)]()
     var inspected = false
 
@@ -373,6 +388,9 @@ private struct DevicePackage {
         for (key, lines) in [("costumes", costumes), ("items", items), ("resources", resources),
                              ("skipped", skipped), ("notes", notes)] where !lines.isEmpty {
             info.append((key, .array(lines)))
+        }
+        if !scenes.isEmpty {
+            info.append(("scenes", .object(scenes.map { ($0.0.rawValue, .int($0.1)) })))
         }
         return .object(info)
     }

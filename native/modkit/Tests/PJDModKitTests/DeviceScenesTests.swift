@@ -3,9 +3,9 @@ import Testing
 @testable import PJDModKit
 
 extension DeviceFixture {
-    func addSceneFacts() throws {
+    func addSceneFacts(empty: JSON = [:]) throws {
         let scenes: JSON = [
-            "format": .string("pjdios-device-scenes/1"), "bones": .array([]), "empty": [:],
+            "format": .string("pjdios-device-scenes/1"), "bones": .array([]), "empty": empty,
             "stages": .array([]), "motions": .array([]), "auth3d": .array([]), "aets": .array([]),
             "items": .array([]), "backs": .array([]),
         ]
@@ -76,5 +76,44 @@ struct DeviceScenesTests {
         try #require(exists(out))
         try f.library.delete(id)
         #expect(!exists(out))
+    }
+
+    @Test func importsBareEffect() throws {
+        try f.addSceneFacts(empty: ["AET_GAM_EFF004": .array([])])
+        let pack = try importBareEffect()
+        try #require(pack["result"].text == "imported")
+        #expect(try pack["scenes"].matches(["aet": .int(1)]))
+        let doc = try #require(f.library.packages().first)
+        #expect(try doc["parts"].pairs.map(\.0) == ["scenes"])
+    }
+
+    @Test func rejectsUnusedBareEffect() throws {
+        let pack = try importBareEffect()
+        #expect(try pack["result"].text == "rejected")
+        #expect(try pack["reason"].text == "没有可以使用的文件")
+        let skipped = try pack["skipped"].items.flatMap { try $0["paths"].strings }
+        #expect(skipped == ["2d/aet_gam_eff004.bin", "2d/spr_gam_eff004.farc"])
+    }
+
+    @Test func emptyItemTableKeepsResources() throws {
+        let folder = try f.folder("light")
+        try f.addFiles(["light_param/a.txt"], to: folder)
+        try Data().writeFile(folder.appendingPathComponent("rom/mod_hand_item_data.txt"))
+        let answer = try f.library.importSource(folder, available: .max, media: f.media, imported: imported)
+        let pack = try #require(answer["packs"].items.first)
+        try #require(pack["result"].text == "imported")
+        let doc = try #require(f.library.packages().first)
+        #expect(try doc["parts"].pairs.map(\.0) == ["resources"])
+        #expect(doc.get("scenes") == nil)
+        let skipped = try pack["skipped"].items.flatMap { try $0["paths"].strings }
+        #expect(skipped == ["mod_hand_item_data.txt"])
+    }
+
+    private func importBareEffect() throws -> JSON {
+        let folder = try f.folder("effect")
+        try Data(count: 16).writeFile(folder.appendingPathComponent("rom/2d/aet_gam_eff004.bin"))
+        try f.addFiles(["2d/spr_gam_eff004.farc"], to: folder)
+        let answer = try f.library.importSource(folder, available: .max, media: f.media, imported: imported)
+        return try #require(answer["packs"].items.first)
     }
 }
