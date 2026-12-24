@@ -1,6 +1,8 @@
 import Foundation
 
 private let overlayROM = "romfs/rom_switch_dlc/dlc_patch/rom/"
+// The game looks for this prefix, and no official file uses it. dlc19_ belongs to DLC 47025 and would hide its tables.
+private let tablePrefix = "end_"
 
 package func costumeLayer(_ folders: [URL], out: URL, base: String) throws -> String {
     try overlay(folders, out: out, base: base, costumes: true)
@@ -50,10 +52,10 @@ private func costumeTables(_ parts: [JSON], out: URL) throws -> [(String, JSON)]
         let rows = try join(key)
         if rows.isEmpty { return }
         let table = try propertyTable([(group, "data_list.length", rows.map { try $0.fields })])
-        try archive("dlc19_gm_\(name)_tbl.farc", [("gm_\(name)_id.bin", [table])])
+        try archive("\(tablePrefix)gm_\(name)_tbl.farc", [("gm_\(name)_id.bin", [table])])
         var owned = ["\(name).length": String(rows.count)]
         for (i, row) in rows.enumerated() { owned["\(name).\(i + 1)"] = try row["id"].text }
-        try write(overlayROM + "dlc19_\(name)_info.txt", propertyData(owned))
+        try write(overlayROM + "\(tablePrefix)\(name)_info.txt", propertyData(owned))
     }
     func groups(_ entries: [(String, [JSON])]) throws -> Data {
         try propertyTable(entries.filter { !$0.1.isEmpty }.map { name, rows in
@@ -73,7 +75,7 @@ private func costumeTables(_ parts: [JSON], out: URL) throws -> [(String, JSON)]
             let items = try parts.flatMap { try $0["items"].get(role)?.items ?? [] }
             return ("\(role)_tbl.txt", [try groups([("cos", cos), ("item", items)])])
         }
-        try archive("dlc19_chritm_prop.farc", members)
+        try archive("\(tablePrefix)chritm_prop.farc", members)
     }
     let sets = try join("sets").map { row in
         let s = try row.items
@@ -85,20 +87,20 @@ private func costumeTables(_ parts: [JSON], out: URL) throws -> [(String, JSON)]
             let m = try row.items
             return try ObjectMesh(id: m[0].integer, set: m[1].integer, name: m[2].text)
         }
-        try write(overlayROM + "objset/dlc19_obj_db.bin", ObjectDB(sets, meshes).serialized())
+        try write(overlayROM + "objset/\(tablePrefix)obj_db.bin", ObjectDB(sets, meshes).serialized())
     }
     let textures = try join("textures").map { row in
         let t = try row.items
         return try TextureRow(id: t[0].integer, name: t[1].text)
     }
-    if !textures.isEmpty { try write(overlayROM + "objset/dlc19_tex_db.bin", textureDB(textures)) }
+    if !textures.isEmpty { try write(overlayROM + "objset/\(tablePrefix)tex_db.bin", textureDB(textures)) }
     let osage = try join("osage")
     if !osage.isEmpty {
         let table = try groups([("cat", join("categories")), ("obj", osage)])
-        try write(overlayROM + "skin_param/dlc19_osage_setting.txt", table)
+        try write(overlayROM + "skin_param/\(tablePrefix)osage_setting.txt", table)
     }
     let previews = try join("previews")
-    if !previews.isEmpty { try write(overlayROM + "2d/dlc19_spr_db.bin", previewDB(previews)) }
+    if !previews.isEmpty { try write(overlayROM + "2d/\(tablePrefix)spr_db.bin", previewDB(previews)) }
     var names = ""
     for row in try join("names") {
         let fields = try row.items

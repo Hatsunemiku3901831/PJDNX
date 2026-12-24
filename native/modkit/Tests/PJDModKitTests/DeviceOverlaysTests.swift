@@ -63,25 +63,25 @@ struct DeviceOverlaysTests {
     @Test func costumeTables() throws {
         defer { try? FileManager.default.removeItem(at: root) }
         _ = try costumeLayer(costumes(), out: out, base: "fixture")
-        let modules = try DeviceArchive(read("dlc19_gm_module_tbl.farc"))
+        let modules = try DeviceArchive(read("end_gm_module_tbl.farc"))
         #expect(try looseProperties(modules.member("gm_module_id.bin")) == [
             "module.data_list.length": "2", "module.0.id": "41", "module.0.cos": "12",
             "module.1.id": "36", "module.1.cos": "14",
         ])
-        #expect(try looseProperties(read("dlc19_module_info.txt")) == [
+        #expect(try looseProperties(read("end_module_info.txt")) == [
             "module.length": "2", "module.1": "41", "module.2": "36",
         ])
-        let customs = try DeviceArchive(read("dlc19_gm_customize_item_tbl.farc"))
+        let customs = try DeviceArchive(read("end_gm_customize_item_tbl.farc"))
         #expect(try looseProperties(customs.member("gm_customize_item_id.bin")) == [
             "cstm_item.data_list.length": "2", "cstm_item.0.id": "18", "cstm_item.0.chara": "MIKU",
             "cstm_item.0.parts": "KAMI", "cstm_item.0.obj_id": "101", "cstm_item.0.bind_module": "41",
             "cstm_item.1.id": "9", "cstm_item.1.chara": "ALL", "cstm_item.1.obj_id": "102",
             "cstm_item.1.bind_module": "-1",
         ])
-        #expect(try looseProperties(read("dlc19_customize_item_info.txt")) == [
+        #expect(try looseProperties(read("end_customize_item_info.txt")) == [
             "customize_item.length": "2", "customize_item.1": "18", "customize_item.2": "9",
         ])
-        let roles = try DeviceArchive(read("dlc19_chritm_prop.farc"))
+        let roles = try DeviceArchive(read("end_chritm_prop.farc"))
         #expect(roles.names == [
             "hakitm_tbl.txt", "kaiitm_tbl.txt", "lenitm_tbl.txt", "lukitm_tbl.txt", "meiitm_tbl.txt",
             "mikitm_tbl.txt", "neritm_tbl.txt", "rinitm_tbl.txt", "sakitm_tbl.txt", "tetitm_tbl.txt",
@@ -93,16 +93,16 @@ struct DeviceOverlaysTests {
         for name in roles.names where !name.utf8.elementsEqual("mikitm_tbl.txt".utf8) {
             #expect(try looseProperties(roles.member(name)) == ["item.length": "1", "item.0.no": "102"])
         }
-        let objects = try ObjectDB(read("objset/dlc19_obj_db.bin"))
+        let objects = try ObjectDB(read("objset/end_obj_db.bin"))
         #expect(objects.sets == [
             ObjectSet(id: 4000, name: "SUIT", object: "suit_obj.bin", texture: "suit_tex.bin", archive: "suit.farc"),
         ])
         #expect(objects.meshes == [ObjectMesh(id: 1, set: 4000, name: "HAIR")])
-        #expect(try textureRows(read("objset/dlc19_tex_db.bin")) == [TextureRow(id: 5000, name: "BLUE")])
-        #expect(try looseProperties(read("skin_param/dlc19_osage_setting.txt")) == [
+        #expect(try textureRows(read("objset/end_tex_db.bin")) == [TextureRow(id: 5000, name: "BLUE")])
+        #expect(try looseProperties(read("skin_param/end_osage_setting.txt")) == [
             "cat.length": "1", "cat.0.name": "A", "obj.length": "1", "obj.0.cat": "A", "obj.0.name": "HAIR",
         ])
-        let sprites = try SpriteDB(read("2d/dlc19_spr_db.bin"), wide: true)
+        let sprites = try SpriteDB(read("2d/end_spr_db.bin"), wide: true)
         #expect(sprites.groups == [
             SpriteGroup(0x10000, "SPR_SEL_MD41CMN", "spr_sel_md41cmn.bin", 0),
             SpriteGroup(0x10001, "SPR_SEL_MD41HAIR", "spr_sel_md41hair.bin", 1),
@@ -126,7 +126,7 @@ struct DeviceOverlaysTests {
             """)
         _ = try costumeLayer([folder], out: out, base: "fixture")
         #expect(try inventory(out.path) == [
-            "layer.json", rom + "dlc19_customize_item_info.txt", rom + "dlc19_gm_customize_item_tbl.farc",
+            "layer.json", rom + "end_customize_item_info.txt", rom + "end_gm_customize_item_tbl.farc",
             "tables/names.tsv",
         ])
     }
