@@ -41,4 +41,5 @@ let deviceCommands: [String: Operation] = [
             out: request.output, choices: request["choices"].items, bindings: request["bindings"], labels: request["labels"].fields)
         return ["sha256": .string(digest)]
     },
+    "device-movie": { try deviceMovie($0.url("source"), to: $0.output) },
 ]

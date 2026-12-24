@@ -28,7 +28,7 @@ PACK_TARGET = {"title": TITLE, "version": "1.0.8"}
 ALLOWED = {
     "charts": (".dsc", 2**21),
     "audio": (".ogg", 2**26),
-    "movie": (".mp4", 2**28),
+    "movie": (".mp4", 2**29),
     "art": (".farc", 2**24),
     "database": (".txt", 2**21),
 }
