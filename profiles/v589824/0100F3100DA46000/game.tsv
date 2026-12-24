@@ -1,0 +1,22 @@
+# JP 1.0.8. Measured module order from NXNative profile_guess, not device verified.
+title_id	0100F3100DA46000
+program_id	0100F3100DA46000
+name	PJDIOS M39
+ipa	PJDIOS.ipa
+app_category	public.app-category.games
+pad_layout	full
+build	v589824	1.0.9	main=179265bd41f7781dac979e7770201124	subsdk0=26da039bf496ec900d20b7a05f0ee7f9	subsdk1=721b196b95fde7248f270bdbcad7ac53	subsdk2=0444aea83c4abc8f12a7ac7ba5c0dd3a	sdk=0444aea83c4abc8f12a7ac7ba5c0dd3a
+package	v589824
+shader_versions	v524288
+# NXNative replaces rtld. subsdk2 and sdk must stay separate.
+modules	main subsdk0 subsdk1 subsdk2 sdk
+romfs_marker	rom_switch/rom/pv_db.txt
+zip_store	.farc:.mp4:.ogg:.metallib
+# Provisional. Large static allocation in main, no SetHeapSize inferred.
+mem_reserve	0x40000000
+mem_alias	0x10000000
+mem_stack	0x10000000
+app_pool	0xCD500000
+sys_resource	0x0
+shader_groups	/shader/=shader
+shader_note	M39 JP 1.0.8 shaders

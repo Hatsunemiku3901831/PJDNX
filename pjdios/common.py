@@ -23,7 +23,7 @@ MAC_PIN = "703b16ba735652f06755226043f0536a67afbe63"
 PIN = "77c6b875b1cc80837d0b0037dfac2903ef96f58a"  # Historical Windows reports only.
 TITLE = "0100F3100DA46000"
 PACKAGES = {"v524288": "1.0.8", "v589824": "1.0.9"}
-PACKAGE = os.environ.get("PJD_PACKAGE", "v524288")
+PACKAGE = os.environ.get("PJD_PACKAGE", "v589824")
 if PACKAGE not in PACKAGES:
     raise SystemExit(f"PJD_PACKAGE={PACKAGE}，可选 {'、'.join(f'{k}（{v}）' for k, v in PACKAGES.items())}")
 VERSION = PACKAGES[PACKAGE]

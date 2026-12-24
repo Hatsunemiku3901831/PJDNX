@@ -1,0 +1,24 @@
+{
+  "clang": "Apple clang version 21.0.0 (clang-2100.5.3.3)",
+  "reference": {},
+  "combinations": {
+    "745152dbf49d92003bde5af8485df027fc0176905d17e298951256851f961bc8": {
+      "main": "e0d22f09185f455eeded7c4899c8031396c5687110bc32258c7f9ad74e1bff92",
+      "object": "a9981b34600bc96601478ad819feb15b82cee8819a790dd0bf9baa9dd312e029"
+    },
+    "bc7983feb146771d717393e413e9c145ef5ea4c9957980215300a5a98c62d11a": {
+      "main": "21693caedbb701fe7b0478ee3afc2557424d6184a0b38141ba73876623d719e2",
+      "object": "b738d75c119f1ceea6ca3726510a1651dddd0c33a48b65bf3011054c8ac42d06"
+    },
+    "de3ebeb773a73f845a13b0ac703a09beb68218fd499feb7840fb2a6592bc2968": {
+      "main": "2c6ee03034e61d487c0c85ce4c6752393d03e4b73e6df5111f3a7d3379ae49bb",
+      "object": "8dcd520cf260e5e820c8678ed261080b459409d2a418db811104060096956c8c"
+    }
+  },
+  "roles": {
+    "sdk": "1e3f44abfab1b257accdeaff2743f80bcda85a54e06da5f69ab60bcf0837db19",
+    "subsdk0": "dd13ef7740c17ed202d245fc121bca115482b0c2215362eb245cc35c339fc0d9",
+    "subsdk1": "34bb89db2e499109ce74fcb2bd98998734b8bad2f53247a990bb905e4674bbde",
+    "subsdk2": "1e3f44abfab1b257accdeaff2743f80bcda85a54e06da5f69ab60bcf0837db19"
+  }
+}

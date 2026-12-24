@@ -54,7 +54,7 @@ Apple Silicon 上使用 Xcode（含 Swift）、iPhoneOS SDK、Metal Toolchain（
 
 | 类别 | 路径 |
 | --- | --- |
-| 构建与扩展 | [inputs.py](../../pjdios/inputs.py) · [import_inputs.py](../../tools/import_inputs.py) · [content-lock.json](../../profiles/v524288/0100F3100DA46000/content-lock.json) · [test_inputs.py](../../tests/test_inputs.py) |
+| 构建与扩展 | [inputs.py](../../pjdios/inputs.py) · [import_inputs.py](../../tools/import_inputs.py) · [content-lock.json](../../profiles/v524288/0100F3100DA46000/content-lock.json) · [content-lock.json（1.0.9）](../../profiles/v589824/0100F3100DA46000/content-lock.json) · [test_inputs.py](../../tests/test_inputs.py) |
 | 代码 | [common.py](../../pjdios/common.py) · [copied_check.py](../../pjdios/copied_check.py) · [transfer.py](../../pjdios/transfer.py) |
 | 测试 | [test_transfer.py](../../tests/test_transfer.py) |
 | 工具 | [check_index.py](../../tools/check_index.py) · [verify_transfer.py](../../tools/verify_transfer.py) · [rehearse_transfer.py](../../tools/rehearse_transfer.py) · [Windows.ps1](../../tools/Windows.ps1) · [requirements-macos.txt](../../tools/requirements-macos.txt) |

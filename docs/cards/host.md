@@ -91,7 +91,7 @@
 | 原生 | [apple/](../../native/apple) |
 | EDAN 键盘 | [ios_keys.py](../../pjdios/ios_keys.py) · [PJDKeyboard.h](../../features/keyboard/native/PJDKeyboard.h) · [keyboard.tsv](../../profiles/0100F3100DA46000/keyboard.tsv) · [test_ios_keys.py](../../tests/test_ios_keys.py) · [keyboard/](../../tests/keyboard) |
 | 测试 | [test_device_layer.py](../../tests/test_device_layer.py) · [test_device_names.py](../../tests/test_device_names.py) · [devmods/](../../tests/devmods) · [test_devmods_project.py](../../tests/test_devmods_project.py) · [test_ios_signing.py](../../tests/test_ios_signing.py) · [test_mac_run.py](../../tests/test_mac_run.py) · [test_ios_zh.py](../../tests/test_ios_zh.py) · [test_hlefs.py](../../tests/test_hlefs.py) · [hlefs/](../../tests/hlefs) · [vfs/](../../tests/vfs) |
-| 配置 | [game.tsv](../../profiles/v524288/0100F3100DA46000/game.tsv) · [hooks.tsv](../../profiles/v524288/0100F3100DA46000/hooks.tsv) |
+| 配置 | [game.tsv](../../profiles/v524288/0100F3100DA46000/game.tsv) · [hooks.tsv](../../profiles/v524288/0100F3100DA46000/hooks.tsv) · 1.0.9 的 [game.tsv](../../profiles/v589824/0100F3100DA46000/game.tsv) · [hooks.tsv](../../profiles/v589824/0100F3100DA46000/hooks.tsv) · [arm-locks.json](../../profiles/v589824/0100F3100DA46000/arm-locks.json) |
 | 工具 | [mac_build.py](../../tools/mac_build.py) · [compare_builds.py](../../tools/compare_builds.py) · [survey_wsl.py](../../tools/survey_wsl.py) |
 | 证据 | [private/nx](../../private/nx) · [private/arm64](../../private/arm64) · [private/vfs](../../private/vfs) · [private/apple](../../private/apple) · [private/mac/ios](../../private/mac/ios) |
 
