@@ -601,6 +601,7 @@ static int md_vpx(mdec_t *d, const uint8_t *p, int n, int slot) {
     size_t need = (size_t)d->w * d->h * (rgba ? 4 : 3) / (rgba ? 1 : 2);
     if (d->out[slot].cap < need) { free(d->out[slot].frm); d->out[slot].frm = malloc(need); d->out[slot].cap = need; }   // a Configure after Reset may change the size
     if (rgba) md_rgba(last, d->out[slot].frm, d->w, d->h); else md_nv12(last, d->out[slot].frm, d->w, d->h);
+    d->jpts_out = d->jpts;
     return 1;
 }
 // ---------- Vorbis ----------
@@ -891,7 +892,7 @@ HLE_FORCE("_ZN5movie7DecoderC1ENS_11DecoderTypeENS_19DecoderOutputFormatENS_11De
     // audio behind the next video packet, whose clock the player follows, ran dry: 86 pictures in 25 s, a black screen with a loading icon. With 16 (or 32) all 1,960 play at 30 fps.
     // A video slot is allocated when first used, so the 8 more cost a greedy player 24 MB of NV12 at 1080p (64 MB as RGBA)
     d->nout = !audio ? MD_NOUT_VIDEO : type == MD_TYPE_AAC ? MD_NOUT_AAC : MD_NOUT;
-    if (type == MD_TYPE_AVC && mode == MD_MODE_CPU) d->nout = 4;   // The player copies on only while its list holds at most 7 (JP 1.0.8 main+0x6ef674): the picture on screen plus every output it was offered. 7 slots or more stop it for good
+    if (!audio && mode == MD_MODE_CPU) d->nout = 4;   // The player copies on only while its list holds at most 7 (JP 1.0.8 main+0x6ef674): the picture on screen plus every output it was offered. 7 slots or more stop it for good
     d->ninfree = md_input_count(d);
     for (int i = 0; i < d->ninfree; i++) { d->in[i] = md_alloc_in(); d->infree[i] = i; }
     pthread_mutex_init(&d->pkm, NULL); pthread_cond_init(&d->pkc, NULL);
@@ -1137,7 +1138,7 @@ HLE_FORCE("_ZN5movie7Decoder24AcquireOutputBufferIndexEPiPlPjS1_", "movie decode
     int r = MD_NO_OUTPUT; *idx = -1; *left = 0;
     if (d->noutq && d->started) {
         int s = d->outq[0]; memmove(d->outq, d->outq + 1, --d->noutq * sizeof *d->outq);
-        if (d->type == MD_TYPE_AVC && !d->out[s].pic) d->out[s].pts = d->jpts_out;   // The SDK ends a stream with the last picture's time (subsdk1+0x4f82c). The packet's own, 0, spins the player's sorted insert (main+0x6eff04)
+        if (!MD_AUDIO(d) && !d->out[s].pic) d->out[s].pts = d->jpts_out;   // The SDK ends a stream with the last picture's time (subsdk1+0x4f82c). The packet's own, 0, spins the player's sorted insert (main+0x6eff04)
         *idx = s; *pts = d->out[s].pts; *flags = d->out[s].flags; *left = d->noutq; d->out[s].cli = 1; r = 0;
     }
     pthread_mutex_unlock(&d->mu);
@@ -1321,3 +1322,16 @@ HLE_FORCE("_ZN5movie7Decoder24ReleaseOutputBufferIndexEi", "movie decoder: relea
     return 0;
 }
 HLE_FORCE("_ZN5movie7Decoder12GetLastErrorEv", "movie decoder: last error (none)", int, h_movie_LastErr, void *self) { (void)self; return 0; }
+
+// ==================== container =========================
+// The game builds its movie::Extractor for one container type (MP4) and the SDK, which has parsed the file by then, refuses any other (movie::Extractor::SetDataSource
+// compares the two, error 0x4000; the game then frees the reader before the extractor and crashes). A song's movie may be WebM (a VP9 stream put in a container, not
+// encoded again): give the extractor the type of the file it has open
+HLE_FORCE_DIRECT("_ZNK5movie11NnExtractor13GetFileFormatEPNS_9MediaDataE", "a song's movie may be WebM; runs the SDK's own code", int, movie_format, char *self, void *data) {
+    enum { MD_TYPE_AT = 0x20, MD_WEBM = 3 };   // movie::ContainerType, as the comparison numbers it: 1 MP4, 2 Matroska, 3 WebM, 4 Ogg
+    int (*format)(char *, void *) = guest_sym("_ZNK5movie11NnExtractor13GetFileFormatEPNS_9MediaDataE");
+    unsigned char (*find)(const void *, const char *, const char **) = guest_sym("_ZNK5movie9MediaData10FindStringEPKcPS2_");
+    const char *mime; int r = format(self, data);
+    if (!r && (find(data, "mime", &mime) & 1) && !strcmp(mime, "video/webm")) *(int *)(self + MD_TYPE_AT) = MD_WEBM;
+    return r;
+}
