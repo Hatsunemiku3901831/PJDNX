@@ -48,7 +48,7 @@ Apple Silicon 上使用 Xcode（含 Swift）、iPhoneOS SDK、Metal Toolchain（
 - [ ] Ghidra 导出、原始 `verification.json` 和完整元数据目录未随迁。缺失的独立核验不计入验收。
 - [ ] `test_real_inputs` 需原始 Module 对象，本机未启用。（M6）
 - [ ] [Windows 核验记录](../../private/nx/verified.json) 保留 5 个历史 NCA 签名异常；本轮只核对现成明文与既有摘要，来源风险未关闭，归 [host](host.md)。（跨里程碑）
-- [ ] 已完成开发签名和 Mac 游戏隔离档测试。目标 iPad 签名资格、安装与实际启动仍待验证。[Apple](../../PROJECT/host/MAC_IOS.md)（M3）
+- [x] 开发签名、Mac 游戏隔离档测试、iPad 安装和实际启动都已验证，最近一次是 2026-12-24 的“歌姬计划M”。[Apple](../../PROJECT/host/MAC_IOS.md)（M3）
 
 ## 归属
 

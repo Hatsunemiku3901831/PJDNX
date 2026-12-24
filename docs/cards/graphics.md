@@ -38,7 +38,7 @@
 
 ## 未决项
 
-- [ ] 真机加载 iOS metallib、反射的运行时匹配和实际 3D 画面均未证明 [MAC_METAL](../../PROJECT/graphics/MAC_METAL.md)（M3）
+- [ ] 真机加载 iOS metallib 和实际 3D 画面已验证。反射的运行时匹配没有单独记录 [MAC_METAL](../../PROJECT/graphics/MAC_METAL.md)（M3）
 - [ ] 23 处 2D 回退的运行时实际资源类型仍为 unknown，需以真实资源和画面对照 [SHADERS](../../PROJECT/graphics/history/SHADERS.md) · [SHADER_REVIEW](../../PROJECT/graphics/history/SHADER_REVIEW.md)（M3）
 - [ ] buf14 序数到逻辑 slot 的运行时绑定，以及深度比较、实际纹理描述符、采样器和运行路径，均未独立验证 [SHADER_REVIEW](../../PROJECT/graphics/history/SHADER_REVIEW.md)（M3）
 - [ ] 真机核对角色轮廓后处理，Metal 报两条分支上可能未初始化的警告 [MAC_METAL](../../PROJECT/graphics/MAC_METAL.md)（M3）

@@ -57,7 +57,7 @@
 | xpack | `experiments/xpack.json` | Eden X 七首单独试验，GM 221→228。[X_PACK](../../PROJECT/media/history/X_PACK.md) |
 
 - 每个目录是独立的完整组合，只挂载一种。不能把几个 romfs 平铺叠加，`ready/` 和 Windows 快照也不叠加到 `ensemble/MOD`。[WINDOWS](../../PROJECT/workspace/history/WINDOWS.md)
-- Apple 目标使用的简中固定组合由 `.venv/bin/python -B -m pjdios.mac_product <baseline|selected|ensemble>` 生成并打印清单摘要。selected 和 ensemble 在父组合上套用简中图集与字形，写到 `private/mac/products/<组合>/MOD`，baseline 没有新增曲，直接返回父组合。ensemble 的父组合先由 Eden 预设生成。[ensemble 清单](../../private/mac/products/ensemble/MOD/manifest.json)
+- Apple 目标使用的简中固定组合由 `.venv/bin/python -B -m pjdios.mac_product <baseline|selected|ensemble>` 生成并打印清单摘要。baseline 和 selected 只有 1.0.8 有，命令前面要写 `PJD_PACKAGE=v524288`，1.0.9 只能做 ensemble。selected 和 ensemble 在父组合上套用简中图集与字形，写到 `private/mac/products/<组合>/MOD`，baseline 没有新增曲，直接返回父组合。ensemble 的父组合先由 Eden 预设生成。[ensemble 清单](../../private/mac/products/ensemble/MOD/manifest.json)
 - 不要手改产物或清单内摘要。新清单配旧产品时回读应拒绝。复建后以当次清单为准。[WINDOWS](../../PROJECT/workspace/history/WINDOWS.md) · [EXPERIMENTS](../../PROJECT/catalog/history/EXPERIMENTS.md)
 - 计数口径：83 对应 expanded、eden，139 对应 extended、integrated，144 对应 modules、ensemble，不同组合的曲数不能相加。130 首是 Windows 早期阶段的组合（[PLAN-WINDOWS](../../PROJECT/workspace/history/PLAN-WINDOWS.md) P5、P8，旧选择与产物在 `private/history/ensemble130`），7 篇原文的组合表没有这一行。Core 另唱是原曲附加选项，不占新曲号。[ELIGIBILITY](../../PROJECT/catalog/history/ELIGIBILITY.md) · [EXPERIMENTS](../../PROJECT/catalog/history/EXPERIMENTS.md)
 
@@ -90,7 +90,7 @@
 - [ ] 用完全自制的 299/300/301 曲夹具分别测菜单与成绩；144 首的真实菜单可见性、Extra Extreme 可选条件和重试。[CAPACITY](../../PROJECT/catalog/history/CAPACITY.md) · [CORE_REQUIREMENTS](../../PROJECT/catalog/history/CORE_REQUIREMENTS.md)（M5）
 - [ ] 1575 缺 `movie_pv_type`、827 的预播放字段、28 首带 `mdata.flag` 是否属 PC 专属需求未证实；PV1003 Easy 两次长度声明的 PC 优先关系待验。[CORE_REQUIREMENTS](../../PROJECT/catalog/history/CORE_REQUIREMENTS.md) · [EXPERIMENTS](../../PROJECT/catalog/history/EXPERIMENTS.md)（M5）
 - [ ] 长行跨缓冲显示和超原生容量的成绩保存依赖两个宿主适配器，纯数据不能代替，见 [lyrics](lyrics.md)、[scores](scores.md)。[CORE_REQUIREMENTS](../../PROJECT/catalog/history/CORE_REQUIREMENTS.md)（M5）
-- [ ] ensemble 已完成编译、链接和通用签名。指定 iPad 安装并核对唯一签名内 MOD 挂载。（M5）
+- [x] ensemble（EDAN）已在指定 iPad 上[安装、挂载并演奏](../../PROJECT/host/MAC_IOS.md#1085-真机演奏采样)（2026-12-17）。2026-12-24 起不再装 iPad。（M5）
 - [ ] 38 首待处理，含 PV1194 两个谱面各 12 条 TARGET 在 PV_END 之后，PV1299 缺 `pv_1299_sekai.ogg` 并占 861。[EXPERIMENTS](../../PROJECT/catalog/history/EXPERIMENTS.md) · [ELIGIBILITY](../../PROJECT/catalog/history/ELIGIBILITY.md)（M6）
 - [ ] Core 同号增强未纳入：15 个 Core/Module 同号和 179 条 JP 同号须逐字段审定；PV001 的 `song_name_ro`（Koi wa Sensou）只是可隔离的罗马字别名候选。[CORE](../../PROJECT/catalog/history/CORE.md)（M6）
 - [ ] Core 依赖 6 项未在 JP 索引找到：PV032 另唱 OGG 与 encore DSC、PV213 与 PV265 的 `pv_expression`、PV272 与 PV617 另唱 OGG；另 1131 项同路径候选未逐文件重哈希。[CORE](../../PROJECT/catalog/history/CORE.md)（M6）

@@ -22,8 +22,8 @@
 - **EDAN 键盘** ensemble 构建时校验并编入键位表，核验时比对可执行文件内的摘要。Mac 原生夹具已验证按钮、双滑与重置，255 首版已[签名回读](../../PROJECT/host/MAC_IOS.md#edan-1083)。[键位与接线](../../PROJECT/host/KEYBOARD.md)
 - **仓内运行层** 现行 Apple 主线使用 [native/runtime](../../native/runtime)，含工具、原件摘要和本地改动记录。来源为 703b16ba，Windows 77c6b875 只作历史回读。见[集成与实测](../../PROJECT/host/NXNATIVE_IMPORT.md)及[迁移时的基线复核](../../PROJECT/host/MAC_BASELINE.md)。
 - **歌姬计划** 新应用（后缀 `diva`）带 PJD_DEVMODS 构建，签名内是 Eden 预设加零首、13 位精灵组，启动时核对并挂载设备端合成的资源层、衣装层和歌曲层，前面的优先，有一层不过就都不挂。歌曲层的 Mac 运行预检通过（2026-12-21）；真机签名装机、导入两包、重启生效和游戏内核对通过，内存峰值 1,628 MiB（2026-12-22）。此后的修补（管理页开着时切后台再回来，游戏保持暂停）和资源层、衣装层、导入衣装的名称都在真机上核对过，内存峰值 2073 MiB（2026-12-23）。名称靠单独一份 ARM64 改写产物里的两个观察点，EDAN 和 jp 的产物不变。
-- **歌姬计划M** 1.0.9 加 27 份 DLC 的设备版，是另一个应用，标识 `local.pjdios.jp109.diva`，与“歌姬计划”并排装，代码和功能相同。约 44 GB。2026-12-24 签名并安装到 iPad 后，用新档核对了シーズン3 曲目、三层导入和影片。整批导入及应用峰值 700 MiB，游戏进程峰值 1833 MiB，含六人曲和模型列表连续翻页 60 秒。1.0.9 不做原版和双曲，EDAN 和 jp 编译回读过、在 Mac 上各开过一次，不装 iPad。两版签好的应用都是各自工作区的 `release/DmIOS.app`，不再写 IPA。规格和报告在本机 `local/memory/jp109/`。
-- **官方影片** 三种应用共用影片修复。2026-12-24 在 iPad 上核对“歌姬计划M”，《Catch the Wave》六人背景正常，《Leia》切后台再回来能继续播放到结尾，字幕同步。片头完整播放在 Mac 上验证。改了两处，缺一不可：宿主给 H.264 的输出槽从 16 个减到 4 个，结尾的空输出补上时间戳。
+- **歌姬计划M** 1.0.9 加 27 份 DLC 的设备版，是另一个应用，标识 `local.pjdios.jp109.diva`，与“歌姬计划”并排装，代码和功能相同。约 44 GB。2026-12-24 签名并安装到 iPad 后，用新档核对了シーズン3 曲目、三层导入和影片。整批导入及应用峰值 700 MiB，游戏进程峰值 1833 MiB，含六人曲和模型列表连续翻页 60 秒。1.0.9 不做原版和双曲，EDAN 和 jp 编译回读过、在 Mac 上各开过一次，不装 iPad。两版签好的应用都是各自工作区的 `release/DmIOS.app`，不再写 IPA。iPad 上现用的“歌姬计划”（1.0.8）那份在 `private/devmods/signed/jp108.diva/DmIOS.app`，续签用它。规格和报告在本机 `local/memory/jp109/`。
+- **官方影片** 官方歌曲自带的影片以前放几帧就停，现在能放到结尾，三种应用共用这处修复。2026-12-24 在 iPad 上核对“歌姬计划M”，《Catch the Wave》六人背景正常，《Leia》切后台再回来能继续播放到结尾，字幕同步。片头完整播放在 Mac 上验证。改了两处，缺一不可：宿主给 H.264 的输出槽从 16 个减到 4 个，结尾的空输出补上时间戳。
 
 ## 已定结论与规则
 
@@ -70,7 +70,7 @@
 - [ ] 由用户按[键盘清单](../../PROJECT/host/KEYBOARD.md#ipad-真机核对清单)核对 iPad 接入提示、按键、双滑和输入释放。（M5）
 - [ ] 真机确认当前上游的应用池上限和 SDK 小 alias 分配。对照 Mac 默认与 iOS 近似内存布局。[复核](../../PROJECT/host/MAC_BASELINE.md)（M3）
 - [ ] 历史 NCA 报告 50 项中 5 项固定签名失败，均在 packages/base，未重验。原始 `verification.json` 未随迁，来源完整性风险未关闭 [BASELINE](../../PROJECT/host/history/BASELINE.md) · [MACOS](../../PROJECT/workspace/MACOS.md)（M2）
-- [ ] 去掉大内存授权后重新签名、装机。核对启动日志中 `room to the memory limit` 约为 5 GB，游戏内存为 `anonymous`，栈区为 0.25 GB。演奏一首歌，核对最低内存余量。见 [MAC_IOS](../../PROJECT/host/MAC_IOS.md)（M3）
+- [x] 去掉大内存授权后重新签名、装机。核对启动日志中 `room to the memory limit` 约为 5 GB，游戏内存为 `anonymous`，栈区为 0.25 GB。演奏一首歌，核对最低内存余量。2026-12-24 “歌姬计划M”余量 4.99 GB，游戏内存 `anonymous`，栈区 0.25 GB，全程可用内存最低 3344 MiB。见 [MAC_IOS](../../PROJECT/host/MAC_IOS.md)（M3）
 - [ ] 原版断网启动：核对标题、原选曲数、20 份 DLC、手柄和触控、原歌 3D PV 与一首 DLC，观察内存压力、音频断流、暂停重试、结算及重启复读 [APPLE](../../PROJECT/host/history/APPLE.md)（M3）
 - [ ] 内存分区仍是上游静态推断，内存压力须在真机上测。SDK 8 的 NVN 对象大小、解码器和画面归 [graphics](graphics.md) [BASELINE](../../PROJECT/host/history/BASELINE.md)（M3）
 - [x] 24.31 GB ZIP64 单 IPA 已在指定 iPad 上完成 [108.3 至 108.4 原位升级](../../PROJECT/host/MAC_IOS.md#ipad-原位升级)，存档文件摘要一致。（M7）
