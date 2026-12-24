@@ -5,6 +5,7 @@ private let buttons = Set(try! tables["dsc"]["_BUTTONS"].items.map { try $0.inte
 func packNotes(_ folder: URL, _ config: JSON) throws -> [String] {
     var seen = Set<String>()
     var notes = try dllNames(folder, config)
+        .map { ($0.replacing("\\", with: "/") as NSString).lastPathComponent }
         .sorted { $0.utf8.lexicographicallyPrecedes($1.utf8) }
         .filter { seen.insert($0.lowercased()).inserted }
         .map { name in
@@ -70,7 +71,8 @@ private struct PickedCharts {
         for level in ["easy", "normal", "hard", "extreme"] {
             let stem = "difficulty.\(level)."
             var rows = [SongFields](), editions = Set<String>()
-            guard let n = Int(kept.removeValue(forKey: stem + "length") ?? "0") else {
+            let length = kept.removeValue(forKey: stem + "length") ?? "0"
+            guard let n = Int(length.trimmingCharacters(in: .whitespacesAndNewlines)) else {
                 throw ModKitError("invalid \(stem)length")
             }
             // An author-supplied negative length must produce an empty sequence.
@@ -109,7 +111,9 @@ private func refusal(_ chart: Data, _ row: inout SongFields, _ editions: Set<Str
         edition = "1"
         row["edition"] = edition
     }
-    guard let number = Int(edition) else { throw ModKitError("invalid edition") }
+    guard let number = Int(edition.trimmingCharacters(in: .whitespacesAndNewlines)) else {
+        throw ModKitError("invalid edition")
+    }
     return editions.contains(edition) || number > 1 ? "版次 \(edition) 用不上" : nil
 }
 
