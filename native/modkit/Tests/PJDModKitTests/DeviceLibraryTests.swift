@@ -323,6 +323,24 @@ struct DeviceLibraryTests {
         #expect(try f.library.order() == [second])
     }
 
+    @Test func listsBackgrounds() throws {
+        let song: JSON = ["id": .string("new-1"), "original": .int(1), "slot": .int(983), "title": .string("甲"),
+                          "status": .string("ok"), "lock": .string("0"), "charts": [:], "bindings": [:],
+                          "pv": ["base": .string("cover"), "charts": .strings(["easy：谱面里没有音符"]),
+                                 "movie": .strings(["影片放不了：不是 USM 或 MP4"])]]
+        let old: JSON = ["id": .string("old-1"), "original": .int(2), "slot": .int(984), "title": .string("乙"),
+                         "status": .string("ok"), "lock": .string("0"), "charts": [:], "bindings": [:]]
+        for (id, row) in [("new", song), ("old", old)] {
+            try place(["id": .string(id), "name": .string(id), "author": .string(""), "version": .string(""),
+                       "songs": .array([row])])
+        }
+        #expect(try f.library.list()["pv"].matches(["new-1": [
+            "shown": .string("cover"), "notes": .strings(["easy：谱面里没有音符", "影片放不了：不是 USM 或 MP4"]),
+        ]]))
+        try f.library.setEnabled("new", enabled: false)
+        #expect(try f.library.list()["pv"].matches([:]))
+    }
+
     @Test func setOrderTakesEveryResourcePack() throws {
         let first = identityPrefix("first"), second = identityPrefix("second"), suit = identityPrefix("suit")
         try importResource("first")

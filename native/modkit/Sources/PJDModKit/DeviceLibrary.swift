@@ -41,8 +41,16 @@ extension DeviceLibrary {
             try fingerprint(.array(rows)) != (record?.get("selection")?.text ?? empty)
         }
         let error = root.appendingPathComponent("boot-error.txt")
-        return try ["packs": .array(packs), "pending": .bool(pending),
+        return try ["packs": .array(packs), "pending": .bool(pending), "pv": backgrounds(packs),
                     "bootError": exists(error) ? .string(String(contentsOf: error, encoding: .utf8)) : .null]
+    }
+
+    // Songs imported before this was recorded have no entry.
+    private func backgrounds(_ packs: [JSON]) throws -> JSON {
+        try .object(enabledSongs(packs).compactMap { song in
+            guard let pv = song.get("pv") else { return nil }
+            return try (song["id"].text, ["shown": pv["base"], "notes": .array(pv["charts"].items + pv["movie"].items)])
+        })
     }
 
     public func setEnabled(_ id: String, enabled: Bool) throws {

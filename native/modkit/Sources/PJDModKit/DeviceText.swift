@@ -82,9 +82,9 @@ public struct DeviceManagement {
         let error = try list["bootError"]
         bootError = try error.truth ? "上次启动时设备层校验失败，已停用：\(error.text)\n点“应用更改”重新生成。" : nil
         canApply = try list["pending"].boolean || error.truth
-        let rows = try list["packs"].items, covered = try coveredFiles(rows)
+        let rows = try list["packs"].items, covered = try coveredFiles(rows), pv = try list["pv"]
         let all = try rows.map { row in
-            try (kind: packKind(row), pack: DevicePack(row, covered: covered[row["id"].text] ?? [:]))
+            try (kind: packKind(row), pack: DevicePack(row, covered: covered[row["id"].text] ?? [:], pv: pv))
         }
         func members(_ kind: PackKind) -> [DevicePack] { all.filter { $0.kind == kind }.map(\.pack) }
         packs = all.map(\.pack)
@@ -167,7 +167,7 @@ public struct DevicePack {
     public let songs: [DeviceLine]
     public let groups: [DeviceGroup]
 
-    init(_ pack: JSON, covered: [String: String]) throws {
+    init(_ pack: JSON, covered: [String: String], pv: JSON) throws {
         id = try pack["id"].text
         title = try displayName(pack)
         enabled = try pack["enabled"].boolean
@@ -184,7 +184,7 @@ public struct DevicePack {
         let local = imported.isEmpty ? "" : time.string(from: ISO8601DateFormatter().date(from: imported)!)
         let fields = try [("包名", id), ("作者", author), ("版本", version), ("导入时间", local), ("来源", pack["source"]["name"].text)]
         info = try fields.filter { !$0.1.isEmpty }.map { "\($0.0)　\($0.1)" } + (pack.get("notes")?.strings ?? [])
-        songs = try pack["songs"].items.map(Self.song)
+        songs = try pack["songs"].items.map { try Self.song($0, backgrounds: pv) }
         let files = try pack.rows("resources").map { file in
             let path = try file["path"].text
             let note = try covered[path].map { "被《\($0)》盖住" } ?? file.joinedNotes
@@ -212,7 +212,7 @@ public struct DevicePack {
         return try DeviceLine(title: row["title"].text, subtitle: subtitle)
     }
 
-    private static func song(_ row: JSON) throws -> DeviceLine {
+    private static func song(_ row: JSON, backgrounds: JSON) throws -> DeviceLine {
         let title = try row["title"].text, pv = try row["original"].integer
         if try row["status"].text == "rejected" {
             return try DeviceLine(title: title, subtitle: "PV\(pv) · 未通过：\(row["reason"].text)")
@@ -222,7 +222,10 @@ public struct DevicePack {
             return try level == "extreme" && chart["edition"].integer == 1 ? "EX EXTREME" : level.uppercased()
         }
         let ordered = ["EASY", "NORMAL", "HARD", "EXTREME", "EX EXTREME"].filter(levels.contains)
-        return try DeviceLine(title: title, subtitle: "PV\(pv) → PV\(row["slot"].integer) · \(ordered.joined(separator: " · "))")
+        let names = ["3d": "3D", "movie": "影片", "cover": "封面"], background = try backgrounds.get(row["id"].text)
+        let shown = try background.map { try names[$0["shown"].text]! } ?? "", notes = try background?.joinedNotes ?? ""
+        let fields = try ["PV\(pv) → PV\(row["slot"].integer)", shown] + ordered + [notes]
+        return DeviceLine(title: title, subtitle: fields.filter { !$0.isEmpty }.joined(separator: " · "))
     }
 }
 
@@ -242,7 +245,7 @@ public struct DeviceImportReport {
         failure = nil
     }
 
-    init(_ report: JSON) throws {
+    init(_ report: JSON, pv: JSON = [:]) throws {
         cancelled = false
         let rejected = try report["rejected"]
         if case .string(let reason) = rejected {
@@ -280,6 +283,12 @@ public struct DeviceImportReport {
             reasons += others
             details += others
             if result != "rejected" {
+                for song in try pack.rows("songs", "ok") {
+                    let notes = try pv.get(song["id"].text)?.joinedNotes ?? ""
+                    if !notes.isEmpty {
+                        details.append(try "PV\(song["original"].integer) \(song["title"].text)：\(notes)")
+                    }
+                }
                 let noted = try pack.rows("costumes", "ok") + pack.rows("items", "ok") + pack.rows("resources")
                 for row in noted {
                     let notes = try row.joinedNotes
@@ -302,8 +311,9 @@ extension DeviceLibrary {
     public func importReport(_ source: URL, available: Int, media: URL, imported: String,
                              progress: (String, Int, Int, Int) -> Void, cancelled: () -> Bool) throws -> DeviceImportReport {
         do {
-            return try DeviceImportReport(importSource(source, available: available, media: media, imported: imported,
-                                                       progress: progress, cancelled: cancelled))
+            let report = try importSource(source, available: available, media: media, imported: imported,
+                                          progress: progress, cancelled: cancelled)
+            return try DeviceImportReport(report, pv: list()["pv"])
         } catch let error as ModKitError where error.message == "已取消" {
             return DeviceImportReport(cancelled: source.lastPathComponent)
         }

@@ -4,7 +4,7 @@ import Testing
 
 struct DeviceTextTests {
     private let first: JSON = [
-        "original": .int(101), "slot": .int(983), "title": .string("晴空"), "status": .string("ok"),
+        "id": .string("a"), "original": .int(101), "slot": .int(983), "title": .string("晴空"), "status": .string("ok"),
         "charts": [
             "ex.dsc": ["difficulty": .string("extreme"), "edition": .int(1)],
             "hard.dsc": ["difficulty": .string("hard"), "edition": .int(0)],
@@ -14,7 +14,7 @@ struct DeviceTextTests {
         ],
     ]
     private let second: JSON = [
-        "original": .int(102), "slot": .int(984), "title": .string("潮汐"), "status": .string("ok"),
+        "id": .string("b"), "original": .int(102), "slot": .int(984), "title": .string("潮汐"), "status": .string("ok"),
         "charts": ["hard.dsc": ["difficulty": .string("hard"), "edition": .int(0)]],
     ]
     private let rejected: JSON = [
@@ -56,7 +56,7 @@ struct DeviceTextTests {
             pack("winter", "冬日", author: "白雪", version: "", songs: [first]),
             pack("spring", "", author: "", version: "", songs: [first]),
         ].map { try $0.merging(metadata) }
-        let page = try DeviceManagement(["packs": .array(packs), "pending": .bool(true),
+        let page = try DeviceManagement(["packs": .array(packs), "pending": .bool(true), "pv": [:],
                                          "bootError": .string("current 无法读取")])
         #expect(page.bootError == "上次启动时设备层校验失败，已停用：current 无法读取\n点“应用更改”重新生成。")
         let summer = page.packs[0], spring = page.packs[3]
@@ -80,6 +80,34 @@ struct DeviceTextTests {
         #expect(summer.songs[1].subtitle == "PV102 → PV984 · HARD")
         #expect(summer.songs[2].title == "夜航")
         #expect(summer.songs[2].subtitle == "PV103 · 未通过：音频损坏")
+    }
+
+    private let backgrounds: JSON = [
+        "a": ["shown": .string("movie"), "notes": .array([])],
+        "b": ["shown": .string("cover"), "notes": .strings(["影片放不了：不是逐行", "easy：谱面里没有音符"])],
+    ]
+
+    @Test func songBackgrounds() throws {
+        let packs = try pack("summer", "夏日", author: "", version: "", songs: [first, second, rejected])
+            .merging(["enabled": .bool(true), "imported": .string(""), "source": ["name": .string("歌集.zip")]])
+        let page = try DeviceManagement(["packs": .array([packs]), "pending": .bool(false),
+                                         "pv": backgrounds, "bootError": .null])
+        #expect(page.packs[0].songs.map(\.subtitle) == [
+            "PV101 → PV983 · 影片 · EASY · NORMAL · HARD · EXTREME · EX EXTREME",
+            "PV102 → PV984 · 封面 · HARD · 影片放不了：不是逐行；easy：谱面里没有音符",
+            "PV103 · 未通过：音频损坏",
+        ])
+    }
+
+    @Test func importNotes() throws {
+        let costume: JSON = ["title": .string("霜花"), "status": .string("ok"), "notes": .strings(["没有预览图"])]
+        let added = try pack("summer", "夏日", author: "", version: "", songs: [first, second, rejected])
+            .merging(["result": .string("imported"), "costumes": .array([costume])])
+        let report = try DeviceImportReport(["rejected": .null, "packs": .array([added])], pv: backgrounds)
+        #expect(report.rows[0].details == [
+            "PV103 夜航：音频损坏", "PV102 潮汐：影片放不了：不是逐行；easy：谱面里没有音符", "霜花：没有预览图",
+        ])
+        #expect(report.failure == nil)
     }
 
     @Test func importProgress() {
@@ -122,7 +150,7 @@ struct DeviceTextTests {
     }
 
     private func page(_ packs: [JSON]) throws -> DeviceManagement {
-        try DeviceManagement(["packs": .array(packs), "pending": .bool(false), "bootError": .null])
+        try DeviceManagement(["packs": .array(packs), "pending": .bool(false), "pv": [:], "bootError": .null])
     }
 
     @Test func packSections() throws {
@@ -281,11 +309,17 @@ private let textPacks = #"""
  "costumes":[{"source":3001,"title":"雪夜","character":"MIKU","status":"ok","id":152,"cos":156,"sourceCos":2400,"notes":[]}],
  "resources":[{"path":"objset/hnditm058.farc","notes":["贴图已缩小：90 → 45 MB"]}]},
 {"id":"stage","name":"星夜舞台","author":"青鸟","version":"","enabled":true,"imported":"","source":{"name":"星夜.7z"},
- "songs":[{"original":101,"slot":983,"title":"晴空","status":"ok","charts":{"hard.dsc":{"difficulty":"hard","edition":0}}},{"original":103,"slot":985,"title":"夜航","status":"rejected","reason":"音频损坏"}],
+ "songs":[{"id":"a","original":101,"slot":983,"title":"晴空","status":"ok",
+           "charts":{"hard.dsc":{"difficulty":"hard","edition":0}}},
+          {"original":103,"slot":985,"title":"夜航","status":"rejected","reason":"音频损坏"}],
  "costumes":[{"source":4001,"title":"星夜","character":"LUKA","status":"ok","id":173,"cos":160,"sourceCos":2500,"notes":[]}],
  "items":[{"source":4001,"title":"星夜发型","character":"LUKA","parts":"KAMI","status":"ok","id":65,"notes":[]},{"source":4002,"title":"星夜披风","character":"LUKA","parts":"BACK","status":"rejected","reason":"缺少物品 8101"}]},
 {"id":"summer","name":"夏日","author":"青鸟","version":"1.2","enabled":true,"imported":"","source":{"name":"歌集.zip"},
- "songs":[{"original":101,"slot":983,"title":"晴空","status":"ok","charts":{"hard.dsc":{"difficulty":"hard","edition":0}}},{"original":102,"slot":984,"title":"潮汐","status":"ok","charts":{"hard.dsc":{"difficulty":"hard","edition":0}}},{"original":103,"slot":985,"title":"夜航","status":"rejected","reason":"音频损坏"}]}
+ "songs":[{"id":"a","original":101,"slot":983,"title":"晴空","status":"ok",
+           "charts":{"hard.dsc":{"difficulty":"hard","edition":0}}},
+          {"id":"b","original":102,"slot":984,"title":"潮汐","status":"ok",
+           "charts":{"hard.dsc":{"difficulty":"hard","edition":0}}},
+          {"original":103,"slot":985,"title":"夜航","status":"rejected","reason":"音频损坏"}]}
 ]
 """#
 
