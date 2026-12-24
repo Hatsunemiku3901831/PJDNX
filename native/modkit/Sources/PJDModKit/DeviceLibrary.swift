@@ -307,6 +307,7 @@ struct DeviceUpdate {
         let id = try pack["id"].text
         try remove("ready/costumes/" + id)
         try remove("ready/resources/" + id)
+        try remove("ready/scenes/" + id)
         try remove("Packs/" + id)
     }
 

@@ -113,6 +113,28 @@ extension DeviceLibrary {
             }
         }
         try require(!cancelled(), "已取消")
+        if let files = pack.files, !pack.prepared.isEmpty {
+            let scenes = try pack.sceneSongs(files)
+            if scenes.contains(where: \.isScene) {
+                let data = try facts ?? DeviceFacts(base.files)
+                facts = data
+                let sceneFacts = try SceneFacts(base.files, data)
+                var taken = [JSON]()
+                for other in others where other.get("parts")?.get("scenes") != nil {
+                    let path = try root.appendingPathComponent("ready/scenes/\(other["id"].text)/part.json")
+                    taken.append(try JSON.read(path.path)["numbers"])
+                }
+                let out = work.appendingPathComponent("scenes")
+                _ = try convertScenes(files, songs: scenes, facts: sceneFacts, taken: taken, out: out) {
+                    stage, done, total, bytes in
+                    progress(stage, done, total, written + bytes)
+                    try require(!cancelled(), "已取消")
+                }
+                let path = out.appendingPathComponent("part.json").path
+                parts.append(("scenes", .string(try digest(path))))
+                written += try deviceSize(out, directory: true)
+            }
+        }
         if sources.isEmpty && parts.isEmpty {
             if pack.files?.costumes == true { throw ModKitError("没有合格的衣装") }
             throw ModKitError(songs.isEmpty ? "没有可以使用的文件" : "没有合格的歌曲")
@@ -245,7 +267,7 @@ extension DeviceLibrary {
             let path = try "ready/songs/" + song["id"].text
             try update.move(work.appendingPathComponent(path), to: path)
         }
-        for key in ["costumes", "resources"] where doc.get("parts")?.get(key) != nil {
+        for key in ["costumes", "resources", "scenes"] where doc.get("parts")?.get(key) != nil {
             try update.move(work.appendingPathComponent(key), to: "ready/\(key)/\(id)")
         }
         var ids = try order()
@@ -314,6 +336,35 @@ private struct DevicePackage {
     var resources = [JSON](), skipped = [JSON](), notes = [JSON]()
     var prepared = [String: (song: DeviceSong, movie: Bool)]()
     var inspected = false
+
+    func sceneSongs(_ files: DevicePackFiles) throws -> [SceneSong] {
+        let fields = try sceneFields(files.read("mod_pv_field.txt"))
+        var songs = [SceneSong]()
+        for entry in rows where try entry["status"].text == "ok" {
+            let id = try entry["id"].text
+            guard let (song, movie) = prepared[id] else { continue }
+            let original = song.item.pv, slot = try entry["slot"].integer
+            let old = try pvName(original), new = try pvName(slot)
+            let charts = song.charts.map { ($0.source, $0.name.replacing(old, with: new, maxReplacements: 1)) }
+            songs.append(SceneSong(id: id, original: original, slot: slot, rows: song.item.song, dropped: song.dropped,
+                                   field: fields[original, default: [:]], movie: movie, movieOnly: song.movieOnly,
+                                   charts: charts))
+        }
+        return songs
+    }
+
+    private func sceneFields(_ bytes: Data) throws -> [Int: SongFields] {
+        guard let text = String(data: bytes.withoutBOM, encoding: .utf8) else {
+            throw ModKitError("invalid UTF-8 properties")
+        }
+        var fields = [Int: SongFields]()
+        for line in text.split(whereSeparator: \.isNewline) {
+            if let m = line.wholeMatch(of: #/pv_(\d+)\.([^=]+)=(.*)/#), let id = Int(m.1) {
+                fields[id, default: [:]][String(m.2)] = String(m.3)
+            }
+        }
+        return fields
+    }
 
     var report: JSON {
         var info: [(String,JSON)] = [("id", .string(id))]

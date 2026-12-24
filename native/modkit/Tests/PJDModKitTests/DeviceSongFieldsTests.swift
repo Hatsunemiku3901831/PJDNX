@@ -11,6 +11,7 @@ struct DeviceSongFieldsTests {
     }
 
     @Test func importsSceneSongAsCover() throws {
+        try fixture.addSceneFacts()
         let folder = try fixture.pack("scene", charts: [1], fields: [
             "field.0.stage=STAGE_1", "motion.0=DANCE", "bpm=128", "songinfo.music=乙",
         ])
