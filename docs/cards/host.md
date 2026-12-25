@@ -58,7 +58,7 @@
 **Apple 套件与真机**
 
 - 规则：早期套件和 `private/unpacked/apple-nxnative` 只对应原版与双曲实验，两套上游源码都不得直接当作当前 144 首宿主。[MACOS](../../PROJECT/workspace/MACOS.md)
-- 规则：原版、双曲、EDAN 三个目标的应用内只挂载固定内容，不导入 PC 文件。“歌姬计划”另挂设备端合成的资源层、衣装层、场景层和歌曲层，来源只有用户在设备上导入的包，启动时核对每层的清单摘要和文件大小，有一层不通过就四层都不挂，只用固定内容。目录由 `PJD_DEVICE_RESOURCES`、`PJD_DEVICE_COSTUMES`、`PJD_DEVICE_SCENES`、`PJD_DEVICE_LAYER` 传给宿主，Mac 上用 `mac_run run --diva` 的 `--resources`、`--costumes`、`--scenes`、`--layer` 挂。Xcode 资源阶段在签名前拷贝 MOD。各目标用不同 bundle ID 后缀和独立容器，同一版用同一前缀，两版的前缀不同，不覆盖其他版本的安装或用户存档。[APPLE](../../PROJECT/host/history/APPLE.md)
+- 规则：原版、双曲、EDAN 三个目标的应用内只挂载固定内容，不导入 PC 文件。“歌姬计划”另挂设备端合成的资源层、衣装层、场景层和歌曲层，来源只有用户在设备上导入的包，启动时核对每层的清单摘要和文件大小，有一层不通过就四层都不挂，只用固定内容。目录由 `PJD_DEVICE_RESOURCES`、`PJD_DEVICE_COSTUMES`、`PJD_DEVICE_SCENES`、`PJD_DEVICE_LAYER` 传给宿主，Mac 上用 `.venv/bin/python -B -m pjdios.mac_run build` 编宿主，用 `.venv/bin/python -B -m pjdios.mac_run run --home <数据目录> [--seconds 120]` 启动。数据目录怎么摆见规格第 3 节，造一个用 `local/memory/nspimport/sweeps/home.zsh`。Xcode 资源阶段在签名前拷贝 MOD。各目标用不同 bundle ID 后缀和独立容器，同一版用同一前缀，两版的前缀不同，不覆盖其他版本的安装或用户存档。[APPLE](../../PROJECT/host/history/APPLE.md)
 - 开发签名使用自己的团队和与应用标识匹配的描述文件。具体选项见 [Apple 构建](../../PROJECT/host/MAC_IOS.md)。Xcode 直装只计诊断结果。
 - 规则：构建不请求 `increased-memory-limit`，签名核验拒绝带该授权的应用。描述文件可以保留这项能力。这台 iPad 的单进程上限为 5 GiB，启动余量只比 4.81 GB 的切换线高 0.18 GB。若系统下调默认上限，使启动余量低于切换线，游戏内存将改用磁盘文件。这条路径在 DIVA 上尚未经过真机验证。
 - 真机按原版、双曲、整合版的顺序测试。Documents/log.txt 中 PJDIOS open 记录实际读取，PJDIOS: attached 只说明注册了观察点。

@@ -12,16 +12,32 @@ from pjdios.common import MAC_PIN, MODULES, digest, save
 
 class MacRunTests(unittest.TestCase):
     def test_diagnostic_environment(self):
+        values = dict(DM_ROMFS="/game", DM_ROMFS_OVERLAY="/layer", PJD_MANIFEST="fixture")
+        plan = dict(state="ready", message=None, environment=values, mounted=[])
         with patch.dict(os.environ, DM_NETWORK="online", DM_ROMFS_OVERLAY="mods",
-                        DM_SAVE_SYNC="cloud", DM_WINDOW="1", DM_PROGRAM="another"):
-            env = mac_run.environment(Path("/session"), Path("/graphics"))
+                        DM_SAVE_SYNC="cloud", DM_WINDOW="1", DM_PROGRAM="another"), \
+                patch.object(mac_run, "measured_build", return_value=bytes(32)), \
+                patch.object(mac_run, "digest", return_value="object"):
+            env = mac_run.environment(Path("/home"), Path("/run"), plan)
         self.assertEqual(env["DM_NETWORK"], "off")
         self.assertEqual(env["DM_LANG"], "zh-Hans")
-        self.assertTrue({"DM_ROMFS_OVERLAY", "DM_SAVE_SYNC", "DM_WINDOW", "DM_PROGRAM"}.isdisjoint(env))
-        self.assertEqual(env["DM_SAVE"], "/session/save")
-        self.assertEqual(env["DM_TEMP"], "/session/temp")
-        self.assertEqual(env["DM_MSL_DIR"], "/graphics/mac")
-        self.assertEqual(Path(env["DM_AOC_DIR"]), mac_run.RUN / "images/aoc")
+        self.assertTrue({"DM_SAVE_SYNC", "DM_WINDOW", "DM_PROGRAM"}.isdisjoint(env))
+        self.assertEqual(env["DM_SAVE"], "/home/Documents/save")
+        self.assertEqual(env["DM_TEMP"], "/home/Documents/temp")
+        self.assertEqual(env["HOME"], "/run")
+        self.assertEqual(env["DM_MSL_DIR"], str(mac_run.GFX / "mac"))
+        for key, value in values.items():
+            self.assertEqual(env[key], value)
+
+    def test_not_ready_stops(self):
+        runs = Path(self.enterContext(TemporaryDirectory()))
+        plan = dict(state="empty", message="还没有导入游戏。", environment={}, mounted=[])
+        with patch.object(mac_run, "RUNS", runs), patch.object(mac_run, "host_identity", return_value={}), \
+                patch.object(mac_run, "read", return_value={}), patch.object(mac_run.modkit, "call", return_value=plan):
+            with self.assertRaises(SystemExit) as error:
+                mac_run.run(Path("/home"), 120)
+        self.assertEqual(str(error.exception), "empty：还没有导入游戏。")
+        self.assertEqual(list(runs.iterdir()), [])
 
     def test_observers_rejected_before_boot(self):
         arm = Path(self.enterContext(TemporaryDirectory()))
@@ -116,10 +132,3 @@ class MacRunTests(unittest.TestCase):
         self.assertEqual(embed.sections(obj, linked=True), parts)
         obj[offset] ^= 1
         self.assertNotEqual(embed.sections(obj, linked=True), parts)
-
-    def test_saves_are_isolated_by_manifest(self):
-        with patch.object(mac_run, "read", return_value={"manifest": "baseline"}):
-            with self.assertRaisesRegex(ValueError, "different save variant"):
-                mac_run.copy_save("boot-old", "selected", None)
-            with self.assertRaisesRegex(ValueError, "expected boot directory"):
-                mac_run.copy_save("boot-old/../outside", "baseline", None)
