@@ -11,7 +11,7 @@ private struct SceneAsset: Hashable {
     let key: String
 }
 
-func scenePlan(_ packs: [(id: String, title: String, part: JSON)]) throws -> SceneLayerPlan {
+func scenePlan(_ packs: [(id: String, title: String, part: JSON)], official: Set<String>) throws -> SceneLayerPlan {
     let shared = try packs.indices.filter { try !packs[$0].part["songs"].truth }
     var owner = [String: Int](), chosen = [String: Int]()
     var states = [String: (shown: Bool, notes: [String])](), shown = [(String, String)]()
@@ -35,16 +35,16 @@ func scenePlan(_ packs: [(id: String, title: String, part: JSON)]) throws -> Sce
                 continue
             }
             var required = [SceneAsset](), lack = [String](), short = [String]()
-            for need in try song["must"].strings {
+            for need in try song["must"].strings where !official.contains(need) {
                 if let found = try give(need) { required.append(found) } else { lack.append(need) }
             }
             if !lack.isEmpty {
-                let reason = "缺\(missing(lack))，先用别的背景。导入带它的公共包就会变成 3D"
+                let reason = "缺\(missing(lack))，先用别的背景。装上带它的 DLC，或者导入带它的公共包，就会变成 3D"
                 states[name] = (false, [reason] + notes)
                 continue
             }
             var todo = try song["assets"].strings.map { SceneAsset(pack: chosen[$0] ?? i, key: $0) } + required
-            for need in try song["may"].strings {
+            for need in try song["may"].strings where !official.contains(need) {
                 if let found = try give(need) { todo.append(found) } else { short.append(need) }
             }
             var reach = Set<SceneAsset>(), wanted = [String: Int]()

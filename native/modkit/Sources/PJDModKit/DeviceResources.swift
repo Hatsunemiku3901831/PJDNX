@@ -18,13 +18,19 @@ package func convertResources(base: URL, folder: URL, out: URL, taken: JSON, cos
     let (config, roots) = try sources(folder)
     let pack = try DevicePackFiles(folder, config: config, roots: roots)
     let facts = try DeviceFacts(base.appendingPathComponent("files"))
-    let (answer, part) = try convertResources(pack, facts: facts, out: out, taken: taken, costumes: costumes)
+    let doc = try JSON.read(base.appendingPathComponent("base.json").path)
+    let (answer, part) = try convertResources(pack, facts: facts, out: out, taken: taken, costumes: costumes,
+                                              complete: allImagesMounted(doc))
     try part?.save(out.appendingPathComponent("part.json").path)
     return answer
 }
 
+func allImagesMounted(_ doc: JSON) throws -> Bool {
+    try doc["mounts"].items.count == tables["images"].items.count
+}
+
 func convertResources(_ pack: DevicePackFiles, facts: DeviceFacts, out: URL, taken: JSON, costumes: Bool,
-                      step: DeviceStep = { _, _, _, _ in }) throws -> (answer: JSON, part: JSON?) {
+                      complete: Bool, step: DeviceStep = { _, _, _, _ in }) throws -> (answer: JSON, part: JSON?) {
     let groups = Dictionary(facts.groups.values.map { ($0.archive.lowercased(), $0) }, uniquingKeysWith: { _, b in b })
     var output = DeviceOutput(root: out), rows = [JSON](), skipped = [(reason: String, paths: [String])]()
     var models = [(key: String, group: DeviceModelGroup, cuts: [Int])](), old = [Int]()
@@ -48,7 +54,10 @@ func convertResources(_ pack: DevicePackFiles, facts: DeviceFacts, out: URL, tak
             if costumes && key.wholeMatch(of: costumePreview) != nil { return }
             let file = pack.files[key]!
             guard let path = facts.paths[key] else {
-                if !costumes { skip("日版没有这些文件", file.path) }
+                if !costumes {
+                    let reason = complete ? "日版没有这些文件" : "日版没有这些文件，或者带它们的 DLC 还没装。装了以后重新导入这个包"
+                    skip(reason, file.path)
+                }
                 return
             }
             let resource: Resource

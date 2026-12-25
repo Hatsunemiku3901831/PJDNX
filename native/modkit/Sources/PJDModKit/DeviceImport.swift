@@ -236,7 +236,8 @@ extension DeviceLibrary {
         if resources {
             let out = work.appendingPathComponent("resources")
             let (answer, part) = try convertResources(files, facts: facts, out: out, taken: .array(textures),
-                                                      costumes: files.costumes, step: step)
+                                                      costumes: files.costumes, complete: allImagesMounted(base.doc),
+                                                      step: step)
             pack.resources = try answer["resources"].items
             pack.skipped = try answer["skipped"].items
             pack.notes += try answer["notes"].items

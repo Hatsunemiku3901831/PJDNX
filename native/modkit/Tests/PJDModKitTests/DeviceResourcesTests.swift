@@ -56,7 +56,8 @@ struct DeviceResourcesTests {
         let base = facts(paths, archives: archives,
                          sprites: ["spr_a.bin": ["A"], "spr_b.bin": ["D", "B", "E"]])
         var steps = [[Int]]()
-        let result = try convertResources(pack, facts: base, out: out, taken: .array([]), costumes: false) {
+        let result = try convertResources(pack, facts: base, out: out, taken: .array([]), costumes: false,
+                                          complete: true) {
             _, done, total, _ in steps.append([done, total])
         }
         let expected: [(String, [String])] = [
@@ -81,11 +82,22 @@ struct DeviceResourcesTests {
         #expect(steps.last == [15, 15])
     }
 
+    @Test func missingFileWithIncompleteDLC() throws {
+        let f = try DeviceFixture()
+        let folder = try f.folder("light")
+        try f.addFiles(["light_param/c.txt"], to: folder)
+        let answer = try convertResources(base: f.root.appendingPathComponent("Base"), folder: folder,
+                                          out: f.root.appendingPathComponent("out"), taken: .array([]), costumes: false)
+        let skipped = try #require(answer["skipped"].items.first)
+        #expect(try skipped["reason"].text == "日版没有这些文件，或者带它们的 DLC 还没装。装了以后重新导入这个包")
+    }
+
     @Test func writesJPSpelling() throws {
         defer { try? FileManager.default.removeItem(at: root) }
         try Data([1, 2]).writeFile(root.appendingPathComponent("rom/Light_Param/B.TXT"))
         let base = facts(["light_param/b.txt"])
-        let result = try convertResources(pack, facts: base, out: out, taken: .array([]), costumes: false)
+        let result = try convertResources(pack, facts: base, out: out, taken: .array([]), costumes: false,
+                                          complete: true)
         #expect(try inventory(out.path) == ["files/light_param/b.txt"])
         #expect(try result.answer["resources"].items.map { try $0["path"].text } == ["light_param/b.txt"])
         #expect(try read("light_param/b.txt") == Data([1, 2]))
@@ -95,7 +107,7 @@ struct DeviceResourcesTests {
         defer { try? FileManager.default.removeItem(at: root) }
         try archive("2d/spr_a.farc", [("SPR_A.BIN", atlas)])
         let base = facts(["2d/spr_a.farc"], sprites: ["spr_a.bin": ["A", "B"]])
-        _ = try convertResources(pack, facts: base, out: out, taken: .array([]), costumes: false)
+        _ = try convertResources(pack, facts: base, out: out, taken: .array([]), costumes: false, complete: true)
         let sprites = try DeviceSprites(DeviceArchive(read("2d/spr_a.farc")).member("spr_a.bin"))
         #expect(sprites.names == ["A", "B"])
         #expect(sprites.textures == ["T2", "T1"])
@@ -107,7 +119,7 @@ struct DeviceResourcesTests {
         defer { try? FileManager.default.removeItem(at: root) }
         try archive("2d/spr_a.farc", [("spr_a.bin", atlas)], compressed: false)
         let base = facts(["2d/spr_a.farc"], sprites: ["spr_a.bin": ["B", "C", "A"]])
-        _ = try convertResources(pack, facts: base, out: out, taken: .array([]), costumes: false)
+        _ = try convertResources(pack, facts: base, out: out, taken: .array([]), costumes: false, complete: true)
         #expect(try read("2d/spr_a.farc") == pack.read("2d/spr_a.farc"))
     }
 
@@ -118,7 +130,7 @@ struct DeviceResourcesTests {
         try archive("objset/a.farc", [("a_tex.bin", textures), ("a_obj.bin", object)])
         let taken = JSON.array([.array([.int(90000), .int(90002)])])
         let base = facts(["objset/A.farc"])
-        let result = try convertResources(pack, facts: base, out: out, taken: taken, costumes: false)
+        let result = try convertResources(pack, facts: base, out: out, taken: taken, costumes: false, complete: true)
         let model = try DeviceModel(DeviceArchive(read("objset/A.farc")).member("A_OBJ.bin"))
         #expect(model.textures == [12, 90002])
         let part = try #require(result.part)
@@ -133,7 +145,8 @@ struct DeviceResourcesTests {
         try archive("sound/c.farc", members)
         let archives = ["sound/a.farc": ["A", "B"], "sound/b.farc": ["A"], "sound/c.farc": ["C", "D", "E", "F", "G"]]
         let base = facts(["sound/a.farc", "sound/b.farc", "sound/c.farc"], archives: archives)
-        let result = try convertResources(pack, facts: base, out: out, taken: .array([]), costumes: false)
+        let result = try convertResources(pack, facts: base, out: out, taken: .array([]), costumes: false,
+                                          complete: true)
         let plain = try DeviceArchive(read("sound/a.farc"))
         #expect(plain.kind == "FArc")
         #expect(plain.names == ["B", "A"])
@@ -151,7 +164,7 @@ struct DeviceResourcesTests {
             try Data([1]).writeFile(folder.appendingPathComponent("rom/light_param/\(name).txt"))
             let input = try DevicePackFiles(folder, config: [:], roots: [folder])
             let result = try convertResources(input, facts: base, out: folder.appendingPathComponent("out"),
-                                              taken: .array([]), costumes: false)
+                                              taken: .array([]), costumes: false, complete: true)
             #expect(try result.answer["notes"].strings == notes)
         }
     }
@@ -161,7 +174,8 @@ struct DeviceResourcesTests {
         try Data([1]).writeFile(root.appendingPathComponent("rom/unknown.bin"))
         try Data([2]).writeFile(root.appendingPathComponent("rom/2d/spr_sel_md001cmn.farc"))
         let base = facts(["2d/spr_sel_md001cmn.farc"])
-        let result = try convertResources(pack, facts: base, out: out, taken: .array([]), costumes: true)
+        let result = try convertResources(pack, facts: base, out: out, taken: .array([]), costumes: true,
+                                          complete: true)
         #expect(try result.answer["resources"].items.isEmpty)
         #expect(try result.answer["skipped"].items.isEmpty)
         #expect(result.part == nil)

@@ -1,9 +1,14 @@
 import Foundation
 
+private final class SceneCache {
+    var official: Set<String>?
+}
+
 public struct DeviceLibrary {
     let root: URL
     let base: DeviceBase
     let catalog: DeviceCatalog
+    private let sceneCache = SceneCache()
 }
 
 extension DeviceLibrary {
@@ -182,10 +187,18 @@ extension DeviceLibrary {
             parts[id] = ["id": .string(id), "part": part]
         }
         let ordered = shared + tracks.sorted { $0.id.utf8.lexicographicallyPrecedes($1.id.utf8) }
-        let plan = try scenePlan(ordered)
+        if !ordered.isEmpty, sceneCache.official == nil {
+            let facts = try SceneFacts(base.files, DeviceFacts(base.files))
+            sceneCache.official = Set(facts.names.flatMap { kind, names in names.map(kind.dependency) })
+        }
+        let plan = try scenePlan(ordered, official: sceneCache.official ?? [])
         if plan.songs.isEmpty { return (plan, []) }
         let used = Set(plan.keys.map(\.pack) + plan.songs.map(\.pack))
-        var choices: [JSON] = try [["songs": .string(fingerprint(.array(songs)))]]
+        let signature = try fingerprint([
+            "songs": .array(plan.songs.map { .strings([$0.pack, $0.song]) }),
+            "keys": .array(plan.keys.map { .strings([$0.pack, $0.key]) }),
+        ])
+        var choices: [JSON] = try [["songs": .string(fingerprint(.array(songs))), "plan": .string(signature)]]
         for pack in ordered where used.contains(pack.id) { choices.append(parts[pack.id]!) }
         return (plan, choices)
     }

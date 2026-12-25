@@ -94,6 +94,12 @@ private func sceneEffect(_ name: String) -> String {
     return "AET_GAM_EFF000X" + m.1
 }
 
+extension SceneKind {
+    func dependency(_ name: String) -> String {
+        rawValue + ":" + (self == .aet ? sceneEffect(name) : name)
+    }
+}
+
 private func sceneSheet(_ file: String) -> String {
     let lower = file.lowercased()
     return "2d/" + (lower.hasSuffix(".bin") ? String(lower.dropLast(4)) : lower) + ".farc"
@@ -440,10 +446,8 @@ private extension SceneConversion {
                 plan.roots.insert(key)
                 return key.kind == .motion ? name : code(name)
             }
-            if !facts.names[kind]!.contains(name) {
-                let missing = kind.rawValue + ":" + (kind == .aet ? sceneEffect(name) : name)
-                if required { plan.must.insert(missing) } else { plan.may.insert(missing) }
-            }
+            let need = kind.dependency(name)
+            if required { plan.must.insert(need) } else { plan.may.insert(need) }
             return name
         }
         func value(_ key: String, _ v: String) -> String? {

@@ -628,6 +628,31 @@ struct DeviceLibraryTests {
         #expect(try library.list()["pv"][id]["notes"].strings.isEmpty)
     }
 
+    @Test func sceneFollowsDLC() throws {
+        try f.addSceneFacts(stages: ["STGB"])
+        let folder = try f.pack("music", charts: [1], fields: ["field.0.stage=STGB"])
+        let id = try receive(folder)["packs"].items[0]["songs"].items[0]["id"].text
+        let current = f.mods.appendingPathComponent("current").path
+        #expect(try f.library.list()["pv"][id]["shown"].text == "3d")
+        try f.library.apply(mounted: [])
+
+        try f.addSceneFacts()
+        let bare = DeviceLibrary(root: f.mods, base: f.library.base, catalog: f.library.catalog)
+        let list = try bare.list()
+        #expect(try list["pending"].boolean)
+        #expect(try list["pv"][id]["shown"].text == "cover")
+        try bare.apply(mounted: [])
+        #expect(try JSON.read(current).get("scenes") == nil)
+
+        try f.addSceneFacts(stages: ["STGB"])
+        let full = DeviceLibrary(root: f.mods, base: f.library.base, catalog: f.library.catalog)
+        #expect(try full.list()["pv"][id]["shown"].text == "3d")
+        try full.apply(mounted: [])
+        #expect(try JSON.read(current)["scenes"]["layer"].text == "2")
+        try full.apply(mounted: [])
+        #expect(try JSON.read(current)["scenes"]["layer"].text == "2")
+    }
+
     @Test func sceneFollowsCostume() throws {
         try f.addSceneFacts()
         let path = f.library.base.files.appendingPathComponent("scenes.json").path

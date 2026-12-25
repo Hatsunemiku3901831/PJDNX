@@ -3,10 +3,10 @@ import Testing
 @testable import PJDModKit
 
 extension DeviceFixture {
-    func addSceneFacts(empty: JSON = [:]) throws {
+    func addSceneFacts(empty: JSON = [:], stages: [String] = []) throws {
         let scenes: JSON = [
             "format": .string("pjdios-device-scenes/1"), "bones": .array([]), "empty": empty,
-            "stages": .array([]), "motions": .array([]), "auth3d": .array([]), "aets": .array([]),
+            "stages": .strings(stages), "motions": .array([]), "auth3d": .array([]), "aets": .array([]),
             "items": .array([]), "backs": .array([]),
         ]
         try scenes.save(library.base.files.appendingPathComponent("scenes.json").path)
@@ -37,6 +37,26 @@ struct DeviceScenesTests {
             try writeArchive([("mot_\(name).bin", [Data([1])])],
                              to: rom.appendingPathComponent("rob/mot_\(name).farc"), compressed: true)
         }
+    }
+
+    @Test func recordsAllExternalStages() throws {
+        try f.addSceneFacts(stages: ["STGB"])
+        let rom = folder.appendingPathComponent("rom")
+        let fields = "pv_101.field.0.stage=STGA\npv_101.field.1.stage=STGB\npv_101.field.2.stage=STGC\n"
+        try Data(fields.utf8).write(to: rom.appendingPathComponent("mod_pv_field.txt"))
+        let set = ObjectSet(id: 1, name: "A", object: "obj", texture: "tex", archive: "a.farc")
+        try ObjectDB([set], []).serialized().writeFile(rom.appendingPathComponent("objset/mod_obj_db.bin"))
+        try writeArchive([("obj", [modelData([], textures: [])]), ("tex", [textureSet([])])],
+                         to: rom.appendingPathComponent("objset/a.farc"), compressed: true)
+        var raw = [Int32](repeating: 0, count: 28)
+        raw[2] = 1
+        let stage = StageRow(name: "STGA", auth: "A", collision: nil, raw: raw, effects: Data(count: 96),
+                             reflect: Data(), refract: Data(), uids: [])
+        try stageTable([stage]).writeFile(rom.appendingPathComponent("mod_stage_data.bin"))
+        let answer = try f.library.importSource(folder, available: .max, media: f.media, imported: imported)
+        let pack = try #require(answer["packs"].items.first), song = try #require(pack["songs"].items.first)
+        let part = try f.mods.appendingPathComponent("ready/scenes/\(pack["id"].text)/part.json")
+        #expect(try JSON.read(part.path)["songs"][song["id"].text]["must"].strings == ["stage:STGB", "stage:STGC"])
     }
 
     @Test func brokenMotionKeepsSong() throws {
