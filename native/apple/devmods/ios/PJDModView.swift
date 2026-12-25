@@ -187,14 +187,18 @@ private struct ImportView: View {
     var body: some View {
         List {
             if manager.importing {
-                VStack(alignment: .leading, spacing: 12) {
-                    Text(manager.source).font(.headline)
-                    if let step = manager.step {
-                        Text(step.title).monospacedDigit()
-                        Text(step.subtitle).monospacedDigit().foregroundStyle(.secondary)
+                Section {
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text(manager.source).font(.headline)
+                        if let step = manager.step {
+                            Text(step.title).monospacedDigit()
+                            Text(step.subtitle).monospacedDigit().foregroundStyle(.secondary)
+                        }
                     }
+                    .padding(.vertical, 8)
+                } footer: {
+                    Text(PJDLongTask.allowed ? DeviceText.leave : DeviceText.stay)
                 }
-                .padding(.vertical, 8)
             } else {
                 ForEach(manager.results.indices, id: \.self) { index in
                     let row = manager.results[index]

@@ -112,6 +112,8 @@ struct DeviceTextTests {
 
     @Test func importProgress() {
         #expect(DeviceText.importing == "正在导入")
+        #expect(DeviceText.leave == "可以切到别的应用或者锁屏，进度在屏幕上方看得到。别在后台把这个应用划掉。")
+        #expect(DeviceText.stay == "请留在这个页面，屏幕不会自己锁。切走就会停，回来接着导。")
         #expect(DeviceText.source("歌集.zip", index: 2, count: 5) == "歌集.zip（第 2 个，共 5 个）")
         let unpack = DeviceText.progress("解包", done: 2, total: 3, written: 5_242_880, seconds: 2)
         #expect(unpack.title == "解包 66%")

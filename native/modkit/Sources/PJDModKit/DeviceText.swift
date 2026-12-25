@@ -29,6 +29,8 @@ public enum DeviceText {
     public static let apply = "应用更改"
     public static let unchanged = "没有未应用的更改"
     public static let importing = "正在导入"
+    public static let leave = "可以切到别的应用或者锁屏，进度在屏幕上方看得到。别在后台把这个应用划掉。"
+    public static let stay = "请留在这个页面，屏幕不会自己锁。切走就会停，回来接着导。"
     public static let results = "导入结果"
 
     public static func empty(_ app: String) -> String {

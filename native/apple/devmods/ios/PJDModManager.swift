@@ -1,4 +1,3 @@
-import BackgroundTasks
 import PJDModKit
 import SwiftUI
 import UIKit
@@ -7,8 +6,6 @@ private var focusGame: (@convention(c) (Int32) -> Void)!
 private var quitGame: (@convention(c) () -> Void)!
 private var controller: UIHostingController<PJDModView>?
 private var awaitingScene = false
-private let taskID = Bundle.main.bundleIdentifier! + ".modimport"
-private let importTitle = "导入 MOD"
 
 @_cdecl("pjd_devmods_hooks")
 public func pjdDevModsHooks(_ focus: @escaping @convention(c) (Int32) -> Void,
@@ -26,13 +23,7 @@ public func pjdDevModsLaunch() {
     center.addObserver(forName: UIScene.didActivateNotification, object: nil, queue: .main) { _ in
         if awaitingScene { pendingChanged() }
     }
-    BGTaskScheduler.shared.register(forTaskWithIdentifier: taskID, using: .main) { task in
-        if let manager = controller?.rootView.manager, manager.importing {
-            manager.attach(task as! BGContinuedProcessingTask)
-        } else {
-            task.setTaskCompleted(success: true)
-        }
-    }
+    PJDLongTask.register()
 }
 
 @_cdecl("pjd_devmods_showing")
@@ -75,9 +66,7 @@ func pjdShowMods() {
 final class PJDModManager: ObservableObject {
     private let library: DeviceLibrary
     private let queue = DispatchQueue(label: "pjd.devmods.library")
-    private var background: BGContinuedProcessingTask?
-    private var cancellation: Progress?
-    private var songProgress: (Int64, Int64)?
+    private var task: PJDLongTask?
     @Published var page: DeviceManagement
     @Published var pending = pjdPending()
     @Published var showingImport = false
@@ -147,6 +136,7 @@ final class PJDModManager: ObservableObject {
     }
 
     func apply() {
+        let task = PJDLongTask(title: "应用更改", background: false)
         applying = true
         queue.async {
             let failure: String?
@@ -158,6 +148,7 @@ final class PJDModManager: ObservableObject {
             }
             pjdLogMemory("modapply")
             DispatchQueue.main.async {
+                task.finish(success: true)
                 self.applying = false
                 if let failure {
                     self.applyError = failure
@@ -170,8 +161,9 @@ final class PJDModManager: ObservableObject {
     }
 
     func importAll() {
-        let items = pending, flag = Progress(totalUnitCount: 0)
-        cancellation = flag
+        let task = PJDLongTask(title: "导入 MOD")
+        self.task = task
+        let items = pending, flag = task.flag
         results = []
         importing = true
         beginSource(items[0], index: 1, count: items.count)
@@ -195,32 +187,23 @@ final class PJDModManager: ObservableObject {
                 }
             }
             DispatchQueue.main.async { [rows, cancelled] in
-                self.background?.setTaskCompleted(success: !cancelled)
-                self.background = nil
-                self.cancellation = nil
+                task.finish(success: !cancelled)
+                self.task = nil
                 self.results = rows
                 self.importing = false
                 self.rescan()
                 self.page = try! self.library.management()
             }
         }
-        let request = BGContinuedProcessingTaskRequest(identifier: taskID, title: importTitle, subtitle: "准备中")
-        request.strategy = .fail
-        do {
-            try BGTaskScheduler.shared.submit(request)
-        } catch {
-            fputs("PJDIOS: import without background task: \(error.localizedDescription)\n", stderr)
-        }
     }
 
     func cancel() {
-        cancellation?.cancel()
+        task?.flag.cancel()
     }
 
     private func beginSource(_ item: DevicePending, index: Int, count: Int) {
         source = DeviceText.source(item.name, index: index, count: count)
         step = nil
-        songProgress = nil
     }
 
     private func receive(_ item: DevicePending, inbox: DeviceInbox, flag: Progress) -> DeviceImportReport {
@@ -240,24 +223,8 @@ final class PJDModManager: ObservableObject {
                                            seconds: ProcessInfo.processInfo.systemUptime - start)
             DispatchQueue.main.async {
                 self.step = line
-                self.songProgress = stage == "解包" ? nil : (Int64(done), Int64(total))
-                self.updateBackground(line)
+                self.task?.update(line.title, stage == "解包" ? nil : (done, total))
             }
         }, cancelled: { flag.isCancelled })
-    }
-
-    func attach(_ task: BGContinuedProcessingTask) {
-        background = task
-        let flag = cancellation!
-        task.expirationHandler = { flag.cancel() }
-        if let step { updateBackground(step) }
-    }
-
-    private func updateBackground(_ line: DeviceLine) {
-        if let (done, total) = songProgress {
-            background?.progress.totalUnitCount = total
-            background?.progress.completedUnitCount = done
-        }
-        background?.updateTitle(importTitle, subtitle: line.title)
     }
 }
