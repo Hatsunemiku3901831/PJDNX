@@ -8,7 +8,7 @@ protocol GameBytes {
 
 extension GameBytes {
     func bytes(_ at: Int, _ count: Int) throws -> Data {
-        try require(at >= 0 && count >= 0 && at <= size - count, GameText.damaged)
+        try require(at >= 0 && count >= 0 && count <= 1 << 28 && at <= size - count, GameText.damaged)
         var out = Data(count: count)
         try out.withUnsafeMutableBytes { try read(at, into: $0) }
         return out
@@ -95,10 +95,10 @@ private func partition(_ file: GameBytes, at: Int, hfs: Bool = false)
     guard try head.part(0, 4).elementsEqual((hfs ? "HFS0" : "PFS0").utf8) else { return nil }
     let stride = hfs ? 64 : 24, count = try head.word(4)
     let table = try file.bytes(at + 16, count * stride + head.word(8)), data = at + 16 + table.count
-    let rows = try (0..<count).map {
+    guard let rows = try? (0..<count).map({
         try (table.text(count * stride + table.word($0 * stride + 16)),
              data + table.long($0 * stride), table.long($0 * stride + 8))
-    }
+    }) else { throw ModKitError(GameText.damaged) }
     let end = rows.map { $0.1 + $0.2 }.max() ?? 0
     try require(end <= file.size, GameText.cut(end, file.size))
     return rows
