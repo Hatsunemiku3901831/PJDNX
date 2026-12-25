@@ -233,3 +233,4 @@ test_registry.RegistryTests.test_locked_combinations	N	K4	keep	-
 test_device_names.DeviceNamesTests.test_names	N	K4	keep	-
 test_device_layer.DeviceLayerTests.test_layers	N	K5	keep	-
 test_device_layer.DeviceLayerTests.test_boot	N	K5	keep	-
+test_registry.RegistryTests.test_motion_step_only_with_whole_ticks	N	editspeed	keep	-

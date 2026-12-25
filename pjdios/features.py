@@ -143,7 +143,7 @@ class Registry:
         spans, cuts, observers = [], [], []
         used = set()
         for kind in ("cuts", "observers"):
-            for key, rows in self.invoke(kind, main_text, {"role": "main"}):
+            for key, rows in self.invoke(kind, main_text, {"role": "main", "settings": self.settings}):
                 doc = self.active[key]
                 for row in rows:
                     offset, a, b, reason = row

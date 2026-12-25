@@ -4,7 +4,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from pjdios import features, mac_arm
-from pjdios.common import TITLE, VERSION, save
+from pjdios.common import TITLE, VERSION, hook_rows, save
 
 
 class RegistryTests(unittest.TestCase):
@@ -118,12 +118,28 @@ def check(app, ctx):
         with self.assertRaisesRegex(ValueError, "device true"):
             features.discover(self.root)
 
+    def test_motion_step_only_with_whole_ticks(self):
+        docs = {key: features.AVAILABLE[key] for key in ("high-frame-rate", "motion-step")}
+        frame = {"vsync": True, "framerate": 60}
+        enabled = {"high-frame-rate": frame, "motion-step": {}}
+        self.assertEqual(features.Registry(docs, enabled, 12).arm(b""), ([], []))
+
+        frame["framerate"] = 120
+        registry = features.Registry(docs, enabled, 12)
+        rows = hook_rows("cut", "motion-step")
+        self.assertEqual(len(rows), 3)
+        text = bytearray(max(at for at, *_ in rows) + 4)
+        for at, before, *_ in rows:
+            text[at:at + 4] = bytes.fromhex(before)
+        cuts = registry.arm(text)[1]
+        self.assertEqual(cuts[-3:], [(at, before, "00102e1e", why) for at, before, _, why in rows])
+
     def test_locked_combinations(self):
         self.assertEqual(mac_arm.destination(features.DEVICE), mac_arm.DEVICE)
         for registry, key in (
-            (features.REGISTRIES[12], "745152dbf49d92003bde5af8485df027fc0176905d17e298951256851f961bc8"),
-            (features.REGISTRIES[13], "bc7983feb146771d717393e413e9c145ef5ea4c9957980215300a5a98c62d11a"),
-            (features.DEVICE, "b1c09996712d0db8e7fc2aa1e17af732409757f9ee1b0d433ba1da514493d374"),
+            (features.REGISTRIES[12], "0b88ac2adb060ea2f17bd35579642c199760d89921d8482348eba03e6a03e182"),
+            (features.REGISTRIES[13], "b75028c02baf2660107c4113b87fd435460cae8bfac51509b431e3fe7add4e20"),
+            (features.DEVICE, "134a65d13d2b1ccffc3294e7052d6182cd0dff5268c25b5c05b1a7cf1ef3f26c"),
         ):
             self.assertEqual(registry.fingerprint(), key)
             mac_arm.expected(registry)

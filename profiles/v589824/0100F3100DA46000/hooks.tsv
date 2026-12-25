@@ -4,6 +4,9 @@ cut	edit-motion-stop	0x1888e0	74b60e94	1f2003d5	JP: do not force an edit motion 
 cut	high-frame-rate	0x2010a4		1c000014600e40bd611240bd68624039c8000034628e432d4218231e03102e1e4248231e0008221e623241bd0004021f0800381e0101221e0038211e601200bd681600b9ae000014	JP: accumulate whole logic ticks from the current fractional frame
 cut	high-frame-rate	0x201360		0190241e0158211e680a40391f2003d5	JP: min(elapsed * 60, 10) without rounding subframes up to one
 cut	high-frame-rate	0x201384		e800003548ffff17	JP: preserve paused tick state, otherwise accumulate before tasks
+cut	motion-step	0x424320	2076f797	00102e1e	JP: whole-tick motion advances one full frame per tick
+cut	motion-step	0x424354	1376f797	00102e1e	JP: whole-tick motion advances one full frame per tick
+cut	motion-step	0x4243f0	ec75f797	00102e1e	JP: whole-tick motion advances one full frame per tick
 cut	wide-sprites	0x1dd124	08344079012d0012	081840b9016d0f53	AET: read full info and extract set 15..27
 cut	wide-sprites	0x614e1c	0a410a2a	0a3d0a2a	TXP: cache key uses set << 15
 cut	wide-sprites	0x6150d4	283c0012	28380012	sprite: texture local mask

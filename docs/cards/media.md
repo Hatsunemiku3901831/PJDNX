@@ -49,6 +49,11 @@
 - 〔静态观察〕F 2nd 搬来的编辑动作有些该停在末帧，引擎却一律设成循环。设备版改一条指令（[edit-motion-stop](../../features/edit-motion-stop)），导入时再清掉动作自己的循环字。手头没有用到这类动作的歌，真的效果没有看过。
 - 〔运行验证〕代价，仅 Mac：1080p60 的 VP9 软解，进程 CPU 56%，静态封面是 36%；四层一起挂，连放五首 3D 再放官方最重的 733，进程峰值 1915 MB。
 
+**3D PV 的动作速度**
+
+- 〔静态观察〕高刷插件让动作任务每秒跑 60 个整步，又把帧步长改成 0.5，动作推进还乘着它，120 Hz 下人物动作就慢了一半。官方曲和导入的歌、三种应用都这样。[motion-step](../../features/motion-step) 跟着高刷启用，把倒数、正放、倒放三处的帧步长换成 1，高刷设成 60 Hz 时它自己不改。[MAC_ARM](../../PROJECT/host/MAC_ARM.md)
+- 〔运行验证〕2026-12-25，仅 Mac、1.0.9、120 Hz。《ACUTE》0 号角色在第 4–44 秒最多落后歌曲 1 帧，修以前是 222 帧；《ワールドイズマイン》放一分钟，三种应用都落后不到 2 帧，修以前舞才跳到半分钟的位置；导入的 Edit PV《La Gata Bajo La Lluvia》第 126 秒起的动作每轮 7.1 秒，修以前 14 秒。动作互相过渡、暂停、重开、60 Hz 显示和掉帧也核对过；单帧卡过 1/6 秒时超出的部分不补，这是游戏原有的上限。两版改写后的函数与原版 60 Hz 时逐位相同（各 6000 种随机状态，正放、倒放、倒数和各种循环都在内）。1.0.8 没有实跑；倒着放的动作官方歌没有用到，画面没看过。
+
 **场景与背景替换（Mac 打包）**
 
 - 〔静态观察〕筛查结果：34 曲 100 个活跃槽，12 个原谱流异常，88 个可完整分帧；72 份通过受保护字节、时间及 TARGET 连续性比对，其中 36 份进入电影子集实验范围。按整首依赖再筛，剩 1216、1228、1245、1556、1201、1204 六首共 20 份、19183 条 TARGET。[SCENE](../../PROJECT/media/history/SCENE.md)
@@ -68,7 +73,7 @@
 
 - [ ] 设备端的影片和 3D PV 在 iPad 上还没看过：掉帧、内存、发热、导入时间。
 - [ ] Mac 打包的组合换成原 PV：做法设备端已有，Eden 的原件不在本机，要不要做等用户定。（M6）
-- [ ] 编辑动作（谱面用 27、77、91 号指令播的）在 120 Hz 下慢一半：同一个动作 60 Hz 放 7 秒，120 Hz 放 14 秒，Mac 宿主上量的。是高帧率带来的，官方的编辑曲应当也一样（推测）。要不要修等用户定。
+- [ ] iPad 上核对 120 Hz 下《ワールドイズマイン》和《ACUTE》的舞蹈是否跟得上歌曲。
 - [ ] 完整 Steam 曲包未随迁：432 帧封面回查和 F 2nd 独立检查需要的 Steam 原件不在本机。（M2）
 - [ ] 双曲对照 PV 900/901（源 1369、1272）：iOS 播放器对静态 MP4 的支持，静态 DSC tick/秒与实际游戏时序、判定同步，封面与小图显示。（M4）
 - [ ] 144 首的纹理上传、图集命中与渲染，格式 6 在目标运行端的识别和 LOGO 坐标语义。（M5）
@@ -82,7 +87,7 @@
 
 | 类别 | 路径 |
 | --- | --- |
-| 构建与扩展 | [wide-sprites](../../features/wide-sprites) · [zh-hans](../../features/zh-hans) · [edit-motion-stop](../../features/edit-motion-stop) |
+| 构建与扩展 | [wide-sprites](../../features/wide-sprites) · [zh-hans](../../features/zh-hans) · [edit-motion-stop](../../features/edit-motion-stop) · [motion-step](../../features/motion-step) |
 | 原生字体 | [features/zh-hans/native](../../features/zh-hans/native) |
 | 代码 | [cn_art.py](../../pjdios/cn_art.py) · [cn_font.py](../../pjdios/cn_font.py) · [media.py](../../pjdios/media.py) · [cover.py](../../pjdios/cover.py) · [static_movie.py](../../pjdios/static_movie.py) · [jacket_check.py](../../pjdios/jacket_check.py) · [backdrop.py](../../pjdios/backdrop.py) · [scene_probe.py](../../pjdios/scene_probe.py) · [scene_export.py](../../pjdios/scene_export.py) · [xpack.py](../../pjdios/xpack.py) · [f2nd.py](../../pjdios/f2nd.py) |
 | 测试 | [test_media.py](../../tests/test_media.py) · [test_jackets.py](../../tests/test_jackets.py) · [test_scene_probe.py](../../tests/test_scene_probe.py) · [test_scene_export.py](../../tests/test_scene_export.py) · [test_xpack.py](../../tests/test_xpack.py) · [test_f2nd.py](../../tests/test_f2nd.py) |
