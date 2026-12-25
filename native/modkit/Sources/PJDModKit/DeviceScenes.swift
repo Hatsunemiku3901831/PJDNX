@@ -1,6 +1,7 @@
 import Foundation
 
 func isPublic(_ pack: DevicePackFiles) throws -> Bool {
+    if pack.costumes { return false }
     for path in ["mod_stage_data.bin", "rob/mod_mot_db.farc", "mod_hand_item_data.txt"] {
         if pack.files[path] != nil { return true }
     }
@@ -805,14 +806,16 @@ private struct SceneManifest {
     }
 
     func save(_ out: URL) throws -> (part: JSON, rows: JSON, counts: [(SceneKind, Int)]) {
+        let data: JSON = [
+            "assets": .object(table.map { ($0.key, $0.value) }), "songs": .object(rows.map { ($0.key, $0.value) }),
+            "textures": .fields(textures),
+        ]
+        // The library compares packs by part.json, so a change that only touches the rows must show here.
         let part: JSON = [
             "format": .string("pjdios-device-scenes-part/1"), "numbers": .object(numbers.map { ($0.key, $0.value) }),
             "assets": .object(assets.map { ($0.key, $0.value) }), "names": .fields(names),
             "songs": .object(songs.map { ($0.key, $0.value) }), "files": .object(files.map { ($0.key, $0.value) }),
-        ]
-        let data: JSON = [
-            "assets": .object(table.map { ($0.key, $0.value) }), "songs": .object(rows.map { ($0.key, $0.value) }),
-            "textures": .fields(textures),
+            "rows": .string(sha256(try data.stored)),
         ]
         try part.save(out.appendingPathComponent("part.json").path)
         try data.save(out.appendingPathComponent("rows.json").path)

@@ -7,7 +7,7 @@ func packNotes(_ folder: URL, _ config: JSON) throws -> [String] {
     var notes = try dllNames(folder, config)
         .map { ($0.replacing("\\", with: "/") as NSString).lastPathComponent }
         .sorted { $0.utf8.lexicographicallyPrecedes($1.utf8) }
-        .filter { seen.insert($0.lowercased()).inserted }
+        .filter { !$0.isEmpty && seen.insert($0.lowercased()).inserted }
         .map { name in
             switch name.lowercased() {
             case "editeffect.dll", "editmot.dll", "opdplus.dll", "opdplaygen.dll",
@@ -44,7 +44,7 @@ struct DeviceSong {
             let accepted = key != "pre_play_script" && (try? resource(key, value, name, name, "") ?? "") != nil
             if accepted { kept[key] = value } else { dropped[key] = value }
         }
-        let picked = try PickedCharts(&kept, files: files, movie: movie, out: out)
+        let picked = try PickedCharts(&kept, song: item.song, name: name, files: files, movie: movie, out: out)
         kept["movie_file_name"] = "rom/movie/\(name).mp4"
         kept["movie_surface"] = "FRONT"
         kept["movie_pv_type"] = "ONLY"
@@ -67,7 +67,8 @@ struct DeviceSong {
 private struct PickedCharts {
     var charts = [(source: String, name: String)](), sources = [String: String](), notes = [String]()
 
-    init(_ kept: inout SongFields, files: DevicePackFiles, movie: Bool, out: URL) throws {
+    init(_ kept: inout SongFields, song: SongFields, name: String, files: DevicePackFiles, movie: Bool,
+         out: URL) throws {
         for level in ["easy", "normal", "hard", "extreme"] {
             let stem = "difficulty.\(level)."
             var rows = [SongFields](), editions = Set<String>()
@@ -78,8 +79,12 @@ private struct PickedCharts {
             // An author-supplied negative length must produce an empty sequence.
             for i in stride(from: 0, to: n, by: 1) {
                 var row = kept.take("\(stem)\(i).")
-                guard let path = row["script_file_name"], case let source = path.dropFirst(4).lowercased(),
-                      files.files[source] != nil else { continue }
+                let given = song["\(stem)\(i).script_file_name"] ?? ""
+                let source = String(given.lowercased().trimmingPrefix("rom/"))
+                if files.files[source] == nil { continue }
+                // A row may borrow another difficulty's chart or carry another song's number.
+                let path = row["script_file_name"] ?? "rom/script/\(name)_\(level)_row\(i).dsc"
+                row["script_file_name"] = path
                 let chart = try files.read(source)
                 if let reason = try refusal(chart, &row, editions) {
                     if !notes.contains("\(level)：\(reason)") { notes.append("\(level)：\(reason)") }

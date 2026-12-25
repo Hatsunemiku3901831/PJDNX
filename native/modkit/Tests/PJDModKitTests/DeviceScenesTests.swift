@@ -53,6 +53,21 @@ struct DeviceScenesTests {
         #expect(!exists(out.appendingPathComponent("files")))
     }
 
+    @Test func readsSceneTableWithoutPrefix() throws {
+        let rom = folder.appendingPathComponent("rom")
+        try Data("pv_101.motion.0=PV101_WAVE\n".utf8).write(to: rom.appendingPathComponent("pv_field.txt"))
+        #expect(try sceneRows() == ["motion.0": "PVQ00_WAVE"])
+        try FileManager.default.removeItem(at: rom.appendingPathComponent("mod_pv_field.txt"))
+        #expect(try sceneRows() == ["motion.0": "PVQ00_WAVE"])
+    }
+
+    @Test func keepsSceneTableInOtherEncoding() throws {
+        let file = folder.appendingPathComponent("rom/mod_pv_field.txt")
+        let comment = Data([35, 0xd7, 0xf7, 0xd5, 0xdf, 10])
+        try (comment + Data(contentsOf: file)).write(to: file)
+        #expect(try sceneRows() == ["motion.0": "PVQ00_TURN", "motion.1": "PVQ00_WAVE"])
+    }
+
     @Test func cancelBetweenAssets() throws {
         var stop = false
         do {
@@ -95,6 +110,40 @@ struct DeviceScenesTests {
         #expect(skipped == ["2d/aet_gam_eff004.bin", "2d/spr_gam_eff004.farc"])
     }
 
+    @Test func motionPackMayAdjustOfficialSong() throws {
+        let folder = try f.folder("motions"), rom = folder.appendingPathComponent("rom")
+        try Data("pv_605.use_osage_play_data=false\n".utf8).writeFile(rom.appendingPathComponent("mod_pv_db.txt"))
+        let db = MotionDB(groups: [MotionGroup(id: 1, name: "EDT", motions: [MotionRow(id: 10, name: "TURN")])], bones: [])
+        try writeArchive([("mot_db.bin", [db.serialized()])], to: rom.appendingPathComponent("rob/mod_mot_db.farc"),
+                         compressed: true)
+        let motion = Data.words([32, 36, 40, 44, 0, 0, 0, 0]) + Data(count: 16)
+        try writeArchive([("mot_EDT.bin", [motion])], to: rom.appendingPathComponent("rob/mot_EDT.farc"), compressed: true)
+        let answer = try f.library.importSource(folder, available: .max, media: f.media, imported: imported)
+        let pack = try #require(answer["packs"].items.first)
+        try #require(pack["result"].text == "imported")
+        #expect(try pack["scenes"].matches(["motion": .int(1)]))
+        #expect(try pack["songs"].items.isEmpty)
+        #expect(try pack["notes"].strings == ["歌曲表里没有谱面，里面的改动没有用上"])
+    }
+
+    @Test func changedTableNeedsApply() throws {
+        let field = "pv_101.motion.0=PV101_TURN\npv_101.hand_item.0=CUP\n"
+        try Data(field.utf8).write(to: folder.appendingPathComponent("rom/mod_pv_field.txt"))
+        _ = try sceneRows()
+        func importCup(_ scale: Int) throws {
+            let cup = try f.folder("cup")
+            let rows = "data.0.hand_scale=\(scale)\ndata.0.item_str=CUP\ndata.length=1\n"
+            try Data(rows.utf8).writeFile(cup.appendingPathComponent("rom/mod_hand_item_data.txt"))
+            _ = try f.library.importSource(cup, available: .max, media: f.media, imported: imported)
+        }
+        try importCup(1)
+        try f.library.apply(mounted: [])
+        try importCup(1)
+        #expect(try !f.library.list()["pending"].boolean)
+        try importCup(2)
+        #expect(try f.library.list()["pending"].boolean)
+    }
+
     @Test func emptyItemTableKeepsResources() throws {
         let folder = try f.folder("light")
         try f.addFiles(["light_param/a.txt"], to: folder)
@@ -107,6 +156,13 @@ struct DeviceScenesTests {
         #expect(doc.get("scenes") == nil)
         let skipped = try pack["skipped"].items.flatMap { try $0["paths"].strings }
         #expect(skipped == ["mod_hand_item_data.txt"])
+    }
+
+    private func sceneRows() throws -> SongFields {
+        let answer = try f.library.importSource(folder, available: .max, media: f.media, imported: imported)
+        let pack = try #require(answer["packs"].items.first), song = try #require(pack["songs"].items.first)
+        let rows = try f.mods.appendingPathComponent("ready/scenes/\(pack["id"].text)/rows.json")
+        return try JSON.read(rows.path)["songs"][song["id"].text]["field"].fields
     }
 
     private func importBareEffect() throws -> JSON {

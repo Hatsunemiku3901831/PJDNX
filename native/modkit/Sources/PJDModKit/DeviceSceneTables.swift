@@ -297,6 +297,8 @@ private struct MotionHead {
 
     func motionSpan(_ motion: Int) throws -> (Int, Int)? {
         let info = try words(0, 4)
+        // A pack may register more motions than the head covers. The game falls back to defaults.
+        if motion < info[1] || motion > info[2] { return nil }
         let count = info[2] - info[1] + 1
         let table = try bytes.part(32 + info[3], count * 4)
         let start = try table.word((motion - info[1]) * 4)

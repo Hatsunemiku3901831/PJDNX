@@ -6,7 +6,8 @@ private typealias Remuxed = (parts: [Data], info: JSON)
 
 // The SDK takes the whole game down with a movie it does not know. Every limit is checked before anything is written.
 package func deviceMovie(_ source: URL, to out: URL) throws -> JSON {
-    let bytes = try Data(contentsOf: source, options: .alwaysMapped)
+    let bytes = try Data(contentsOf: source, options: .alwaysMapped), limit = allowedFiles["movie"]!.limit
+    try require(bytes.count <= limit, "文件超过 \(limit >> 20) MB")
     if !bytes.starts(with: "CRID".utf8) {
         try require(bytes.dropFirst(4).starts(with: "ftyp".utf8), "不是 USM 或 MP4")
         let info = try checkMP4(bytes)
@@ -291,19 +292,23 @@ private struct Bits {
 private func checkMP4(_ bytes: Data) throws -> JSON {
     let moov = try bytes.boxes().first("moov").boxes()
     try require(!moov.contains { $0.name == "mvex" }, "MP4 是分段的")
-    var videos = [[Box]](), sounds = [String]()
+    var videos = [[Box]](), sounds = [Box]()
     for trak in moov where trak.name == "trak" {
         let media = try trak.body.boxes().first("mdia").boxes()
         switch try String(decoding: media.first("hdlr").cut(8, 4), as: UTF8.self) {
         case "vide": videos.append(media)
-        case "soun": sounds.append(try media.sampleTable().entry().name)
+        case "soun": sounds.append(try media.sampleTable().entry())
         default: throw ModKitError("带着字幕或别的轨")
         }
     }
     try require(videos.count == 1, "有 \(videos.count) 条视频轨")
-    try require(sounds.isEmpty || sounds == ["mp4a"], "音轨只能有一条 AAC")
+    try require(sounds.count < 2 && sounds.allSatisfy(isAAC), "音轨只能有一条 AAC")
     let table = try videos[0].sampleTable(), entry = try table.entry()
     try require(entry.name == "avc1", "画面编码是 \(entry.name)，MP4 里只能放 H.264")
+    // The SDK reads only version 0 of this table.
+    if let offsets = table.first(where: { $0.name == "ctts" })?.body {
+        guard try offsets.big(0, 4) == 0 else { throw unusualMovie }
+    }
     let avcC = try entry.body.cut(78, entry.body.count - 78).boxes().first("avcC")
     let picture = try pictureSize(avcC.cut(8, avcC.big(6, 2)))
     let header = try videos[0].first("mdhd"), scale = try header.big(header.big(0, 1) == 1 ? 20 : 12, 4)
@@ -316,6 +321,20 @@ private func checkMP4(_ bytes: Data) throws -> JSON {
     }
     guard frames > 0, scale > 0 else { throw brokenMovie }
     return movieInfo("h264", picture.width, picture.height, frames, ticks &* 1000 / scale)
+}
+
+// "mp4a" can also hold MP3, and QuickTime writes a longer entry. The SDK gives up on the whole file for either.
+private func isAAC(_ sound: Box) throws -> Bool {
+    guard sound.name == "mp4a" else { return false }
+    try require(sound.body.big(8, 2) == 0, "音轨的写法不认识")
+    let esds = try sound.body.cut(28, sound.body.count - 28).boxes().first("esds")
+    var at = 4
+    for (tag, fields) in [(3, 3), (4, 0)] {
+        guard try esds.big(at, 1) == tag else { return false }
+        repeat { at += 1 } while try esds.big(at, 1) & 0x80 != 0
+        at += 1 + fields
+    }
+    return try [0x40, 0x66, 0x67, 0x68].contains(esds.big(at, 1))
 }
 
 private typealias Box = (name: String, body: Data)

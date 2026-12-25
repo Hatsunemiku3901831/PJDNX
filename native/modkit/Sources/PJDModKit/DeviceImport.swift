@@ -75,7 +75,7 @@ extension DeviceLibrary {
         if let files = pack.files, files.costumes || songs.isEmpty {
             let data = try facts ?? DeviceFacts(base.files)
             facts = data
-            if !files.costumes, try isPublic(files) {
+            if try isPublic(files) {
                 try saveScenes(files, songs: [], facts: data)
             }
             if parts.isEmpty {
@@ -353,7 +353,9 @@ private struct DevicePackage {
     var inspected = false
 
     func sceneSongs(_ files: DevicePackFiles) throws -> [SceneSong] {
+        // The game reads the table without a prefix last, and a song in it replaces the earlier entry.
         let fields = try sceneFields(files.read("mod_pv_field.txt"))
+            .merging(sceneFields(files.read("pv_field.txt"))) { _, b in b }
         var songs = [SceneSong]()
         for entry in rows where try entry["status"].text == "ok" {
             let id = try entry["id"].text
@@ -368,12 +370,9 @@ private struct DevicePackage {
         return songs
     }
 
-    private func sceneFields(_ bytes: Data) throws -> [Int: SongFields] {
-        guard let text = String(data: bytes.withoutBOM, encoding: .utf8) else {
-            throw ModKitError("invalid UTF-8 properties")
-        }
+    private func sceneFields(_ bytes: Data) -> [Int: SongFields] {
         var fields = [Int: SongFields]()
-        for line in text.split(whereSeparator: \.isNewline) {
+        for line in String(decoding: bytes.withoutBOM, as: UTF8.self).split(whereSeparator: \.isNewline) {
             if let m = line.wholeMatch(of: #/pv_(\d+)\.([^=]+)=(.*)/#), let id = Int(m.1) {
                 fields[id, default: [:]][String(m.2)] = String(m.3)
             }
@@ -397,7 +396,7 @@ private struct DevicePackage {
 
     mutating func read() throws -> [DeviceTrack] {
         let declaration = folder.appendingPathComponent("pack.json")
-        let songs: [DeviceTrack]
+        var songs = [DeviceTrack]()
         if exists(declaration) {
             fields = try JSON.read(declaration.path)
             id = fields.get("id")?.pythonString ?? ""
@@ -410,15 +409,19 @@ private struct DevicePackage {
             id = packagePrefix(folder, config: fields)
             let (_, roots) = try sources(folder, config: fields, device: true)
             notes = try packNotes(folder, fields).map(JSON.string)
-            if try existingFile(roots, "rom/mod_pv_db.txt").isEmpty {
-                songs = []
-            } else {
+            if try !existingFile(roots, "rom/mod_pv_db.txt").isEmpty {
                 let tracks = try discoverSongs(folder, metadata: (fields,id), device: true)
                 try require(!tracks.isEmpty, "歌曲包没有可导入的歌曲")
                 songs = tracks.map { DeviceTrack(id: $0.pid, original: $0.pv, fields: $0.song, source: .dml($0)) }
             }
             let pack = try DevicePackFiles(folder, config: fields, roots: roots)
             files = pack
+            // A motion pack may bring a song table only to adjust an official song.
+            let charted = songs.contains { $0.fields.keys.contains { $0.hasSuffix(".script_file_name") } }
+            if !songs.isEmpty && !charted, try isPublic(pack) {
+                songs = []
+                notes.append(.string("歌曲表里没有谱面，里面的改动没有用上"))
+            }
             if songs.isEmpty || pack.costumes { fields = try fields.merging(["name": .string(pack.title)]) }
         }
         inspected = true

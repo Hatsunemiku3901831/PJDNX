@@ -165,4 +165,15 @@ struct DeviceSceneTablesTests {
         #expect(sceneHex(result) == expected)
         #expect(try result.word(136) == 0xface0000)
     }
+
+    @Test func headWithoutMotion() throws {
+        var bytes = Data(count: 64)
+        bytes.put(0, [1, 32])
+        bytes.put(32, [3, 7, 8, 16, 16, 16])
+        // ref/tables.py: cut_head(bytes, 9, 2001, 8001).hex()
+        let expected = "0100000020000000000000000000000000000000000000000000000000000000"
+            + "d1070000411f0000411f000020000000" + String(repeating: "0", count: 96)
+        #expect(try sceneHex(cutHead(bytes, motion: 9, group: 2001, number: 8001)) == expected)
+        #expect(try sceneHex(cutHead(bytes, motion: 6, group: 2001, number: 8001)) == expected)
+    }
 }

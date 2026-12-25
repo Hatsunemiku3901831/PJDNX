@@ -56,6 +56,31 @@ struct DeviceSongFieldsTests {
         #expect(try song["reason"].text == "easy：谱面里没有音符")
     }
 
+    @Test func keepsChartsWithOtherNames() throws {
+        func row(_ level: String, _ path: String) -> [String] {
+            let stem = "difficulty.\(level).0."
+            return [stem + "edition=0", stem + "level=PV_LV_02_0", stem + "version=1",
+                    stem + "script_format=0x14050921", stem + "script_file_name=rom/script/" + path]
+        }
+        let folder = try fixture.pack("names", charts: [1], fields:
+            ["difficulty.normal.length=1"] + row("normal", "pv_101_easy.dsc")
+            + ["difficulty.hard.length=1"] + row("hard", "pv_5100_btr_Hard.dsc")
+            + ["difficulty.extreme.length=0"] + row("extreme", "pv_5100_btr_Hard.dsc"))
+        let scripts = folder.appendingPathComponent("rom/script")
+        let easy = try Data(contentsOf: scripts.appendingPathComponent("pv_101_easy.dsc"))
+        var hard = easy
+        hard.put(48, [120009])
+        try hard.write(to: scripts.appendingPathComponent("pv_5100_btr_Hard.dsc"))
+        let (song, fields) = try imported(folder)
+        #expect(try song["pv"]["charts"].strings.isEmpty)
+        let names = ["easy", "normal", "hard"].map { fields["difficulty.\($0).0.script_file_name"] }
+        #expect(names == ["rom/script/pv_101_easy.dsc", "rom/script/pv_101_normal_row0.dsc",
+                          "rom/script/pv_101_hard_row0.dsc"])
+        let charts = try song["charts"]
+        #expect(try charts["rom/script/pv_101_normal_row0.dsc"]["source"].text == sha256(easy))
+        #expect(try charts["rom/script/pv_101_hard_row0.dsc"]["source"].text == sha256(hard))
+    }
+
     @Test func trimsLyricEnding() throws {
         let folder = try fixture.pack("lyrics", charts: [1], fields: ["lyric.001= 甲 \t "])
         let (_, fields) = try imported(folder)

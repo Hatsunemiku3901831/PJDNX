@@ -26,7 +26,7 @@ struct DeviceMovieTests {
 
     @Test func copiesMP4WithAudio() throws {
         defer { try? FileManager.default.removeItem(at: root) }
-        let original = mp4()
+        let original = mp4(offsets: 0)
         let bytes = try convert(original, ["codec": .string("h264"), "width": .int(64), "height": .int(64),
                                            "frames": .int(3), "milliseconds": .int(119)])
         #expect(bytes == original)
@@ -45,6 +45,9 @@ struct DeviceMovieTests {
             (vp9(second: 0x8000_0000_0000_0000), "画面的写法不认识"),
             (vp9().dropLast(), "文件不完整"),
             (mp4(subtitles: true), "带着字幕或别的轨"),
+            (mp4(object: 0x6b), "音轨只能有一条 AAC"),
+            (mp4(version: 1), "音轨的写法不认识"),
+            (mp4(offsets: 0x0100_0000), "画面的写法不认识"),
             (extended + big(0x8000_0000, 0), "文件不完整"),
             (extended + big(0x8000_0000, 8), "文件不完整"),
         ]
@@ -55,6 +58,18 @@ struct DeviceMovieTests {
             #expect(error?.message == message)
             #expect(!FileManager.default.fileExists(atPath: out.path))
         }
+    }
+
+    @Test func refusesMovieOverLimit() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        try mp4().writeFile(source)
+        let file = try FileHandle(forWritingTo: source)
+        try file.truncate(atOffset: 512 << 20 + 1)
+        try file.close()
+        let out = root.appendingPathComponent("out")
+        let error = #expect(throws: ModKitError.self) { try deviceMovie(source, to: out) }
+        #expect(error?.message == "文件超过 512 MB")
+        #expect(!FileManager.default.fileExists(atPath: out.path))
     }
 
     private func convert(_ bytes: Data, _ expected: JSON) throws -> Data {
@@ -101,7 +116,7 @@ struct DeviceMovieTests {
         big(body.count + 8) + Data(name.utf8) + body
     }
 
-    private func mp4(subtitles: Bool = false) -> Data {
+    private func mp4(subtitles: Bool = false, object: UInt8 = 0x40, version: UInt8 = 0, offsets: Int? = nil) -> Data {
         func track(_ kind: String, _ entry: Data, _ times: Data = Data()) -> Data {
             let hdlr = box("hdlr", big(0, 0) + Data(kind.utf8))
             let mdhd = box("mdhd", big(0x0100_0000, 0, 0, 0, 0, 12800))
@@ -109,9 +124,11 @@ struct DeviceMovieTests {
             return box("trak", box("mdia", mdhd + hdlr + box("minf", stbl)))
         }
         let avcC = box("avcC", Data([1, 0x4d, 0, 0x1e, 255, 225, 0, 7]) + sps)
-        let times = box("stts", big(0, 2, 2, 512, 1, 500))
+        var times = box("stts", big(0, 2, 2, 512, 1, 500))
+        if let offsets { times += box("ctts", big(offsets, 0)) }
         var tracks = track("vide", box("avc1", Data(count: 78) + avcC), times)
-        tracks += track("soun", box("mp4a", Data()))
+        let esds = box("esds", Data([0, 0, 0, 0, 3, 0x80, 0x80, 7, 0, 1, 0, 4, 0x80, 1, object]))
+        tracks += track("soun", box("mp4a", Data(count: 9) + Data([version]) + Data(count: 18) + esds))
         if subtitles { tracks += track("text", box("text", Data())) }
         return ftyp + box("moov", tracks)
     }

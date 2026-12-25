@@ -30,6 +30,10 @@ struct DeviceLibraryTests {
     @Test func keepsDLLPack() throws {
         let folder = try f.pack("addon", charts: [1])
         try Data().write(to: folder.appendingPathComponent("addon.dll"))
+        let config = FileHandle(forWritingAtPath: folder.appendingPathComponent("config.toml").path)!
+        try config.seekToEnd()
+        try config.write(contentsOf: Data("dll = [\"\"]\n".utf8))
+        try config.close()
         let report = try receive(folder)
         #expect(try report["rejected"].matches(.null))
         let pack = try #require(report["packs"].items.first)
