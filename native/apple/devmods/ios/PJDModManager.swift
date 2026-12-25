@@ -4,7 +4,7 @@ import UIKit
 
 private var focusGame: (@convention(c) (Int32) -> Void)!
 private var quitGame: (@convention(c) () -> Void)!
-private var controller: UIHostingController<PJDModView>?
+private(set) var controller: UIHostingController<PJDPage>?
 private var awaitingScene = false
 
 @_cdecl("pjd_devmods_hooks")
@@ -21,7 +21,7 @@ public func pjdDevModsLaunch() {
         pendingChanged()
     }
     center.addObserver(forName: UIScene.didActivateNotification, object: nil, queue: .main) { _ in
-        if awaitingScene { pendingChanged() }
+        if awaitingScene { pjdShowMods() }
     }
     PJDLongTask.register()
 }
@@ -30,18 +30,17 @@ public func pjdDevModsLaunch() {
 public func pjdDevModsShowing() -> Bool { controller != nil }
 
 private func pendingChanged() {
-    // Creating the manager without a base would crash. The game page lists pending imports then.
-    guard pjdBoot.state == .ready else { return }
-    awaitingScene = false
     let items = pjdPending()
-    if let manager = controller?.rootView.manager {
-        manager.pending = items
-    } else if !items.isEmpty {
+    if let page = controller?.rootView {
+        page.mods?.pending = items
+        page.game.received = items.count
+    } else if pjdBoot.state == .ready && !items.isEmpty {
         pjdShowMods()
     }
 }
 
 func pjdShowMods() {
+    guard controller == nil else { return }
     let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
     guard let scene = scenes.first(where: { $0.session.role == .windowApplication && $0.activationState == .foregroundActive }) else {
         // A cold share can finish before the scene has delivered the game's focus events.
@@ -49,7 +48,10 @@ func pjdShowMods() {
         return
     }
     let root = scene.keyWindow!.rootViewController!
-    let view = UIHostingController(rootView: PJDModView(manager: PJDModManager()))
+    let mods = pjdBoot.state == .ready ? PJDModManager() : nil
+    let game = PJDGameManager()
+    game.onBase = { mods?.reload() }
+    let view = UIHostingController(rootView: PJDPage(mods: mods, game: game))
     view.modalPresentationStyle = .fullScreen
     root.present(view, animated: false)
     guard root.presentedViewController === view else {
@@ -63,13 +65,24 @@ func pjdShowMods() {
     pjdLogMemory("modui open")
 }
 
+func pjdQuit() {
+    controller!.rootView.game.releaseSources()
+    quitGame()
+    exit(0)
+}
+
+func pjdLibrary() throws -> DeviceLibrary {
+    try DeviceLibrary(mods: pjdHome.mods, base: pjdHome.base, mod: pjdHome.base.appendingPathComponent("MOD"))
+}
+
 final class PJDModManager: ObservableObject {
-    private let library: DeviceLibrary
+    private var library: DeviceLibrary
     private let queue = DispatchQueue(label: "pjd.devmods.library")
     private var task: PJDLongTask?
     @Published var page: DeviceManagement
     @Published var pending = pjdPending()
     @Published var receiving = false
+    @Published var showingGame = false
     @Published var showingImport = false
     @Published var importing = false
     @Published var source = ""
@@ -81,13 +94,18 @@ final class PJDModManager: ObservableObject {
     @Published var refused: (title: String, reason: String)?
 
     init() {
-        library = try! DeviceLibrary(mods: pjdInbox.mods, base: pjdHome.base,
-                                     mod: pjdHome.base.appendingPathComponent("MOD"))
+        library = try! pjdLibrary()
+        page = try! library.management()
+    }
+
+    func reload() {
+        library = try! pjdLibrary()
         page = try! library.management()
     }
 
     func close() {
         controller!.dismiss(animated: false) {
+            controller!.rootView.game.releaseSources()
             controller = nil
             pjdLogMemory("modui close")
             focusGame(2)
@@ -96,8 +114,7 @@ final class PJDModManager: ObservableObject {
     }
 
     func quit() {
-        quitGame()
-        exit(0)
+        pjdQuit()
     }
 
     func toggle(_ pack: DevicePack, enabled: Bool) {
@@ -126,16 +143,16 @@ final class PJDModManager: ObservableObject {
         page = try! library.management()
     }
 
-    func pick(folder: Bool) {
+    func pick(folder: Bool, game: PJDGameManager) {
         PJDPicker.show(folder: folder, from: controller!) { urls in
             self.receiving = true
-            pjdTake(urls) { intake, failures in
+            pjdTake(urls, game: game) { showGame, failures in
                 self.receiving = false
-                if !failures.isEmpty {
+                self.showingGame = showGame
+                if showGame {
+                    game.refused = failures.isEmpty ? nil : failures.joined(separator: "\n")
+                } else if !failures.isEmpty {
                     self.refused = (DeviceText.cannotReceive, failures.joined(separator: "\n"))
-                }
-                if !intake.game.isEmpty || !intake.keys.isEmpty {
-                    fputs("PJDIOS: the game page is not here yet\n", stderr)
                 }
             }
         }

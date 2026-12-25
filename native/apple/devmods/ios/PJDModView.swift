@@ -3,133 +3,145 @@ import SwiftUI
 
 struct PJDModView: View {
     @ObservedObject var manager: PJDModManager
+    @ObservedObject var game: PJDGameManager
     @State private var deleting: DevicePack?
     @State private var sorting = false
 
     var body: some View {
-        NavigationStack {
-            List {
-                if manager.receiving { ProgressView(DeviceText.receiving) }
-                if let error = manager.page.bootError {
-                    Text(error).foregroundStyle(.red)
-                }
-                if !manager.pending.isEmpty {
-                    Section(DeviceText.pending) {
-                        ForEach(manager.pending, id: \.url) { item in
-                            ModLine(line: DeviceText.pendingRow(item))
-                                .swipeActions {
-                                    if item.inbox {
-                                        Button(DeviceText.discard, role: .destructive) { manager.discard(item) }
-                                    }
-                                }
-                        }
-                        Button(DeviceText.importAll) { manager.importAll() }
+        List {
+            Section {
+                NavigationLink {
+                    PJDGameView(game: game)
+                } label: {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(GameText.title).font(.headline)
+                        Text(game.content).font(.subheadline).foregroundStyle(.secondary)
                     }
                 }
-                if !manager.page.packs.isEmpty {
-                    ForEach(manager.page.sections, id: \.title) { section in
-                        Section {
-                            ForEach(section.packs, id: \.id) { pack in
-                                HStack {
-                                    NavigationLink {
-                                        PackDetails(pack: pack)
-                                    } label: {
-                                        VStack(alignment: .leading, spacing: 4) {
-                                            Text(pack.title).font(.headline)
-                                            Text(pack.subtitle).font(.subheadline).foregroundStyle(.secondary)
-                                        }
-                                    }
-                                    Toggle(pack.title, isOn: Binding(get: { pack.enabled },
-                                                                     set: { manager.toggle(pack, enabled: $0) }))
-                                        .labelsHidden()
-                                }
-                                .swipeActions(allowsFullSwipe: false) {
-                                    Button(DeviceText.delete, role: .destructive) { deleting = pack }
+            }
+            if manager.receiving { ProgressView(DeviceText.receiving) }
+            if let error = manager.page.bootError {
+                Text(error).foregroundStyle(.red)
+            }
+            if !manager.pending.isEmpty {
+                Section(DeviceText.pending) {
+                    ForEach(manager.pending, id: \.url) { item in
+                        ModLine(line: DeviceText.pendingRow(item))
+                            .swipeActions {
+                                if item.inbox {
+                                    Button(DeviceText.discard, role: .destructive) { manager.discard(item) }
                                 }
                             }
-                        } header: {
+                    }
+                    Button(DeviceText.importAll) { manager.importAll() }
+                }
+            }
+            if !manager.page.packs.isEmpty {
+                ForEach(manager.page.sections, id: \.title) { section in
+                    Section {
+                        ForEach(section.packs, id: \.id) { pack in
                             HStack {
-                                Text(section.title)
-                                if section.sortable {
-                                    Spacer()
-                                    Button(DeviceText.sort) { sorting = true }
+                                NavigationLink {
+                                    PackDetails(pack: pack)
+                                } label: {
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        Text(pack.title).font(.headline)
+                                        Text(pack.subtitle).font(.subheadline).foregroundStyle(.secondary)
+                                    }
                                 }
+                                Toggle(pack.title, isOn: Binding(get: { pack.enabled },
+                                                                 set: { manager.toggle(pack, enabled: $0) }))
+                                    .labelsHidden()
                             }
-                        } footer: {
-                            if section.sortable { Text(DeviceText.priority) }
+                            .swipeActions(allowsFullSwipe: false) {
+                                Button(DeviceText.delete, role: .destructive) { deleting = pack }
+                            }
                         }
-                    }
-                } else if manager.pending.isEmpty {
-                    Text(DeviceText.empty)
-                        .foregroundStyle(.secondary)
-                }
-            }
-            .safeAreaInset(edge: .bottom) {
-                VStack(spacing: 8) {
-                    Button(DeviceText.apply) { manager.apply() }
-                        .buttonStyle(.borderedProminent)
-                        .controlSize(.large)
-                        .disabled(!manager.page.canApply)
-                    if !manager.page.canApply {
-                        Text(DeviceText.unchanged).font(.footnote).foregroundStyle(.secondary)
+                    } header: {
+                        HStack {
+                            Text(section.title)
+                            if section.sortable {
+                                Spacer()
+                                Button(DeviceText.sort) { sorting = true }
+                            }
+                        }
+                    } footer: {
+                        if section.sortable { Text(DeviceText.priority) }
                     }
                 }
-                .padding()
-                .frame(maxWidth: .infinity)
-                .background(.bar)
+            } else if manager.pending.isEmpty {
+                Text(DeviceText.empty)
+                    .foregroundStyle(.secondary)
             }
-            .navigationTitle(DeviceText.title)
-            .toolbar {
-                ToolbarItemGroup(placement: .confirmationAction) {
-                    Menu(DeviceText.receive) {
-                        Button(DeviceText.pickFiles) { manager.pick(folder: false) }
-                        Button(DeviceText.pickFolder) { manager.pick(folder: true) }
-                    }
-                    .disabled(manager.receiving || manager.importing || manager.applying)
-                    Button(DeviceText.done) { manager.close() }
-                        .disabled(manager.importing || manager.applying)
+        }
+        .safeAreaInset(edge: .bottom) {
+            VStack(spacing: 8) {
+                Button(DeviceText.apply) { manager.apply() }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.large)
+                    .disabled(!manager.page.canApply)
+                if !manager.page.canApply {
+                    Text(DeviceText.unchanged).font(.footnote).foregroundStyle(.secondary)
                 }
             }
-            .disabled(manager.applying || manager.importing)
-            .overlay {
-                if manager.applying {
-                    ProgressView("正在生成…")
-                        .padding(30)
-                        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18))
+            .padding()
+            .frame(maxWidth: .infinity)
+            .background(.bar)
+        }
+        .navigationTitle(DeviceText.title)
+        .toolbar {
+            ToolbarItemGroup(placement: .confirmationAction) {
+                Menu(DeviceText.receive) {
+                    Button(DeviceText.pickFiles) { manager.pick(folder: false, game: game) }
+                    Button(DeviceText.pickFolder) { manager.pick(folder: true, game: game) }
                 }
+                .disabled(manager.receiving || manager.importing || manager.applying)
+                Button(DeviceText.done) { manager.close() }
+                    .disabled(manager.importing || manager.applying)
             }
-            .navigationDestination(isPresented: $manager.showingImport) {
-                ImportView(manager: manager)
+        }
+        .disabled(manager.receiving || manager.applying || manager.importing)
+        .overlay {
+            if manager.applying {
+                ProgressView("正在生成…")
+                    .padding(30)
+                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18))
             }
-            .navigationDestination(isPresented: $sorting) {
-                SortView(manager: manager)
-            }
-            .alert(deleting?.confirm ?? "", isPresented: Binding(get: { deleting != nil },
-                                                                 set: { if !$0 { deleting = nil } }), presenting: deleting) { pack in
-                Button(DeviceText.delete, role: .destructive) { manager.delete(pack) }
-                Button(DeviceText.cancel, role: .cancel) {}
-            } message: { pack in
-                if !pack.songs.isEmpty { Text(DeviceText.keepScores) }
-            }
-            .alert("已应用", isPresented: $manager.applied) {
-                Button("退出游戏") { manager.quit() }
-                Button("稍后", role: .cancel) {}
-            } message: {
-                Text("重启游戏后生效。")
-            }
-            .alert("应用失败", isPresented: Binding(get: { manager.applyError != nil },
-                                                 set: { if !$0 { manager.applyError = nil } }), presenting: manager.applyError) { _ in
-                Button("好", role: .cancel) {}
-            } message: { reason in
-                Text("\(reason)\n没有任何改动。")
-            }
-            .alert(manager.refused?.title ?? "", isPresented: Binding(get: { manager.refused != nil },
-                                                                     set: { if !$0 { manager.refused = nil } }),
-                   presenting: manager.refused) { _ in
-                Button(DeviceText.ok, role: .cancel) {}
-            } message: { refusal in
-                Text(refusal.reason)
-            }
+        }
+        .navigationDestination(isPresented: $manager.showingGame) {
+            PJDGameView(game: game)
+        }
+        .navigationDestination(isPresented: $manager.showingImport) {
+            ImportView(manager: manager)
+        }
+        .navigationDestination(isPresented: $sorting) {
+            SortView(manager: manager)
+        }
+        .alert(deleting?.confirm ?? "", isPresented: Binding(get: { deleting != nil },
+                                                             set: { if !$0 { deleting = nil } }), presenting: deleting) { pack in
+            Button(DeviceText.delete, role: .destructive) { manager.delete(pack) }
+            Button(DeviceText.cancel, role: .cancel) {}
+        } message: { pack in
+            if !pack.songs.isEmpty { Text(DeviceText.keepScores) }
+        }
+        .alert("已应用", isPresented: $manager.applied) {
+            Button("退出游戏") { manager.quit() }
+            Button("稍后", role: .cancel) {}
+        } message: {
+            Text("重启游戏后生效。")
+        }
+        .alert("应用失败", isPresented: Binding(get: { manager.applyError != nil },
+                                             set: { if !$0 { manager.applyError = nil } }), presenting: manager.applyError) { _ in
+            Button("好", role: .cancel) {}
+        } message: { reason in
+            Text("\(reason)\n没有任何改动。")
+        }
+        .alert(manager.refused?.title ?? "", isPresented: Binding(get: { manager.refused != nil },
+                                                                 set: { if !$0 { manager.refused = nil } }),
+               presenting: manager.refused) { _ in
+            Button(DeviceText.ok, role: .cancel) {}
+        } message: { refusal in
+            Text(refusal.reason)
         }
     }
 }

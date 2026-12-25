@@ -24,5 +24,5 @@ public func pjdDeviceBoot() -> Bool {
 // Opens the game page over the empty window. May be called before the scene is active, and more than once.
 @_cdecl("pjd_devmods_game")
 public func pjdDevModsGame() {
-    fputs("PJDIOS: no game page yet\n", stderr)
+    pjdShowMods()
 }

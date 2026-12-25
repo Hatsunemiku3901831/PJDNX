@@ -40,7 +40,7 @@ public func pjdDevModsOpen(_ contexts: NSSet) {
     }
 }
 
-func pjdTake(_ urls: [URL], done: @escaping (DeviceIntake, [String]) -> Void) {
+func pjdTake(_ urls: [URL], game: PJDGameManager, done: @escaping (Bool, [String]) -> Void) {
     let scoped = urls.filter { $0.startAccessingSecurityScopedResource() }
     receiveQueue.async { [inbox = pjdInbox] in
         var failures = [String]()
@@ -65,9 +65,14 @@ func pjdTake(_ urls: [URL], done: @escaping (DeviceIntake, [String]) -> Void) {
             }
         }
         DispatchQueue.main.async { [failures] in
-            for url in scoped { url.stopAccessingSecurityScopedResource() }
+            let showGame = !intake.game.isEmpty || !intake.keys.isEmpty
+            if showGame {
+                game.take(intake, scoped: scoped)
+            } else {
+                for url in scoped { url.stopAccessingSecurityScopedResource() }
+            }
             if !intake.mods.isEmpty { notifyPending(received: true) }
-            done(intake, failures)
+            done(showGame, failures)
         }
     }
 }
