@@ -1,6 +1,7 @@
 """把转制常量导出为 Swift 原始字符串。"""
 
 import argparse
+import csv
 from pathlib import Path
 import sys
 
@@ -19,8 +20,15 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
+    with (common.GAME / "images.tsv").open(encoding="utf-8", newline="") as source:
+        images = list(csv.DictReader(source, delimiter="\t"))
+    for image in images:
+        image["version"] = int(image["version"])
+        image["bytes"] = int(image["bytes"])
+        image["songs"] = image["songs"].split("|") if image["songs"] else []
     tables = {
         "format": "pjdios-tables/1",
+        "images": images,
         "DATABASE": DATABASE, "FIELD": FIELD, "LIST": LIST,
         "MAPPING": MAPPING,
         "modules": {

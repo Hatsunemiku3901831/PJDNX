@@ -8,3 +8,4 @@
 *.m text eol=lf
 
 native/runtime/** -text
+profiles/*/*/images.tsv whitespace=-blank-at-eol
