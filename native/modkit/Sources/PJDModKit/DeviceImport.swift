@@ -130,6 +130,13 @@ extension DeviceLibrary {
                 try saveScenes(files, songs: scenes, facts: data)
             }
         }
+        if songs.isEmpty && isCore(pack.fields) {
+            let out = work.appendingPathComponent("core")
+            let (counts, notes) = try convertCore(pack.folder, to: out)
+            pack.core = counts
+            pack.notes += notes.map(JSON.string)
+            parts.append(("core", .string(try digest(out.appendingPathComponent("part.json").path))))
+        }
         if sources.isEmpty && parts.isEmpty {
             if pack.files?.costumes == true { throw ModKitError("没有合格的衣装") }
             throw ModKitError(songs.isEmpty ? "没有可以使用的文件" : "没有合格的歌曲")
@@ -263,7 +270,7 @@ extension DeviceLibrary {
             let path = try "ready/songs/" + song["id"].text
             try update.move(work.appendingPathComponent(path), to: path)
         }
-        for key in ["costumes", "resources", "scenes"] where doc.get("parts")?.get(key) != nil {
+        for key in ["costumes", "resources", "scenes", "core"] where doc.get("parts")?.get(key) != nil {
             try update.move(work.appendingPathComponent(key), to: "ready/\(key)/\(id)")
         }
         var ids = try order()
@@ -332,6 +339,7 @@ private struct DevicePackage {
     var rows = [JSON](), costumes = [JSON](), items = [JSON]()
     var resources = [JSON](), skipped = [JSON](), notes = [JSON]()
     var scenes = [(SceneKind, Int)]()
+    var core: JSON?
     var prepared = [String: (song: DeviceSong, movie: Bool)]()
     var inspected = false
 
@@ -367,6 +375,7 @@ private struct DevicePackage {
         var info: [(String,JSON)] = [("id", .string(id))]
         for key in ["name", "author", "version"] { info.append((key,.string(fields.get(key)?.pythonString ?? ""))) }
         if inspected { info.append(("songs",.array(rows))) }
+        if let core { info.append(("core", core)) }
         for (key, lines) in [("costumes", costumes), ("items", items), ("resources", resources),
                              ("skipped", skipped), ("notes", notes)] where !lines.isEmpty {
             info.append((key, .array(lines)))
@@ -392,6 +401,10 @@ private struct DevicePackage {
             id = packagePrefix(folder, config: fields)
             let (_, roots) = try sources(folder, config: fields, device: true)
             notes = try packNotes(folder, fields).map(JSON.string)
+            if isCore(fields) {
+                inspected = true
+                return []
+            }
             let pack = try DevicePackFiles(folder, config: fields, roots: roots)
             files = pack
             if try !existingFile(roots, "rom/mod_pv_db.txt").isEmpty {

@@ -93,6 +93,32 @@ struct ChineseArtTests {
 }
 
 struct ChineseFontTests {
+    @Test func coreLyricsYieldLastCellToTitle() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let first = (0..<269).map { Unicode.Scalar(0x3400 + $0)! }
+        let chars = first + "乙甲".unicodeScalars
+        var raw = Data(count: 768 + 8 * chars.count)
+        raw.put(0, [0x33484d46, 0, 20, 32])
+        for i in 0..<20 {
+            let header = 128 + 32 * i
+            raw.put(32 + 4 * i, [header])
+            raw.put(header, [i, 0, 0, 0, 0, i == 18 ? chars.count : 0, 768])
+        }
+        for (i, char) in chars.enumerated() { raw.put(768 + 8 * i, [Int(char.value), 0]) }
+        let row: JSON = ["slot": .int(900), "key": .string("fixture/pv-1"),
+                         "charts": ["script": ["declared_format": .int(0x14050921)]],
+                         "resources": ["script": .string("chart.dsc")]]
+        let chart = Data.words([0x14050921, 1, 0, 25, 24, 1, 0xffffffff, 1, 100000, 32, 0])
+        try chart.writeFile(root.appendingPathComponent("romfs/chart.dsc"))
+        let text = "pv_900.song_name=甲" + String(String.UnicodeScalarView(first)) + "\npv_900.lyric.001=乙"
+        try Data(text.utf8).writeFile(root.appendingPathComponent("romfs/" + databasePath))
+        let plan = try ChineseFont(raw).plan(root, catalog: [row], lenient: true, later: [900])
+        let output = try #require(plan.raw)
+        #expect(try fontTables(output)[15]?.subtracting(first) == ["甲"])
+        #expect(plan.missing == ["乙"])
+    }
+
     @Test func lenientFontKeepsFillingOtherGroups() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }

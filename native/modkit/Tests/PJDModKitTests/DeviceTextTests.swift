@@ -160,6 +160,15 @@ struct DeviceTextTests {
         try DeviceManagement(["packs": .array(packs), "pending": .bool(false), "pv": [:], "bootError": .null])
     }
 
+    @Test func coreLyricCountInSongs() throws {
+        let core = try pack("core", "Eden Project - Core", author: "", version: "", songs: [])
+            .merging(["enabled": .bool(true), "imported": .string(""), "source": ["name": .string("core")],
+                      "core": ["lyrics": .int(347)]])
+        let sections = try page([core]).sections
+        #expect(sections.map(\.title) == ["歌曲"])
+        #expect(sections.first?.packs.first?.subtitle == "347 首歌的歌词")
+    }
+
     @Test func packSections() throws {
         let packs = try samples, all = try page(packs)
         #expect(all.sections.map(\.title) == ["歌曲", "衣装", "资源"])

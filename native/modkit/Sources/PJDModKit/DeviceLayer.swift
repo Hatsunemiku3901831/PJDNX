@@ -29,19 +29,22 @@ extension DeviceCatalog {
     }
 
     func compose(_ root: URL, out: URL, choices: [JSON], bindings: JSON, labels: [String:String],
-                 sources: [String:URL] = [:], missing: ([Unicode.Scalar]) -> Void = { _ in }) throws -> String {
+                 core: EdenCore? = nil, sources: [String:URL] = [:],
+                 missing: ([Unicode.Scalar]) -> Void = { _ in }) throws -> String {
         let layer = try DeviceLayer(out, base: manifest, files: product.doc["files"])
         var merged = product
         let sorted = try choices.sorted { try $0["slot"].integer < $1["slot"].integer }
-        let additions = try inputs.collect(root, product: &merged, choices: sorted, bindings: bindings, labels: labels,
+        var additions = try inputs.collect(root, product: &merged, choices: sorted, bindings: bindings, labels: labels,
                                            sources: sources)
+        let lyrics = try core?.addLyrics(to: &additions)
         let chart: (String) -> URL = { path in
             let name = "romfs/" + path
             return (layer.original[Data(name.utf8)] == nil ? out : mod).appendingPathComponent(name)
         }
-        let patch = try inputs.mergedTables(merged, additions, wide: true)
+        var patch = try inputs.mergedTables(merged, additions, wide: true)
+        if let lyrics { patch.merge(lyrics.charts) { _, chart in chart } }
         try layer.write(patch, media: additions.media, romfs: romfs)
-        let plan = try font.plan(out, catalog: merged.songs, chartURL: chart, lenient: true)
+        let plan = try font.plan(out, catalog: merged.songs, chartURL: chart, lenient: true, later: lyrics?.slots ?? [])
         try layer.localize(self, product: merged, choices: sorted, font: plan)
         _ = try checkExtension(out.appendingPathComponent("romfs"), slots: additions.identities.map(\.slot),
                                wide: true, fromJP: true)

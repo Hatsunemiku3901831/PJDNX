@@ -91,10 +91,13 @@ package struct ChineseFont {
     }
 
     package func plan(_ mod: URL, catalog: [JSON]? = nil, chartURL: ((String) -> URL)? = nil,
-                      lenient: Bool = false) throws -> FontPlan {
-        let coverage = try audit(mod, catalog: catalog, chartURL: chartURL)["coverage"]
-        var needed = Glyphs()
-        for (_, field) in try coverage.pairs { needed.formUnion(try field["15"]["missing"].text.unicodeScalars) }
+                      lenient: Bool = false, later: Set<Int> = []) throws -> FontPlan {
+        var needed = Glyphs(), first = Glyphs()
+        for (key, rows) in try selectedText(mod, catalog: catalog, chartURL: chartURL) {
+            let coverage = try fontCoverage(rows, tables: tables)
+            needed.formUnion(try coverage["15"]["missing"].text.unicodeScalars)
+            for (slot, chars) in rows where key != "lyric" || !later.contains(slot) { first.formUnion(chars) }
+        }
         if needed.isEmpty { return FontPlan(raw: nil, cells: [], extra: []) }
         let headers = try Dictionary(uniqueKeysWithValues: raw.words(32, 20).map { (try raw.word($0), $0) })
         let head = headers[18]!
@@ -106,7 +109,8 @@ package struct ChineseFont {
         }
         var slots = [Int](repeating: 0, count: 4), rows = Data(), cells = [[Int]]()
         var missing = Glyphs()
-        let ordered = needed.intersection(source.keys).sorted()
+        let available = needed.intersection(source.keys)
+        let ordered = available.intersection(first).sorted() + available.subtracting(first).sorted()
         for char in ordered {
             let pos = source[char]!, sx = Int(raw[pos+4]), sy = Int(raw[pos+5])
             // Equal cell parity keeps the copied BC3 blocks aligned.

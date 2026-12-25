@@ -125,7 +125,7 @@ func packKind(_ pack: JSON) throws -> PackKind {
     func passed(_ key: String) throws -> Bool {
         try (pack.get(key)?.items ?? []).contains { try $0["status"].text == "ok" }
     }
-    if try passed("songs") { return .songs }
+    if try pack.get("core") != nil || passed("songs") { return .songs }
     return try passed("costumes") || passed("items") ? .costumes : .resources
 }
 
@@ -145,6 +145,7 @@ private struct PackCount {
         let items = try pack.rows("items", "ok")
         let hair = try items.filter { try $0["parts"].text == "KAMI" }.count
         var counts = try [
+            (pack.get("core")?["lyrics"].integer ?? 0, "首歌的歌词"),
             (songs, "首"), (pack.rows("costumes", "ok").count, "套衣装"), (hair, "个发型"),
             (items.count - hair, "件配饰"), (pack.rows("resources").count, "个文件"),
         ]
