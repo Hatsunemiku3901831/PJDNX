@@ -34,7 +34,7 @@ python3.12 -m venv .venv
 
 第一条检查仓内运行层、输入路径和工具，不编译。第二条从明文重建镜像、ARM64 对象和 Metal 库，再生成 Xcode 工程。第三条是[一键入口](tools/build_edan.py)，合并曲包、编译、开发签名，签好的应用放进各自工作区的 `release/DmIOS.app`，不安装到设备。签名使用自己的开发团队和描述文件，团队用 `--team` 或 `PJD_TEAM` 传入。只生成内容用 `--content-only`，固定 Eden 144 组合用 `--preset eden144`。其余参数、输入格式和产物位置从 [catalog](docs/cards/catalog.md) 进入。
 
-默认 JP 和 Eden 预设都使用[仓内插件](features)，包括扩展成绩、四位源曲号、衣装映射、原生高刷、长歌词、EX、达成率显示、简中、触控和键盘。扩展精灵表按曲库容量开启。JP 引用三套已适配衣装时另需本机 `private/MOD/ready/assets/module-trio-physics/`。
+默认 JP 和 Eden 预设都使用[仓内插件](features)，包括扩展成绩、四位源曲号、衣装映射、原生高刷、动作步长、长歌词、EX、达成率显示、简中、触控和键盘。扩展精灵表按曲库容量开启。JP 引用三套已适配衣装时另需本机 `private/MOD/ready/assets/module-trio-physics/`。
 
 ## 日常检查
 
