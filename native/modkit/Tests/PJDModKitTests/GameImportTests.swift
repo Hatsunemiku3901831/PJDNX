@@ -270,6 +270,64 @@ struct GameImportTests {
         #expect(try Data(contentsOf: package) == data)
     }
 
+    @Test func consumeMixedSources() throws {
+        defer { try? FileManager.default.removeItem(at: scratch) }
+        let game = try game(), source = home.inbox.appendingPathComponent("all.nsp")
+        let one = try members()[7], loose = home.inbox.appendingPathComponent(one.name)
+        try fixture("ticket.pkg").writeFile(source)
+        try one.data.write(to: loose)
+        let sources = [source, loose]
+        let first = try game.run(sources, keys: keys, names: ["romfs", "23", "24", "26"],
+                                 consume: true, available: { .max })
+        #expect(first.map(\.name) == ["romfs", "23", "24", "26"])
+        #expect(first.allSatisfy { $0.ok })
+        #expect(exists(source))
+        #expect(exists(loose))
+        let before = try game.scan(sources, keys: keys)
+        #expect(before.rows[1].state == .found)
+        #expect(before.keys == .fine)
+        try game.remove(["24"])
+        let after = try game.scan(sources, keys: keys)
+        #expect(after.rows[3].note == GameNote(GameText.lost("becdcec9")))
+        #expect(after.rows[1].state == .found)
+        #expect(after.keys == .fine)
+        let rest = try game.run(sources, keys: keys, names: ["1"], consume: true, available: { .max })
+        #expect(rest.map(\.name) == ["1"])
+        #expect(rest.allSatisfy { $0.ok })
+        #expect(!exists(source))
+        #expect(!exists(loose))
+    }
+
+    @Test func consumeSeparatePackages() throws {
+        defer { try? FileManager.default.removeItem(at: scratch) }
+        let game = try game(), entries = try members()
+        let base = home.inbox.appendingPathComponent("base.nsp")
+        let update = home.inbox.appendingPathComponent("update.nsp")
+        let dlc = home.inbox.appendingPathComponent("one.nsp")
+        try pfs(Array(entries[0..<2])).writeFile(base)
+        try pfs(Array(entries[2..<7])).write(to: update)
+        try pfs(Array(entries[7..<10])).write(to: dlc)
+        var original = stat(), patch = stat(), asked = 0
+        #expect(stat(base.path, &original) == 0)
+        #expect(stat(update.path, &patch) == 0)
+        let result = try game.run([base, update, dlc], keys: keys, consume: true, available: {
+            asked += 1
+            if asked == 2 {
+                #expect(!exists(base))
+                #expect(!exists(update))
+                var file = stat()
+                let open = (0..<getdtablesize()).contains {
+                    fstat($0, &file) == 0 && [original.st_ino, patch.st_ino].contains(file.st_ino)
+                }
+                #expect(!open)
+            }
+            return .max
+        })
+        #expect(result.map(\.name) == ["romfs", "1"])
+        #expect(result.allSatisfy { $0.ok })
+        #expect(asked == 2)
+    }
+
     @Test func spaceNeeded() throws {
         let game = try game()
         #expect(game.need(["romfs", "1"], consume: false) == 34_992)

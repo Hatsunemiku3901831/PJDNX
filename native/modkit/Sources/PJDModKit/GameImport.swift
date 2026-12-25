@@ -55,6 +55,7 @@ public struct GameImport {
 
     struct Found {
         let image: GameImage, source: String, parts: [GameEntry], folder: URL?
+        var sources = Set<URL>()
         var volumes = [URL: [URL]]()
     }
 
@@ -78,11 +79,11 @@ public struct GameImport {
                 row.state = .installed
             } else {
                 do {
-                    if let (image, parts) = try shelf.image(record) {
+                    if let (image, parts, sources) = try shelf.image(record) {
                         let names = Set(parts.map { $0.package.url.lastPathComponent })
                             .sorted { $0.utf8.lexicographicallyPrecedes($1.utf8) }.joined(separator: "、")
                         found[record.name] = Found(image: image, source: names, parts: parts, folder: nil,
-                                                   volumes: pile.volumes)
+                                                   sources: sources, volumes: pile.volumes)
                     } else if let (image, folder) = try pile.take(record) {
                         let source = GamePile.name(folder)
                         found[record.name] = Found(image: image, source: source, parts: [], folder: folder)
@@ -118,7 +119,7 @@ public struct GameImport {
     public func run(_ sources: [URL], keys: URL? = nil, names: [String]? = nil, consume: Bool = false,
                     available: () throws -> Int, progress: (GameProgress) -> Void = { _ in },
                     cancelled: () -> Bool = { false }) throws -> [GameResult] {
-        let found: [String: Found]
+        var found: [String: Found]
         do {
             try home.prepare()
             try clearParts()
@@ -130,7 +131,7 @@ public struct GameImport {
         }
         let jobs = records.filter { found[$0.name] != nil && names?.contains($0.name) != false }
         let total = Self.need(jobs, consume: false)
-        var bytes = 0, results = [GameResult](), done = Set<String>()
+        var bytes = 0, results = [GameResult]()
         for (i, record) in jobs.enumerated() {
             do {
                 let need = Self.need(jobs[i...], consume: consume), room = try available()
@@ -143,8 +144,9 @@ public struct GameImport {
                                           bytes: bytes, total: total))
                 }
                 if ok && consume {
-                    done.insert(record.name)
-                    try release(record.name, found, done: done)
+                    // Close unlinked packages before measuring room for the next image.
+                    let item = found.removeValue(forKey: record.name)!
+                    try release(item, remaining: found)
                 }
                 results.append(GameResult(name: record.name, note: ok ? nil : GameNote(GameText.mismatch)))
             } catch let error as ModKitError where error.message == "已取消" {
@@ -188,20 +190,23 @@ public struct GameImport {
         }
     }
 
-    private func release(_ name: String, _ found: [String: Found], done: Set<String>) throws {
-        let item = found[name]!, fm = FileManager.default
+    private func release(_ item: Found, remaining: [String: Found]) throws {
+        let fm = FileManager.default
         let inbox = home.inbox.standardizedFileURL.path + "/"
         let resolved = home.inbox.resolvingSymlinksInPath().path + "/"
         func owned(_ url: URL) -> Bool {
             url.standardizedFileURL.path.hasPrefix(inbox) && url.resolvingSymlinksInPath().path.hasPrefix(resolved)
         }
         if let folder = item.folder, owned(folder) { try fm.removeItem(at: folder) }
-        for (url, parts) in Dictionary(grouping: item.parts, by: \.package.url) where owned(url) {
-            let wanted = found.contains { !done.contains($0.key) && $0.value.parts.contains { $0.package.url == url } }
-            if wanted {
+        for url in item.sources where owned(url) {
+            if remaining.values.contains(where: { $0.sources.contains(url) }) {
                 // A split package opens its individual volumes for writing.
                 if let volumes = item.volumes[url], !volumes.allSatisfy(owned) { continue }
-                for part in parts { try part.package.punch(part.start..<(part.start + part.size)) }
+                // A partial header left by an unaligned punch would look like a bad key.
+                for part in item.parts where part.package.url == url {
+                    try part.package.zero(part.start..<(part.start + 0xC00))
+                    try part.package.punch(part.start..<(part.start + part.size))
+                }
             } else {
                 try fm.removeItem(at: url)
             }
@@ -349,7 +354,7 @@ private struct GameShelf {
         }
     }
 
-    func image(_ record: GameRecord) throws -> (GameImage, [GameEntry])? {
+    func image(_ record: GameRecord) throws -> (GameImage, [GameEntry], Set<URL>)? {
         let hits = titles.filter { $0.id == record.title }
         let base = record.name == "romfs" ? titles.first { $0.id == self.base } : nil
         guard let title = hits.first(where: { $0.version == record.version }) ?? hits.first else {
@@ -368,7 +373,12 @@ private struct GameShelf {
         }
         let image = GameImage(tree)
         try require(image.size == record.bytes, GameText.altered)
-        return (image, [main.entry] + (under.map { [$0.entry] } ?? []))
+        let content = [main] + (under.map { [$0] } ?? [])
+        var sources = Set(content.map { $0.entry.package.url })
+        sources.insert(title.package.url)
+        if let base { sources.insert(base.package.url) }
+        try sources.formUnion(content.compactMap(tickets.source))
+        return (image, content.map(\.entry), sources)
     }
 
     private func nca(_ title: GameTitle) throws -> NCA {

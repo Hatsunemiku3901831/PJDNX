@@ -66,6 +66,14 @@ final class GamePackage: GameBytes {
         }
     }
 
+    func zero(_ range: Range<Int>) throws {
+        try walk(range.lowerBound, range.count, starts) { i, from, to in
+            let file = try FileHandle(forUpdating: parts[i])
+            try file.seek(toOffset: UInt64(from - starts[i]))
+            try file.write(contentsOf: Data(count: to - from))
+        }
+    }
+
     func punch(_ range: Range<Int>) throws {
         try walk(range.lowerBound, range.count, starts) { i, from, to in
             let first = (from - starts[i] + 4095) / 4096 * 4096, last = (to - starts[i]) / 4096 * 4096
@@ -175,13 +183,13 @@ struct NCA {
 }
 
 struct GameTickets {
-    private var keys = [Data: [UInt8]](), bound = Set<Data>()
+    private var keys = [Data: (value: [UInt8], source: URL)](), bound = Set<Data>()
 
     init(_ entries: [GameEntry]) throws {
         for entry in entries where entry.name.hasSuffix(".tik") && entry.size >= 0x2C0 {
             let raw = try entry.bytes(0, 0x2C0), rights = try raw.part(0x2A0, 16)
             if try raw.word(0x281) & 0xff == 0 {
-                keys[rights] = try [UInt8](raw.part(0x180, 16))
+                keys[rights] = try ([UInt8](raw.part(0x180, 16)), entry.package.url)
             } else {
                 bound.insert(rights)
             }
@@ -192,7 +200,11 @@ struct GameTickets {
         guard let key = keys[rights] else {
             throw ModKitError(bound.contains(rights) ? GameText.boundTicket : GameText.noTicket)
         }
-        return key
+        return key.value
+    }
+
+    func source(_ nca: NCA) throws -> URL? {
+        try keys[nca.head.part(0x230, 16)]?.source
     }
 }
 
