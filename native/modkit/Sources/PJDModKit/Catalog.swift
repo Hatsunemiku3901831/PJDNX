@@ -46,35 +46,47 @@ extension Data {
     var newLine: Data { range(of: Data([13,10])) != nil ? Data([13,10]) : Data([10]) }
 }
 
-package func parsePV(_ data: Data, _ source: String, only: Int? = nil) throws
-    -> (songs: [Int: SongFields], rows: [PVRow]) {
+package struct PVIssue {
+    let number: Int?, line: Int, key: String?
+}
+
+package func parsePV(_ data: Data, _ source: String, only: Int? = nil,
+                     skip: ((PVIssue) -> Void)? = nil) throws -> (songs: [Int: SongFields], rows: [PVRow]) {
     var songs = [Int: SongFields](), rows = [PVRow]()
     for (i, row) in data.withoutBOM.lines(keepingEnds: true).enumerated() where !row.isCommentOrBlank {
         let location = "\(source):\(i + 1)"
         let malformed = ModKitError("\(location): malformed PV record")
-        guard row.starts(with: "pv_".utf8), let dot = row.firstIndex(of: 46) else { throw malformed }
-        let digits = row[(row.startIndex + 3)..<dot]
-        guard let number = digits.decimal else { throw malformed }
-        if let only, number != only { continue }
-        let stop = row.endIndex - (row.last == 10 ? (row.dropLast().last == 13 ? 2 : 1) : 0)
-        let field = row[(dot + 1)..<stop]
-        guard let equal = field.firstIndex(of: 61), equal > field.startIndex,
-              field[..<equal].allSatisfy({ (65...90).contains($0) || (97...122).contains($0)
-                  || (48...57).contains($0) || $0 == 46 || $0 == 95 }),
-              !field.contains(0), !field.contains(13) else { throw malformed }
-        let pv = try pvName(number)
-        guard row[..<dot].elementsEqual(pv.utf8) else {
-            throw ModKitError("\(location): noncanonical PV id \(number)")
+        var number: Int?
+        do {
+            guard row.starts(with: "pv_".utf8), let dot = row.firstIndex(of: 46) else { throw malformed }
+            number = row[(row.startIndex + 3)..<dot].decimal
+            guard let number else { throw malformed }
+            if let only, number != only { continue }
+            let stop = row.endIndex - (row.last == 10 ? (row.dropLast().last == 13 ? 2 : 1) : 0)
+            let field = row[(dot + 1)..<stop]
+            guard let equal = field.firstIndex(of: 61), equal > field.startIndex,
+                  field[..<equal].allSatisfy({ (65...90).contains($0) || (97...122).contains($0)
+                      || (48...57).contains($0) || $0 == 46 || $0 == 95 }),
+                  !field.contains(0), !field.contains(13) else { throw malformed }
+            let pv = try pvName(number)
+            guard row[..<dot].elementsEqual(pv.utf8) else {
+                throw ModKitError("\(location): noncanonical PV id \(number)")
+            }
+            let key = String(decoding: field[..<equal], as: UTF8.self)
+            guard let value = String(data: field[(equal+1)...], encoding: .utf8) else {
+                throw ModKitError("\(location): invalid UTF-8")
+            }
+            if let old = songs[number]?[key], !old.utf8.elementsEqual(value.utf8) {
+                guard let skip else { throw ModKitError("\(location): conflicting \(pv).\(key)") }
+                skip(PVIssue(number: number, line: i + 1, key: key))
+                rows.removeAll { $0.number == number && $0.key == key }
+            }
+            songs[number, default: [:]][key] = value
+            rows.append(PVRow(number: number, key: key, value: value, eol: row[stop...], line: i + 1))
+        } catch {
+            guard let skip else { throw error }
+            skip(PVIssue(number: number, line: i + 1, key: nil))
         }
-        let key = String(decoding: field[..<equal], as: UTF8.self)
-        guard let value = String(data: field[(equal+1)...], encoding: .utf8) else {
-            throw ModKitError("\(location): invalid UTF-8")
-        }
-        if let old = songs[number]?[key], !old.utf8.elementsEqual(value.utf8) {
-            throw ModKitError("\(location): conflicting \(pv).\(key)")
-        }
-        songs[number, default: [:]][key] = value
-        rows.append(PVRow(number: number, key: key, value: value, eol: row[stop...], line: i + 1))
     }
     guard !songs.isEmpty else {
         throw ModKitError("\(source): empty PV fragment or missing PV \(only.map(String.init) ?? "None")")

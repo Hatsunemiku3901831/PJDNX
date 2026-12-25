@@ -139,6 +139,7 @@ package struct DMLSong {
     package let pid: String, pv: Int
     package let song: SongFields
     let config: JSON, roots: [URL], sourceHash: String, fragment: Data, keys: [String]
+    var notes = [String]()
 }
 
 func packagePrefix(_ folder: URL, config: JSON) -> String {
@@ -151,7 +152,8 @@ func packagePrefix(_ folder: URL, config: JSON) -> String {
     return identityPrefix(identity)
 }
 
-package func discoverSongs(_ folder: URL, metadata: (JSON,String)? = nil, device: Bool = false) throws -> [DMLSong] {
+package func discoverSongs(_ folder: URL, metadata: (JSON,String)? = nil, device: Bool = false,
+                           note: (String) -> Void = { _ in }) throws -> [DMLSong] {
     let (config, roots) = try sources(folder, config: metadata?.0, device: device)
     let prefix = metadata?.1 ?? packagePrefix(folder, config: config)
     let files = try existingFile(roots, "rom/mod_pv_db.txt")
@@ -160,11 +162,17 @@ package func discoverSongs(_ folder: URL, metadata: (JSON,String)? = nil, device
     for file in files {
         try checkPlain(file.path)
         let data = try Data(contentsOf: file)
-        let parsed = try parsePV(data, file.path)
+        var issues = [PVIssue]()
+        let parsed = try parsePV(data, file.path, skip: device ? { issues.append($0) } : nil)
         try require(seen.isDisjoint(with: parsed.songs.keys), "\(file.path): overlapping PV records in include paths")
         seen.formUnion(parsed.songs.keys)
         let hash = sha256(data)
         let rows = Dictionary(grouping: parsed.rows, by: \.number)
+        let grouped = Dictionary(grouping: issues) { issue -> Int? in
+            guard let number = issue.number, rows[number] != nil else { return nil }
+            return number
+        }
+        pvNotes(grouped[nil] ?? []).forEach(note)
         for pv in parsed.songs.keys.sorted() {
             let pvRows = rows[pv]!, pvName = try pvName(pv)
             var fragment = Data()
@@ -173,10 +181,29 @@ package func discoverSongs(_ folder: URL, metadata: (JSON,String)? = nil, device
                 fragment.append(row.eol)
             }
             result.append(DMLSong(pid: "\(prefix)-\(pv)", pv: pv, song: parsed.songs[pv]!,
-                                  config: config, roots: roots, sourceHash: hash, fragment: fragment, keys: uniqueKeys(pvRows)))
+                                  config: config, roots: roots, sourceHash: hash, fragment: fragment,
+                                  keys: uniqueKeys(pvRows), notes: pvNotes(grouped[pv] ?? [])))
         }
     }
     return result
+}
+
+private func pvNotes(_ issues: [PVIssue]) -> [String] {
+    var lines = [Int](), duplicates = [String:Int](), notes = [String]()
+    for issue in issues {
+        if let key = issue.key { duplicates[key] = issue.line }
+        else { lines.append(issue.line) }
+    }
+    if !lines.isEmpty {
+        let first = lines.prefix(5).map(String.init).joined(separator: "、")
+        let more = lines.count > 5 ? "等" : ""
+        notes.append("歌曲表里有 \(lines.count) 行读不懂，已跳过（第 \(first) 行\(more)）")
+    }
+    for (key, line) in duplicates.sorted(by: { $0.value < $1.value }).prefix(3) {
+        notes.append("歌曲表里 \(key) 写了两次，用后一个（第 \(line) 行）")
+    }
+    if duplicates.count > 3 { notes.append("还有 \(duplicates.count - 3) 个字段也写了两次，都用后一个") }
+    return notes
 }
 
 func uniqueKeys(_ rows: [PVRow]) -> [String] {

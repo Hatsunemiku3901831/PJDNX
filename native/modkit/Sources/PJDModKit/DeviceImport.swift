@@ -114,7 +114,10 @@ extension DeviceLibrary {
                 sources[song.id] = work
                 pack.rows.append(entry)
             } catch {
-                pack.rows.append(try row.merging(["status": .string("rejected"), "reason": .string(importReason(error))]))
+                var reason = [importReason(error)]
+                if case .dml(let item) = song.source { reason += item.notes }
+                pack.rows.append(try row.merging(["status": .string("rejected"),
+                                                 "reason": .string(reason.joined(separator: "；"))]))
             }
         }
         try require(!cancelled(), "已取消")
@@ -132,7 +135,13 @@ extension DeviceLibrary {
         }
         if !sources.isEmpty {
             progress("试合并", songs.count, songs.count, written)
-            try trial(enabledSongs(others) + pack.rows, work: work, sources: sources, written: &written)
+            try trial(enabledSongs(others) + pack.rows, work: work, sources: sources, written: &written) { missing in
+                if !missing.isEmpty {
+                    let chars = String(String.UnicodeScalarView(missing.prefix(30)))
+                    let more = missing.count > 30 ? "…等 \(missing.count) 个" : ""
+                    pack.notes.append(.string("这些字字库里没有或者放不下，会显示成方框：\(chars)\(more)"))
+                }
+            }
         }
         try require(!cancelled(), "已取消")
         let accepted = try pack.rows.filter { try $0["status"].text == "ok" }
@@ -302,14 +311,15 @@ extension DeviceLibrary {
         return bytes
     }
 
-    private func trial(_ songs: [JSON], work: URL, sources: [String:URL], written: inout Int) throws {
+    private func trial(_ songs: [JSON], work: URL, sources: [String:URL], written: inout Int,
+                       missing: ([Unicode.Scalar]) -> Void = { _ in }) throws {
         let output = work.appendingPathComponent("trial")
         defer { try? FileManager.default.removeItem(at: output) }
         try autoreleasepool {
             do {
                 let selection = try DeviceSelection(songs)
                 _ = try catalog.compose(root, out: output, choices: selection.choices, bindings: selection.bindings,
-                                        labels: selection.labels, sources: sources)
+                                        labels: selection.labels, sources: sources, missing: missing)
             } catch {
                 if exists(output) { written += try deviceSize(output, directory: true) }
                 throw error
@@ -410,7 +420,9 @@ private struct DevicePackage {
             let (_, roots) = try sources(folder, config: fields, device: true)
             notes = try packNotes(folder, fields).map(JSON.string)
             if try !existingFile(roots, "rom/mod_pv_db.txt").isEmpty {
-                let tracks = try discoverSongs(folder, metadata: (fields,id), device: true)
+                let tracks = try discoverSongs(folder, metadata: (fields,id), device: true) {
+                    notes.append(.string($0))
+                }
                 try require(!tracks.isEmpty, "歌曲包没有可导入的歌曲")
                 songs = tracks.map { DeviceTrack(id: $0.pid, original: $0.pv, fields: $0.song, source: .dml($0)) }
             }
@@ -465,6 +477,7 @@ private struct DeviceTrack {
             }
             background = [("pv", ["base": .string(movie == nil ? "cover" : "movie"),
                                   "charts": .strings(song?.notes ?? []), "movie": .strings(notes)])]
+            if !item.notes.isEmpty { background.append(("notes", .strings(item.notes))) }
             scene = song.map { ($0, movie != nil) }
         case .ready(let lock):
             choice = try convertReady(folder, pid: id, root: work, slot: slot.integer, lock: lock)

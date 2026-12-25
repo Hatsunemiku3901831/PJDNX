@@ -27,6 +27,27 @@ struct DeviceLibraryTests {
         #expect(try stored["kit"].matches(base["kit"]))
     }
 
+    @Test func reportsSkippedPVRowForAcceptedAndRejectedSongs() throws {
+        func pack(_ name: String, _ charts: [Int]) throws -> URL {
+            let folder = try f.pack(name, charts: charts)
+            let db = folder.appendingPathComponent("rom/mod_pv_db.txt")
+            try (Data("pv_101.bpm\n".utf8) + Data(contentsOf: db)).write(to: db)
+            return folder
+        }
+        let songs = try receive(pack("both", [1, 2]))["packs"].items[0]["songs"].items
+        #expect(try songs.map { try $0["status"].text } == ["ok", "ok"])
+        let pv = try f.library.list()["pv"]
+        #expect(try pv[songs[0]["id"].text]["notes"].strings == ["歌曲表里有 1 行读不懂，已跳过（第 1 行）"])
+        #expect(songs[1].get("notes") == nil)
+
+        let folder = try pack("partial", [3, 4])
+        let chart = Data.words([0x14050921, 1, 0, 25, 1, 100000, 32, 0])
+        try chart.write(to: folder.appendingPathComponent("rom/script/pv_101_easy.dsc"))
+        let partial = try receive(folder)["packs"].items[0]["songs"].items
+        #expect(try partial.map { try $0["status"].text } == ["rejected", "ok"])
+        #expect(try partial[0]["reason"].text == "easy：谱面里没有音符；歌曲表里有 1 行读不懂，已跳过（第 1 行）")
+    }
+
     @Test func keepsDLLPack() throws {
         let folder = try f.pack("addon", charts: [1])
         try Data().write(to: folder.appendingPathComponent("addon.dll"))

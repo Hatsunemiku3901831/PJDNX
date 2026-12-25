@@ -53,6 +53,7 @@ extension DeviceLibrary {
             let state = plan.states[id], shown = state?.shown == true
             var notes = try (state?.notes ?? []) + pv["charts"].strings
             if !shown { notes += try pv["movie"].strings }
+            notes += try song.get("notes")?.strings ?? []
             return try (id, ["shown": shown ? .string("3d") : pv["base"], "notes": .strings(notes)])
         })
     }

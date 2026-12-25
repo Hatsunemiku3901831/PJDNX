@@ -59,6 +59,19 @@ private final class Fixture {
 }
 
 struct CatalogTests {
+    @Test func skipsBadPVRowsAndUsesLastValue() throws {
+        let data = bytes("pv_005.song_name=A\npv_005.bpm\npv_5.bpm=120\npv_009.song_name=")
+            + Data([255]) + bytes("\npv_bad.key=B\npv_005.song_name=B")
+        var issues = [PVIssue]()
+        let parsed = try parsePV(data, "sample") { issues.append($0) }
+        #expect(issues.map(\.line) == [2, 3, 4, 5, 6])
+        #expect(issues.map(\.number) == [5, 5, 9, nil, 5])
+        #expect(issues.map(\.key) == [nil, nil, nil, nil, "song_name"])
+        #expect(parsed.songs == [5: ["song_name": "B"]])
+        let error = #expect(throws: ModKitError.self) { try parsePV(data, "sample") }
+        #expect(error?.message == "sample:2: malformed PV record")
+    }
+
     @Test func mergeAndLosslessPrefix() throws {
         let f = try Fixture()
         #expect(try reservedIDs(f.rom, [f.dlc], display: f.dlc.path) == Set(5..<10))

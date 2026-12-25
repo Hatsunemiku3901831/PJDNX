@@ -93,6 +93,35 @@ struct ChineseArtTests {
 }
 
 struct ChineseFontTests {
+    @Test func lenientFontKeepsFillingOtherGroups() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let first = (0..<269).map { Unicode.Scalar(0x3400 + $0)! }
+        let chars = first + "甲乙丙雪".unicodeScalars
+        var raw = Data(count: 768 + 8 * chars.count)
+        raw.put(0, [0x33484d46, 0, 20, 32])
+        for i in 0..<20 {
+            let header = 128 + 32 * i
+            raw.put(32 + 4 * i, [header])
+            raw.put(header, [i, 0, 0, 0, 0, i == 18 ? chars.count : 0, 768])
+        }
+        for (i, char) in chars.enumerated() {
+            raw.put(768 + 8 * i, [Int(char.value), char == "雪" ? 1 : 0])
+        }
+        let font = try ChineseFont(raw)
+        let catalog: [JSON] = [["slot": .int(900), "key": .string("fixture/pv-1"), "charts": [:]]]
+        let db = root.appendingPathComponent("romfs/" + databasePath)
+        let text = "pv_900.song_name=甲乙丙雪" + String(String.UnicodeScalarView(first))
+        try Data(text.utf8).writeFile(db)
+        let plan = try font.plan(root, catalog: catalog, lenient: true)
+        let output = try #require(plan.raw)
+        #expect(try fontTables(output)[15]?.subtracting(first) == ["丙", "雪"])
+        #expect(plan.missing == ["乙", "甲"])
+        try expectRejection("font space exhausted at U+4E59") { _ = try font.plan(root, catalog: catalog) }
+        try Data((text + "未").utf8).write(to: db)
+        #expect(try font.plan(root, catalog: catalog, lenient: true).missing == ["乙", "未", "甲"])
+    }
+
     @Test func perTableCoveragePreservesDistinctCodepoints() throws {
         var data = Data(count:256)
         data.put(0, [0x33484d46,0,3,16,32,64,96])

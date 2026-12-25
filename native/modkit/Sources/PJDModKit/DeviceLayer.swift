@@ -29,7 +29,7 @@ extension DeviceCatalog {
     }
 
     func compose(_ root: URL, out: URL, choices: [JSON], bindings: JSON, labels: [String:String],
-                 sources: [String:URL] = [:]) throws -> String {
+                 sources: [String:URL] = [:], missing: ([Unicode.Scalar]) -> Void = { _ in }) throws -> String {
         let layer = try DeviceLayer(out, base: manifest, files: product.doc["files"])
         var merged = product
         let sorted = try choices.sorted { try $0["slot"].integer < $1["slot"].integer }
@@ -41,14 +41,15 @@ extension DeviceCatalog {
         }
         let plan: FontPlan
         if sorted.isEmpty {
-            plan = try font.plan(inputs.preset, catalog: merged.songs, chartURL: chart)
+            plan = try font.plan(inputs.preset, catalog: merged.songs, chartURL: chart, lenient: true)
         } else {
             let patch = try inputs.mergedTables(merged, additions, wide: true)
             try layer.write(patch, media: additions.media, romfs: romfs)
-            plan = try font.plan(out, catalog: merged.songs, chartURL: chart)
+            plan = try font.plan(out, catalog: merged.songs, chartURL: chart, lenient: true)
             try layer.localize(self, product: merged, choices: sorted, font: plan)
             _ = try checkExtension(out.appendingPathComponent("romfs"), slots: additions.identities.map(\.slot), wide: true)
         }
+        missing(plan.missing)
         try layer.tables(additions.identities, rows: Array(merged.songs.suffix(sorted.count)), font: plan)
         return try layer.finish()
     }

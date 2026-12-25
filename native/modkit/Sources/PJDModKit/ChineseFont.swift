@@ -90,7 +90,8 @@ package struct ChineseFont {
         return ["fontmap": .string(fontHash), "entries": entries, "coverage": .object(coverage)]
     }
 
-    package func plan(_ mod: URL, catalog: [JSON]? = nil, chartURL: ((String) -> URL)? = nil) throws -> FontPlan {
+    package func plan(_ mod: URL, catalog: [JSON]? = nil, chartURL: ((String) -> URL)? = nil,
+                      lenient: Bool = false) throws -> FontPlan {
         let coverage = try audit(mod, catalog: catalog, chartURL: chartURL)["coverage"]
         var needed = Glyphs()
         for (_, field) in try coverage.pairs { needed.formUnion(try field["15"]["missing"].text.unicodeScalars) }
@@ -104,26 +105,38 @@ package struct ChineseFont {
             source[Unicode.Scalar(try raw.word(pos) & 0xffff)!] = pos
         }
         var slots = [Int](repeating: 0, count: 4), rows = Data(), cells = [[Int]]()
-        for char in needed.intersection(source.keys).sorted() {
+        var missing = Glyphs()
+        let ordered = needed.intersection(source.keys).sorted()
+        for char in ordered {
             let pos = source[char]!, sx = Int(raw[pos+4]), sy = Int(raw[pos+5])
             // Equal cell parity keeps the copied BC3 blocks aligned.
             let group = sx % 2 + 2 * (sy % 2)
             let dx = 2 - sx % 2 + slots[group] % 27 * 4, dy = 70 - sy % 2 + slots[group] / 27 * 4
-            try require(dy < 107, String(format: "font space exhausted at U+%04X", char.value))
+            if dy >= 107 {
+                try require(lenient, String(format: "font space exhausted at U+%04X", char.value))
+                missing.insert(char)
+                continue
+            }
             slots[group] += 1
             rows.append(raw[pos..<(pos+4)])
             rows.append(contentsOf: [UInt8(dx), UInt8(dy), raw[pos+6], raw[pos+7]])
             cells.append(origin(sx, sy) + origin(dx, dy))
         }
-        let missing = needed.subtracting(source.keys)
-        try require(missing.isSubset(of: fallbackGlyphs),
-                    "unreviewed missing glyphs {" + missing.sorted().map { repr(String($0)) }.joined(separator: ", ") + "}")
-        let extra = missing.subtracting(["\u{200b}"]).sorted()
+        var fallback = needed.subtracting(source.keys)
+        if lenient {
+            missing.formUnion(fallback.subtracting(fallbackGlyphs))
+            fallback.formIntersection(fallbackGlyphs)
+            needed.subtract(missing)
+        } else {
+            try require(fallback.isSubset(of: fallbackGlyphs), "unreviewed missing glyphs {"
+                        + fallback.sorted().map { repr(String($0)) }.joined(separator: ", ") + "}")
+        }
+        let extra = fallback.subtracting(["\u{200b}"]).sorted()
         for (i, char) in extra.enumerated() {
             rows.append(Data.words([Int(char.value)]))
             rows.append(contentsOf: [UInt8(i*2), 67, 0, 36])
         }
-        if missing.contains("\u{200b}") {
+        if fallback.contains("\u{200b}") {
             rows.append(Data.words([0x1200b]))
             rows.append(contentsOf: [UInt8(extra.count*2), 67, 0, 0])
         }
@@ -140,7 +153,7 @@ package struct ChineseFont {
             let expected = index == 15 || index == 17 ? chars.union(needed) : chars
             try require(expected == after[index], "font map \(index) changed")
         }
-        return FontPlan(raw: output, cells: cells, extra: extra.map(String.init))
+        return FontPlan(raw: output, cells: cells, extra: extra.map(String.init), missing: missing.sorted())
     }
 }
 
@@ -150,6 +163,7 @@ private func origin(_ x: Int, _ y: Int) -> [Int] {
 
 package struct FontPlan {
     package let raw: Data?, cells: [[Int]], extra: [String]
+    package var missing = [Unicode.Scalar]()
 
     package func files() throws -> [String:Data] {
         guard let raw else { return [:] }

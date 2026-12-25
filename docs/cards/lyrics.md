@@ -12,6 +12,7 @@
 - **局部测试** [features/long-lyrics/native](../../features/long-lyrics/native) 的 C 适配器用自制夹具覆盖 75/76/255/256 字节、跨界多字节 UTF-8、非法编码、清空、对象隔离、32 对象满载和不完整复制，`-Wall -Wextra -Werror` 与 ASan/UBSan 通过。[LYRIC_RUNTIME](../../PROJECT/lyrics/history/LYRIC_RUNTIME.md)
 - **真实输入检查** 用真实歌词和谱面做模拟回放。文本拷贝模型逐字节回放 555 条原始发现，其中 439 条超过 75 字节，最长 138 字节。七门回放 14 首、33 张谱共 1747 个 LYRIC 事件，含 75 个长行和 157 个 0 号清空。最终组合 332 张谱共 20,089 次日文路径歌词事件，224 次长行，最长 122 字节，3,141 次清空，见 [product.json](../../private/lyric-runtime/product.json)。注册器是模拟的，指针都是测试程序内存，不按刻度等待。[LYRIC_RUNTIME](../../PROJECT/lyrics/history/LYRIC_RUNTIME.md)
 - **Mac 游戏内** PV850、PV888 实跑分别捕获 77、97 字节中文长行，绘制回调和画面均已核对。Mac 联合回放覆盖 332 张谱及 224 次长行。尚无真机画面。[简中证据](../../PROJECT/media/MAC_CN.md) · [回放](../../PROJECT/scores/MAC_BINDING.md)
+- **设备端补字** 字库没有或字格放不下的字会显示成方框，歌曲照收，导入结果会列出缺字。
 
 ## 已定结论与规则
 
