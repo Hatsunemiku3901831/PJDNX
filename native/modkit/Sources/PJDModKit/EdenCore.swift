@@ -88,9 +88,6 @@ private func numberLyrics(_ lines: [(tick: Int, text: String)], slot: Int, field
     let prefix = try pvName(slot) + "."
     fields = fields.filter { !$0.key.hasPrefix("lyric") }
     var result = Data(), seen = [Data: Int]()
-    for row in part.lines(keepingEnds: true) where !row.starts(with: (prefix + "lyric").utf8) {
-        result.append(row)
-    }
     var numbers = [(Int, Int)]()
     for (tick, text) in lines {
         let bytes = Data(text.utf8)
@@ -101,6 +98,9 @@ private func numberLyrics(_ lines: [(tick: Int, text: String)], slot: Int, field
             result.append(contentsOf: "\(prefix)\(key)=\(text)\r\n".utf8)
         }
         numbers.append((tick, seen[bytes] ?? 0))
+    }
+    for row in part.lines(keepingEnds: true) where !row.starts(with: (prefix + "lyric").utf8) {
+        result.append(row)
     }
     part = result
     return numbers

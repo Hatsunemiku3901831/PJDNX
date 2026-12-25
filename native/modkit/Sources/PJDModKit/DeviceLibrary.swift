@@ -111,9 +111,10 @@ extension DeviceLibrary {
                     let output = update.work.appendingPathComponent(key)
                     let hash: String
                     if key == "songs" {
+                        let core = try selected.core.map { try EdenCore($0.folder, songs: Set($0.songs)) }
                         hash = try catalog.compose(root, out: output, choices: selected.songs.choices,
                                                    bindings: selected.songs.bindings, labels: selected.songs.labels,
-                                                   core: core(packs))
+                                                   core: core)
                     } else if key == "scenes" {
                         let layer = try layers.appendingPathComponent(current["layer"].text)
                         let database = layer.appendingPathComponent("romfs/" + databasePath)
@@ -154,8 +155,10 @@ extension DeviceLibrary {
         return try ids.compactMap { byID[$0] } + packs.filter { !ordered.contains(Data(try $0["id"].text.utf8)) }
     }
 
+    private typealias CoreSelection = (folder: URL, songs: [String])
+
     private func selections(_ packs: [JSON]) throws
-        -> (songs: DeviceSelection, scenes: SceneLayerPlan, choices: [[JSON]], tracks: [JSON]) {
+        -> (songs: DeviceSelection, scenes: SceneLayerPlan, choices: [[JSON]], tracks: [JSON], core: CoreSelection?) {
         let tracks = try dressedSongs(packs, wardrobe: wardrobe(packs))
         let songs = try DeviceSelection(tracks)
         var choices = try songs.choices.map { row in
@@ -168,22 +171,28 @@ extension DeviceLibrary {
                 return try ["id": pack["id"], "part": part]
             }
         }
-        if !choices.isEmpty { choices += try parts("core") }
+        let core = try choices.isEmpty ? nil : coreSelection(packs)
+        if let core {
+            var cores = try parts("core")
+            cores[0] = try cores[0].merging(["songs": .strings(core.songs)])
+            choices += cores
+        }
         let (plan, scenes) = try sceneSelection(packs, songs: choices)
         let costumes = try parts("costumes").sorted {
             try $0["id"].text.utf8.lexicographicallyPrecedes($1["id"].text.utf8)
         }
-        return try (songs, plan, [choices, scenes, costumes, parts("resources")], tracks)
+        return try (songs, plan, [choices, scenes, costumes, parts("resources")], tracks, core)
     }
 
-    private func core(_ packs: [JSON]) throws -> EdenCore? {
+    private func coreSelection(_ packs: [JSON]) throws -> CoreSelection? {
         guard let pack = try packs.first(where: {
             try $0["enabled"].boolean && $0.get("parts")?.get("core") != nil
         }) else { return nil }
         let author = try pack["author"].text
         let tracks = try enabledSongs(packs.filter { try $0["author"].text == author })
         let ids = try tracks.filter { try $0["status"].text == "ok" }.map { try $0["id"].text }
-        return try EdenCore(root.appendingPathComponent("ready/core/" + pack["id"].text), songs: Set(ids))
+        let folder = try root.appendingPathComponent("ready/core/" + pack["id"].text)
+        return (folder, ids.sorted { $0.utf8.lexicographicallyPrecedes($1.utf8) })
     }
 
     private func sceneSelection(_ packs: [JSON], songs: [JSON]) throws -> (SceneLayerPlan, [JSON]) {

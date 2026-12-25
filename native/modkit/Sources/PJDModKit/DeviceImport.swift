@@ -130,7 +130,7 @@ extension DeviceLibrary {
                 try saveScenes(files, songs: scenes, facts: data)
             }
         }
-        if songs.isEmpty && isCore(pack.fields) {
+        if songs.isEmpty && pack.files == nil {
             let out = work.appendingPathComponent("core")
             let (counts, notes) = try convertCore(pack.folder, to: out)
             pack.core = counts
