@@ -9,6 +9,7 @@ struct PJDModView: View {
     var body: some View {
         NavigationStack {
             List {
+                if manager.receiving { ProgressView(DeviceText.receiving) }
                 if let error = manager.page.bootError {
                     Text(error).foregroundStyle(.red)
                 }
@@ -59,7 +60,7 @@ struct PJDModView: View {
                         }
                     }
                 } else if manager.pending.isEmpty {
-                    Text(DeviceText.empty(Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as! String))
+                    Text(DeviceText.empty)
                         .foregroundStyle(.secondary)
                 }
             }
@@ -79,7 +80,12 @@ struct PJDModView: View {
             }
             .navigationTitle(DeviceText.title)
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
+                ToolbarItemGroup(placement: .confirmationAction) {
+                    Menu(DeviceText.receive) {
+                        Button(DeviceText.pickFiles) { manager.pick(folder: false) }
+                        Button(DeviceText.pickFolder) { manager.pick(folder: true) }
+                    }
+                    .disabled(manager.receiving || manager.importing || manager.applying)
                     Button(DeviceText.done) { manager.close() }
                         .disabled(manager.importing || manager.applying)
                 }

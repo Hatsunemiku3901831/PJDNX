@@ -69,6 +69,7 @@ final class PJDModManager: ObservableObject {
     private var task: PJDLongTask?
     @Published var page: DeviceManagement
     @Published var pending = pjdPending()
+    @Published var receiving = false
     @Published var showingImport = false
     @Published var importing = false
     @Published var source = ""
@@ -123,6 +124,21 @@ final class PJDModManager: ObservableObject {
         ids.move(fromOffsets: offsets, toOffset: target)
         try! library.setOrder(ids)
         page = try! library.management()
+    }
+
+    func pick(folder: Bool) {
+        PJDPicker.show(folder: folder, from: controller!) { urls in
+            self.receiving = true
+            pjdTake(urls) { intake, failures in
+                self.receiving = false
+                if !failures.isEmpty {
+                    self.refused = (DeviceText.cannotReceive, failures.joined(separator: "\n"))
+                }
+                if !intake.game.isEmpty || !intake.keys.isEmpty {
+                    fputs("PJDIOS: the game page is not here yet\n", stderr)
+                }
+            }
+        }
     }
 
     func discard(_ item: DevicePending) {

@@ -10,11 +10,11 @@ final class DeviceInboxTests {
     private var store: DeviceInbox
 
     init() throws {
-        let mods = root.appendingPathComponent("Mods"), documents = root.appendingPathComponent("Documents")
-        inbox = mods.appendingPathComponent("Inbox")
-        tmp = mods.appendingPathComponent("tmp")
-        folder = documents.appendingPathComponent("MOD 导入")
-        store = DeviceInbox(mods: mods, documents: documents)
+        let home = DeviceHome(root)
+        inbox = home.mods.appendingPathComponent("Inbox")
+        tmp = home.mods.appendingPathComponent("tmp")
+        folder = root.appendingPathComponent("Documents/导入")
+        store = DeviceInbox(home)
         try store.start()
     }
 
@@ -47,8 +47,17 @@ final class DeviceInboxTests {
         #expect(!fm.fileExists(atPath: older.path))
     }
 
+    @Test func listReceivedFolder() throws {
+        let pack = root.appendingPathComponent("pack")
+        try Data([1, 2]).writeFile(pack.appendingPathComponent("config.toml"))
+        try Data([3, 4, 5]).writeFile(pack.appendingPathComponent("rom/a.bin"))
+        try store.receive(pack)
+        #expect(try store.list().map(\.bytes) == [5])
+    }
+
     @Test func scanCandidates() throws {
-        for path in ["a.ZIP", "b.7z", "c.rar", "dir/file.txt", "skip.txt", ".hidden.zip",
+        for path in ["a.ZIP", "b.7z", "c.rar", "dir/config.toml", "other/file.txt", "game.xci", "prod.keys",
+                     "skip.txt", ".hidden.zip",
                      "已导入/old.zip", "未通过/bad.zip"] {
             try Data([1]).writeFile(folder.appendingPathComponent(path))
         }

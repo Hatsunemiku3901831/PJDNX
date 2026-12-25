@@ -7,6 +7,11 @@ public struct DeviceLine {
 
 public enum DeviceText {
     public static let title = "MOD 管理"
+    public static let receive = "导入"
+    public static let pickFiles = "选择文件"
+    public static let pickFolder = "选择文件夹"
+    public static let receiving = "正在收进来…"
+    public static let cannotReceive = "没能收进来"
     public static let done = "完成"
     public static let pending = "待导入"
     public static let importAll = "全部导入"
@@ -33,9 +38,7 @@ public enum DeviceText {
     public static let stay = "请留在这个页面，屏幕不会自己锁。切走就会停，回来接着导。"
     public static let results = "导入结果"
 
-    public static func empty(_ app: String) -> String {
-        "还没有导入 MOD。\n在“文件”App 里长按压缩包，选“分享”，再选“\(app)”；或者把压缩包放进“MOD 导入”文件夹。"
-    }
+    public static let empty = "还没有导入 MOD。\n点右上角“导入”，选歌曲包、衣装包或者资源包，zip、7z、rar 和文件夹都可以；也可以把它们放进“导入”文件夹。"
 
     public static func pendingRow(_ item: DevicePending) -> DeviceLine {
         DeviceLine(title: item.name, subtitle: String(format: "%.1f MB", Double(item.bytes) / 1048576))

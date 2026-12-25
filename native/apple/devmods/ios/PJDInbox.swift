@@ -1,8 +1,7 @@
 import UIKit
 import PJDModKit
 
-var pjdInbox = DeviceInbox(mods: URL.applicationSupportDirectory.appendingPathComponent("Mods"),
-                           documents: .documentsDirectory)
+var pjdInbox = DeviceInbox(pjdHome)
 let pjdPendingChanged = Notification.Name("PJDDevModsPendingChanged")
 private let receiveQueue = DispatchQueue(label: "pjd.devmods.receive")
 private var stable = [DevicePending]()
@@ -41,9 +40,41 @@ public func pjdDevModsOpen(_ contexts: NSSet) {
     }
 }
 
+func pjdTake(_ urls: [URL], done: @escaping (DeviceIntake, [String]) -> Void) {
+    let scoped = urls.filter { $0.startAccessingSecurityScopedResource() }
+    receiveQueue.async { [inbox = pjdInbox] in
+        var failures = [String]()
+        func failed(_ name: String, _ error: Error) {
+            fputs("[RED] devmods: receive failed: \(name): \(error.localizedDescription)\n", stderr)
+            failures.append("\(name)：\(error.localizedDescription)")
+        }
+
+        let intake: DeviceIntake
+        do {
+            intake = try DeviceIntake(urls)
+        } catch {
+            let path = (error as NSError).userInfo[NSFilePathErrorKey] as? NSString
+            failed(path?.lastPathComponent ?? urls.map(\.lastPathComponent).joined(separator: "、"), error)
+            intake = try! DeviceIntake([])
+        }
+        for url in intake.mods {
+            do {
+                try inbox.receive(url)
+            } catch {
+                failed(url.lastPathComponent, error)
+            }
+        }
+        DispatchQueue.main.async { [failures] in
+            for url in scoped { url.stopAccessingSecurityScopedResource() }
+            if !intake.mods.isEmpty { notifyPending(received: true) }
+            done(intake, failures)
+        }
+    }
+}
+
 @_cdecl("pjd_devmods_active")
 public func pjdDevModsActive() {
-    let scan = try! pjdInbox.scan(at: Date())
+    let scan = (try? pjdInbox.scan(at: Date())) ?? (items: [], unsettled: true)
     stable = scan.items
     notifyPending(received: false)
     if scan.unsettled {

@@ -29,6 +29,11 @@ struct DeviceTextTests {
 
     @Test func managementText() {
         #expect(DeviceText.title == "MOD 管理")
+        #expect(DeviceText.receive == "导入")
+        #expect(DeviceText.pickFiles == "选择文件")
+        #expect(DeviceText.pickFolder == "选择文件夹")
+        #expect(DeviceText.receiving == "正在收进来…")
+        #expect(DeviceText.cannotReceive == "没能收进来")
         #expect(DeviceText.done == "完成")
         #expect(DeviceText.pending == "待导入")
         let item = DevicePending(url: URL(fileURLWithPath: "歌集.zip"), bytes: 1_572_864, inbox: true)
@@ -40,7 +45,7 @@ struct DeviceTextTests {
         #expect(DeviceText.delete == "删除")
         #expect(DeviceText.keepScores == "已有的成绩会保留。")
         #expect(DeviceText.cancel == "取消")
-        #expect(DeviceText.empty("歌姬计划") == "还没有导入 MOD。\n在“文件”App 里长按压缩包，选“分享”，再选“歌姬计划”；或者把压缩包放进“MOD 导入”文件夹。")
+        #expect(DeviceText.empty == "还没有导入 MOD。\n点右上角“导入”，选歌曲包、衣装包或者资源包，zip、7z、rar 和文件夹都可以；也可以把它们放进“导入”文件夹。")
         #expect(DeviceText.apply == "应用更改")
         #expect(DeviceText.unchanged == "没有未应用的更改")
     }

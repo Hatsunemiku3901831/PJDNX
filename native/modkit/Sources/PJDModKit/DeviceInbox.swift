@@ -9,19 +9,22 @@ public struct DevicePending: Equatable {
 
 public struct DeviceInbox {
     public let mods: URL
+    private let home: DeviceHome
     private let inbox: URL
     private let tmp: URL
     private let folder: URL
     private var samples = [URL:(snapshot: Snapshot, since: Date)]()
 
-    public init(mods: URL, documents: URL) {
-        self.mods = mods
+    public init(_ home: DeviceHome) {
+        self.home = home
+        mods = home.mods
         inbox = mods.appendingPathComponent("Inbox")
         tmp = mods.appendingPathComponent("tmp")
-        folder = documents.appendingPathComponent("MOD 导入")
+        folder = home.inbox
     }
 
     public func start() throws {
+        try home.prepare()
         let fm = FileManager.default
         for directory in [inbox, folder.appendingPathComponent("已导入"), folder.appendingPathComponent("未通过")] {
             try fm.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -67,20 +70,23 @@ public struct DeviceInbox {
         let directories = try fm.contentsOfDirectory(at: inbox, includingPropertiesForKeys: [.creationDateKey])
         return try directories.map { dir in
             let date = try dir.resourceValues(forKeys: [.creationDateKey]).creationDate!
-            let file = try fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: [.fileSizeKey])[0]
-            let size = try file.resourceValues(forKeys: [.fileSizeKey]).fileSize!
+            let file = try fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: [.isDirectoryKey])[0]
+            let directory = try file.resourceValues(forKeys: [.isDirectoryKey]).isDirectory!
+            let size = try Snapshot(file, directory: directory).bytes
             return (date, DevicePending(url: file, bytes: size, inbox: true))
         }.sorted { $0.0 < $1.0 }.map(\.1)
     }
 
+    public func entries() throws -> [URL] {
+        try DeviceIntake.entries(in: folder).filter {
+            $0.lastPathComponent != "已导入" && $0.lastPathComponent != "未通过"
+        }
+    }
+
     public mutating func scan(at now: Date) throws -> (items: [DevicePending], unsettled: Bool) {
-        let entries = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.isDirectoryKey])
         var current = [URL:(snapshot: Snapshot, since: Date)](), items = [DevicePending]()
-        for url in entries {
-            let name = url.lastPathComponent
-            if name.hasPrefix(".") || name == "已导入" || name == "未通过" { continue }
+        for url in try DeviceIntake(entries()).mods {
             let directory = try url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory!
-            if !directory && !["zip", "7z", "rar"].contains(url.pathExtension.lowercased()) { continue }
             let snapshot = try Snapshot(url, directory: directory)
             let previous = samples[url]
             let since = previous?.snapshot == snapshot ? previous!.since : now
