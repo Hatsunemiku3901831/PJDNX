@@ -17,6 +17,7 @@
 - **衣装包和资源包** 只有“歌姬计划”能导入，由同一个内核里 `Device` 开头的文件分类、转换和合层，Mac 的构建不经过它们。冻结用例里，产物与参考实现逐项相同，只有歌的包与改动前逐项相同，iPad 上也核对过（2026-12-23）。规格见 modules 卡的专题导读。
 - **歌的影片、3D PV 和公共包** 也只在设备端，用同一个内核。导入时给影片换封装，把 3D 素材转好存进库；应用时决定每首放 3D、影片还是封面，3D 的合成单独一层。日版有哪些舞台、动作、特效，写在底的 `scenes.json` 里，做底时从装着的镜像现算。`pjdmod` 多了两个给检查用的命令：`device-movie` 给影片换封装，`device-chart` 去掉谱面里的场景指令。Mac 上的产物与参考实现逐项相同。2026-12-25 在 iPad 上用“歌姬计划M”更新 Doatz 并导入四个样本包和一个公共包，四层同挂后共 269 首。能收什么、放不了什么见 [media](media.md)。
 - **设备端导入** 歌曲表里读不懂的行会跳过，同一字段的值有冲突时用后一个，行号记在对应歌曲的说明或拒收原因里，找不到对应歌曲时记在包的说明里。
+- **Eden 歌曲包** 台账为 Eden 的 144 首歌保留曲号。设备端按原曲号和谱面指纹认歌，任意一张谱对上就沿用登记的身份和曲号，没认出的按普通歌曲导入。同一首已被另一个包收下，即使那个包已停用，也要先删掉才能换包。
 
 ## 已定结论与规则
 
@@ -94,7 +95,7 @@
 | 类别 | 路径 |
 | --- | --- |
 | 构建与扩展 | [song-id](../../features/song-id) |
-| 功能与预设 | [features.py](../../pjdios/features.py) · [features.json](../../profiles/0100F3100DA46000/features.json) · [eden_preset.py](../../pjdios/eden_preset.py) · [eden144.tsv](../../profiles/0100F3100DA46000/eden144.tsv) · [test_features.py](../../tests/test_features.py) |
+| 功能与预设 | [features.py](../../pjdios/features.py) · [features.json](../../profiles/0100F3100DA46000/features.json) · [eden_preset.py](../../pjdios/eden_preset.py) · [eden144.tsv](../../profiles/0100F3100DA46000/eden144.tsv) · [eden.tsv](../../profiles/0100F3100DA46000/eden.tsv) · [test_features.py](../../tests/test_features.py) |
 | 代码 | [edan_mods.py](../../pjdios/edan_mods.py) · [device.py](../../pjdios/device.py) · [song_import.py](../../pjdios/song_import.py) · [import_fields.py](../../pjdios/import_fields.py) · [mac_product.py](../../pjdios/mac_product.py) · [eden.py](../../pjdios/eden.py) · [eligibility.py](../../pjdios/eligibility.py) · [fixed.py](../../pjdios/fixed.py) · [adaptations.py](../../pjdios/adaptations.py) · [reviewed.py](../../pjdios/reviewed.py) · [songs/](../../pjdios/songs) · [modkit.py](../../pjdios/modkit.py) · [modkit/](../../native/modkit) |
 | 测试 | [test_eden.py](../../tests/test_eden.py) · [test_eligibility.py](../../tests/test_eligibility.py) · [test_fixed.py](../../tests/test_fixed.py) · [test_parity.py](../../tests/test_parity.py) · [test_windows_integration.py](../../tests/test_windows_integration.py) · [test_modkit.py](../../tests/test_modkit.py) |
 | 配置 | [reviewed.tsv](../../profiles/0100F3100DA46000/reviewed.tsv) · [held-songs.tsv](../../profiles/0100F3100DA46000/held-songs.tsv) |

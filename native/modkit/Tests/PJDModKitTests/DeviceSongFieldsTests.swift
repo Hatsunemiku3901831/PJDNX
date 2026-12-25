@@ -87,6 +87,79 @@ struct DeviceSongFieldsTests {
         #expect(fields["lyric.001"] == " 甲")
     }
 
+    @Test func mergesRepeatedLyrics() throws {
+        let ids = Array(1...160)
+        let lines = ["甲", "乙", "丙"]
+        let rows = ids.map { String(format: "lyric.%03d=", $0) + lines[($0 - 1) % 3] }
+        let result = try importedLyrics(rows, ids)
+        #expect(result.fields.filter { $0.key.hasPrefix("lyric.") } ==
+                ["lyric.001": "甲", "lyric.002": "乙", "lyric.003": "丙"])
+        #expect(result.ids.count == 160)
+        for (i, id) in result.ids.enumerated() {
+            #expect(result.fields[String(format: "lyric.%03d", id)] == lines[i % 3])
+        }
+    }
+
+    @Test func preservesLyricsWithinLimit() throws {
+        let original = Dictionary(uniqueKeysWithValues: (1...149).map { (String(format: "lyric.%03d", $0), "甲") })
+        var fields = original
+        let numbers = lyricNumbers(&fields)
+        let chart = lyricChart(Array(1...149))
+        #expect(numbers.isEmpty)
+        #expect(fields == original)
+        #expect(try renumbered(chart, numbers) == chart)
+    }
+
+    @Test func cannotMergeDistinctLyrics() {
+        var fields = Dictionary(uniqueKeysWithValues: (1...150).map { (String(format: "lyric.%03d", $0), String($0)) })
+        #expect(lyricNumbers(&fields).isEmpty)
+    }
+
+    @Test func blanksMissingLyric() throws {
+        let result = try importedLyrics(["lyric.001=甲", "lyric.003=乙"], [1, 2, 3])
+        #expect(result.ids == [1, -1, 3])
+        #expect(result.notes == ["包里有 1 句歌词没有字，先空着"])
+    }
+
+    @Test func blanksAllMissingLyrics() throws {
+        let result = try importedLyrics([], [1, 2, 3])
+        #expect(result.ids == [-1, -1, -1])
+    }
+
+    @Test func blankDoesNotSelectLyricZero() throws {
+        let result = try importedLyrics(["lyric.000=丙", "lyric.001=甲", "lyric.003=乙"], [1, 2, 3])
+        #expect(result.ids == [1, -1, 3])
+    }
+
+    @Test func blanksBeforeReusingANumber() throws {
+        // Two translations keep 1 and 2 separate from the same lines at 3 and 4.
+        var rows = ["lyric_en.001=A", "lyric_en.002=B"]
+        for id in 1...161 where id != 5 {
+            let line = id >= 150 ? "丙" : (id.isMultiple(of: 2) ? "乙" : "甲")
+            rows.append(String(format: "lyric.%03d=", id) + line)
+        }
+        let result = try importedLyrics(rows, [5, 150])
+        #expect(result.fields["lyric.005"] == "丙")
+        #expect(result.ids == [-1, 5])
+    }
+
+    private func lyricChart(_ ids: [Int]) -> Data {
+        var words = [0x14050921, 1, 0, 25, 58, 1200, 6, 1, 120000, 86000, 0, 220000, 500, 0]
+        for (i, id) in ids.enumerated() { words += [1, 100 * (i + 1), 24, id, 0xffffffff] }
+        return Data.words(words + [1, 100000, 32, 0])
+    }
+
+    private func importedLyrics(_ rows: [String], _ ids: [Int]) throws
+        -> (fields: SongFields, ids: [Int], notes: [String]) {
+        let folder = try fixture.pack("lyrics", charts: [1], fields: rows)
+        try lyricChart(ids).write(to: folder.appendingPathComponent("rom/script/pv_101_easy.dsc"))
+        let (song, fields) = try imported(folder)
+        let path = try fixture.mods.appendingPathComponent("ready/songs/\(song["id"].text)/charts/chart_1.dsc")
+        let lyrics = try chartCommands(Data(contentsOf: path)).filter { $0.op == 24 }
+        let numbers = try lyrics.map { try Int(Int32(truncatingIfNeeded: $0.words.word(4))) }
+        return try (fields, numbers, song["pv"]["charts"].strings)
+    }
+
     private func receive(_ folder: URL) throws -> JSON {
         let report = try fixture.library.importSource(folder, available: .max, media: fixture.media,
                                                       imported: "2026-12-24T00:00:00Z")

@@ -44,7 +44,12 @@ struct DeviceSong {
             let accepted = key != "pre_play_script" && (try? resource(key, value, name, name, "") ?? "") != nil
             if accepted { kept[key] = value } else { dropped[key] = value }
         }
-        let picked = try PickedCharts(&kept, song: item.song, name: name, files: files, movie: movie, out: out)
+        let eden = edenCharts[item.pv, default: []].filter { $0.id == item.pid }
+        // A missing number may be filled by an unrelated line during renumbering.
+        let lyrics = Set(kept.keys.filter { $0.hasPrefix("lyric.") }.compactMap { Int($0.dropFirst(6)) })
+        let numbers = lyricNumbers(&kept)
+        let picked = try PickedCharts(&kept, song: item.song, name: name, files: files, movie: movie, out: out,
+                                      eden: eden, lyrics: lyrics, numbers: numbers)
         kept["movie_file_name"] = "rom/movie/\(name).mp4"
         kept["movie_surface"] = "FRONT"
         kept["movie_pv_type"] = "ONLY"
@@ -64,11 +69,37 @@ struct DeviceSong {
     }
 }
 
+func lyricNumbers(_ song: inout SongFields) -> [Int: Int] {
+    var lines = [Int: [String: Data]](), keys = [String]()
+    for (key, value) in song where key.hasPrefix("lyric") {
+        let parts = key.split(separator: ".")
+        guard let number = Int(parts[1]), number > 0 else { continue }
+        lines[number, default: [:]][String(parts[0])] = Data(value.utf8)
+        keys.append(key)
+    }
+    guard lines.keys.contains(where: { $0 > 149 }) else { return [:] }
+    let groups = Dictionary(grouping: lines.keys.sorted()) { lines[$0]! }.values.sorted { $0[0] < $1[0] }
+    guard groups.count <= 149 else { return [:] }
+    let reserved = Set(groups.map { $0[0] })
+    var free = (1...149).filter { !reserved.contains($0) }.makeIterator()
+    var numbers = [Int: Int]()
+    for key in keys { song[key] = nil }
+    for group in groups {
+        let first = group[0], target = first <= 149 ? first : free.next()!
+        for number in group { numbers[number] = target }
+        for (language, bytes) in lines[first]! {
+            song[language + String(format: ".%03d", target)] = String(decoding: bytes, as: UTF8.self)
+        }
+    }
+    return numbers
+}
+
 private struct PickedCharts {
     var charts = [(source: String, name: String)](), sources = [String: String](), notes = [String]()
 
     init(_ kept: inout SongFields, song: SongFields, name: String, files: DevicePackFiles, movie: Bool,
-         out: URL) throws {
+         out: URL, eden: [EdenChart], lyrics: Set<Int>, numbers: [Int: Int]) throws {
+        var blank = Set<Int>()
         for level in ["easy", "normal", "hard", "extreme"] {
             let stem = "difficulty.\(level)."
             var rows = [SongFields](), editions = Set<String>()
@@ -86,16 +117,27 @@ private struct PickedCharts {
                 let path = row["script_file_name"] ?? "rom/script/\(name)_\(level)_row\(i).dsc"
                 row["script_file_name"] = path
                 let chart = try files.read(source)
-                if let reason = try refusal(chart, &row, editions) {
+                let commands = try chartCommands(chart)
+                if let reason = try refusal(commands, &row, editions) {
                     if !notes.contains("\(level)：\(reason)") { notes.append("\(level)：\(reason)") }
                     continue
                 }
                 editions.insert(row["edition"]!)
                 row["script_format"] = String(format: "0x%08x", try chart.word(0))
-                let background = try backgroundChart(chart, movie: movie)
-                try background.writeFile(out.appendingPathComponent(path))
+                for command in commands where command.op == 24 {
+                    let number = try Int(Int32(truncatingIfNeeded: command.words.word(4)))
+                    if number > 0 && !lyrics.contains(number) { blank.insert(number) }
+                }
+                let background = try withoutRewinds(backgroundChart(chart, movie: movie))
+                let output = try renumbered(background, numbers, blank: blank)
+                try output.writeFile(out.appendingPathComponent(path))
                 charts.append((source, path))
-                if background != chart { sources[path] = sha256(chart) }
+                let fingerprint = try eden.isEmpty ? nil : chartFingerprint(chart)
+                if let rule = eden.first(where: { $0.notes == fingerprint }), rule.revision != "-" {
+                    sources[path] = rule.revision
+                } else if output != chart {
+                    sources[path] = sha256(chart)
+                }
                 rows.append(row)
             }
             for (i, row) in rows.enumerated() {
@@ -104,11 +146,13 @@ private struct PickedCharts {
             kept[stem + "length"] = String(rows.count)
         }
         if charts.isEmpty { throw ModKitError(notes.isEmpty ? "没有谱面文件" : notes.joined(separator: "；")) }
+        if !blank.isEmpty { notes.append("包里有 \(blank.count) 句歌词没有字，先空着") }
     }
 }
 
-private func refusal(_ chart: Data, _ row: inout SongFields, _ editions: Set<String>) throws -> String? {
-    let types = Set(try chartCommands(chart).filter { $0.op == 6 }.map { try $0.words.word(4) })
+private func refusal(_ commands: [(op: Int, words: Data)], _ row: inout SongFields,
+                     _ editions: Set<String>) throws -> String? {
+    let types = Set(try commands.filter { $0.op == 6 }.map { try $0.words.word(4) })
     if types.isEmpty { return "谱面里没有音符" }
     if !types.isSubset(of: buttons) { return "用了 New Classics 的新音符" }
     guard var edition = row["edition"] else { throw ModKitError("missing edition") }

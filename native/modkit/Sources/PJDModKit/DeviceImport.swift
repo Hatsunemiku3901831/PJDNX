@@ -64,9 +64,10 @@ extension DeviceLibrary {
         if !songs.isEmpty { progress("检查", 0, songs.count, written) }
         let plan = try base.allocate(ledger: previous, songs: request)
         let slots = try Dictionary(uniqueKeysWithValues: plan["songs"].items.map { (try $0["id"].text, try $0["slot"]) })
-        var revisions = [String:String]()
+        var revisions = [String:String](), owners = [String:String]()
         for other in others {
             for song in try other["songs"].items where try song["status"].text == "ok" {
+                owners[try song["id"].text] = try displayName(other)
                 revisions[try song["revision"].text] = try "\(song["id"].text)/pv-\(song["original"].integer)"
             }
         }
@@ -92,6 +93,9 @@ extension DeviceLibrary {
             let row: JSON = ["id": .string(song.id), "original": .int(song.original), "slot": slots[song.id]!,
                              "title": .string(song.fields["song_name"] ?? "")]
             do {
+                if let owner = owners[song.id] {
+                    throw ModKitError("《\(owner)》里已经有这一首。想换成这一份，先删掉那个包")
+                }
                 let entry: JSON
                 do {
                     (entry, pack.prepared[song.id]) = try autoreleasepool {
@@ -388,15 +392,18 @@ private struct DevicePackage {
             id = packagePrefix(folder, config: fields)
             let (_, roots) = try sources(folder, config: fields, device: true)
             notes = try packNotes(folder, fields).map(JSON.string)
+            let pack = try DevicePackFiles(folder, config: fields, roots: roots)
+            files = pack
             if try !existingFile(roots, "rom/mod_pv_db.txt").isEmpty {
                 let tracks = try discoverSongs(folder, metadata: (fields,id), device: true) {
                     notes.append(.string($0))
                 }
                 try require(!tracks.isEmpty, "歌曲包没有可导入的歌曲")
-                songs = tracks.map { DeviceTrack(id: $0.pid, original: $0.pv, fields: $0.song, source: .dml($0)) }
+                for var item in tracks {
+                    if let id = edenID(item, pack) { item.pid = id }
+                    songs.append(DeviceTrack(id: item.pid, original: item.pv, fields: item.song, source: .dml(item)))
+                }
             }
-            let pack = try DevicePackFiles(folder, config: fields, roots: roots)
-            files = pack
             // A motion pack may bring a song table only to adjust an official song.
             let charted = songs.contains { $0.fields.keys.contains { $0.hasSuffix(".script_file_name") } }
             if !songs.isEmpty && !charted, try isPublic(pack) {

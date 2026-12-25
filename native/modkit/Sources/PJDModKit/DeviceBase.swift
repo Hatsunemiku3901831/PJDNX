@@ -3,6 +3,9 @@ import Foundation
 // Increment the suffix when base generation changes without a change to the tables.
 private let baseKit = tablesDigest + "-2"
 let baseManifest = try! baseTables["OVERLAY"].text
+let edenLedger: [JSON] = Dictionary(grouping: edenRows, by: \.chart.id).map { id, rows in
+    ["id": .string(id), "slot": .int(rows[0].slot)]
+}
 
 public struct DeviceBase {
     let doc: JSON
@@ -59,7 +62,7 @@ public struct DeviceBase {
         let folder = root.appendingPathComponent("without-11/romfs/rom_switch_dlc/dlc_patch/rom")
         let empty = folder.appendingPathComponent("dlc10_customize_item_info.txt")
         try Data("customize_item.length=0\r\n".utf8).writeFile(empty)
-        try write(root, files: records, occupied: reservedSlots, ledger: edenPacks, mounts: content.installed,
+        try write(root, files: records, occupied: reservedSlots, ledger: edenLedger, mounts: content.installed,
                   manifest: manifest, costumes: costumes)
         // The running game can still be reading the previous overlay by path.
         _ = try FileManager.default.replaceItemAt(home.base, withItemAt: root)

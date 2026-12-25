@@ -7,6 +7,13 @@ private func chart(_ words: [Int32]) -> Data {
 }
 
 struct DeviceChartsTests {
+    @Test func dropsOnlyEmptyRewinds() throws {
+        let empty = chart([1, 5000, 1, 4000, 1, 6000, 0])
+        #expect(try withoutRewinds(empty) == chart([1, 5000, 1, 6000, 0]))
+        let playing = chart([1, 5000, 1, 4000, 6, 0, 240000, 96000, 0, 300000, 500, 2, 0])
+        #expect(try withoutRewinds(playing) == playing)
+    }
+
     @Test func dropsSceneCommands() throws {
         let source = chart([1, 0, 2, 0, -5, 0, 0, 25, 1, 50, 26, 0, 1, 58, 1200,
                             6, 1, 120000, 86000, -360, 220000, 500, -2, 1, 100000, 32, 0])

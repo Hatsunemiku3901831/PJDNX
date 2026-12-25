@@ -4,6 +4,12 @@ import Testing
 @testable import PJDModKit
 
 struct DeviceBaseTests {
+    @Test func preservesEdenLedger() throws {
+        let ledger = try ledgerRows(edenLedger)
+        #expect(try ledger.items.count == 144)
+        #expect(try sha256(ledger.canonical()) == "58af34e343466aafef4c8ffc87d34bee3ba6fe4770ee8c0e4b4206328f325ea7")
+    }
+
     @Test func deviceBaseInventory() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }

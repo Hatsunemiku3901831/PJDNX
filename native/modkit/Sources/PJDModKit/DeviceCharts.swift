@@ -37,3 +37,29 @@ func chartCommands(_ chart: Data) throws -> [(op: Int, words: Data)] {
     try require(offset == chart.count, "+0x\(String(offset, radix: 16)): data after END")
     return commands
 }
+
+func withoutRewinds(_ chart: Data) throws -> Data {
+    let commands = try chartCommands(chart)
+    var out = try Data(chart.part(0, 4)), previous: Int?
+    for (i, command) in commands.enumerated() {
+        if command.op == 1 {
+            let time = try Int(Int32(truncatingIfNeeded: command.words.word(4)))
+            if let previous, time < previous, commands[i + 1].op == 1 { continue }
+            previous = time
+        }
+        out.append(command.words)
+    }
+    return out
+}
+
+func renumbered(_ chart: Data, _ numbers: [Int: Int], blank: Set<Int> = []) throws -> Data {
+    if numbers.isEmpty && blank.isEmpty { return chart }
+    var out = chart
+    for command in try chartCommands(chart) where command.op == 24 {
+        let number = try Int(Int32(truncatingIfNeeded: command.words.word(4)))
+        if let target = blank.contains(number) ? 0xffffffff : numbers[number] {
+            out.put(command.words.startIndex + 4, [target])
+        }
+    }
+    return out
+}

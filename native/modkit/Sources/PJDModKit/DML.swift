@@ -136,7 +136,8 @@ func resolve(_ roots: [URL], _ name: String) throws -> URL {
 }
 
 package struct DMLSong {
-    package let pid: String, pv: Int
+    package var pid: String
+    package let pv: Int
     package let song: SongFields
     let config: JSON, roots: [URL], sourceHash: String, fragment: Data, keys: [String]
     var notes = [String]()

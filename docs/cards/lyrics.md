@@ -35,7 +35,7 @@
 
 **歌词数据**
 
-- 缺失的日文歌词键不能推断为空行，也不能当作编号 0 的清屏。不从其他语言或其他包补值：1215 的 `lyric_en`、`lyric_ro` 不能冒充日文，1208 原 DB 第 904 行疑似缺等号，不能当已解析值或自动补全。[LYRIC_GAPS](../../PROJECT/lyrics/history/LYRIC_GAPS.md) · [LYRIC_SOURCES](../../PROJECT/lyrics/history/LYRIC_SOURCES.md) · [A1](../../PROJECT/IOS_A1_INTEGRATION.md)
+- 缺失的日文歌词键不能推断为空行，也不能当作编号 0 的清屏。不从其他语言或其他包补值：1215 的 `lyric_en`、`lyric_ro` 不能冒充日文，1208 原 DB 第 904 行疑似缺等号，不能当已解析值或自动补全。设备端导入的歌曲包例外，谱面引用的正数歌词号缺字时换成 `-1` 清空，缺几句写进说明（用户 2026-12-26 定）。[LYRIC_GAPS](../../PROJECT/lyrics/history/LYRIC_GAPS.md) · [LYRIC_SOURCES](../../PROJECT/lyrics/history/LYRIC_SOURCES.md) · [A1](../../PROJECT/IOS_A1_INTEGRATION.md)
 - JP 原谱确有非零编号显式声明为零字节的事件，已解析 543 槽中 144 槽共 508 次，同范围未见非零缺键。它与六曲缺键是两种形式，不能证明缺键应显示为空；跨层候选只作对照，覆盖不完整（静态观察）。[LYRIC_GAPS](../../PROJECT/lyrics/history/LYRIC_GAPS.md)
 - 长行使用独立缓冲，不截断文本，不删词、拆句或改时刻。[LYRICS](../../PROJECT/lyrics/history/LYRICS.md) · [A1](../../PROJECT/IOS_A1_INTEGRATION.md)
 - 按包和原号分别计数，同号跨包不合并，缺本包谱面就记缺项，不改用其他包或原版脚本。每个逻辑脚本保留原刻度，不按标题合并，不由别的难度推算时间。[LYRICS](../../PROJECT/lyrics/history/LYRICS.md) · [LYRIC_HOOKS](../../PROJECT/lyrics/history/LYRIC_HOOKS.md)

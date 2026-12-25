@@ -26,9 +26,13 @@ def main():
         image["version"] = int(image["version"])
         image["bytes"] = int(image["bytes"])
         image["songs"] = image["songs"].split("|") if image["songs"] else []
+    with (common.PROFILE / "eden.tsv").open(encoding="utf-8", newline="") as source:
+        eden = [[int(row["slot"]), row["id"], int(row["pv"]), row["notes"], row["revision"]]
+                for row in csv.DictReader(source, delimiter="\t")]
     tables = {
         "format": "pjdios-tables/1",
         "images": images,
+        "eden": eden,
         "DATABASE": DATABASE, "FIELD": FIELD, "LIST": LIST,
         "MAPPING": MAPPING,
         "modules": {

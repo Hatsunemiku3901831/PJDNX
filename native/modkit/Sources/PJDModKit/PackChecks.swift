@@ -36,8 +36,8 @@ func needsLongLyrics(_ fields: SongFields) -> Bool {
 package func analyzeCharts(_ entries: Properties, files: [String: URL], name: String, longLyrics: Bool = false,
                            geometry: Bool = false, controls: Bool = false, relaxed: Bool = false) throws -> JSON {
     let pack = String(name.prefix { $0 != "/" })
-    let xCover = try byPack[pack] == reviewed["X_COVER"].text
-    let rewind = try policy[pack] == reviewed["REWIND"].text
+    let xCover = try !relaxed && byPack[pack] == reviewed["X_COVER"].text
+    let rewind = try !relaxed && policy[pack] == reviewed["REWIND"].text
     var lyrics = Set<Int>()
     for (key, text) in entries where key.hasPrefix("lyric.") {
         guard let match = key.wholeMatch(of: #/lyric\.([0-9]{3})/#) else {
@@ -56,7 +56,7 @@ package func analyzeCharts(_ entries: Properties, files: [String: URL], name: St
               let path = files[ref] else { throw ModKitError("\(name): missing chart or format \(ref)") }
         let data = try Data(contentsOf: path)
         let source = "\(name)/\(ref)"
-        let info = pack.hasPrefix("mods-") ? try inspectImport(data, declared, source: source)
+        let info = relaxed || pack.hasPrefix("mods-") ? try inspectImport(data, declared, source: source)
             : try inspectDSC(data, declared, source: source, movieOnly: true, reviewedTime: rewind ? timePins : [])
         let revision = sha256(data)
         if xCover { try require(xRevisions.contains(revision), "\(name): X chart not in the reviewed output set") }
