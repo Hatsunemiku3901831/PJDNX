@@ -30,8 +30,9 @@ struct DeviceOverlaysTests {
     private func costumes() throws -> [URL] {
         let first = try part("z", files: ["objset/suit.farc": 1], costume: """
             {
-              "modules":[{"id":"41","cos":"12"}],
-              "customs":[{"id":"18","chara":"MIKU","parts":"KAMI","obj_id":"101","bind_module":"41"}],
+              "modules":[{"id":"41","cos":"12","shop_price":"900"}],
+              "customs":[{"id":"18","chara":"MIKU","parts":"KAMI","obj_id":"101","bind_module":"41",
+                          "shop_price":"100"}],
               "cos":{"mikitm":[{"id":"12","item.0":"101"}]},
               "items":{"mikitm":[{"no":"101","name":"发型"}]},
               "sets":[[4000,"SUIT","suit_obj.bin","suit_tex.bin","suit.farc"]],
@@ -67,6 +68,7 @@ struct DeviceOverlaysTests {
         #expect(try looseProperties(modules.member("gm_module_id.bin")) == [
             "module.data_list.length": "2", "module.0.id": "41", "module.0.cos": "12",
             "module.1.id": "36", "module.1.cos": "14",
+            "module.0.shop_price": "0", "module.1.shop_price": "0",
         ])
         #expect(try looseProperties(read("end_module_info.txt")) == [
             "module.length": "2", "module.1": "41", "module.2": "36",
@@ -77,6 +79,7 @@ struct DeviceOverlaysTests {
             "cstm_item.0.parts": "KAMI", "cstm_item.0.obj_id": "101", "cstm_item.0.bind_module": "41",
             "cstm_item.1.id": "9", "cstm_item.1.chara": "ALL", "cstm_item.1.obj_id": "102",
             "cstm_item.1.bind_module": "-1",
+            "cstm_item.0.shop_price": "0", "cstm_item.1.shop_price": "0",
         ])
         #expect(try looseProperties(read("end_customize_item_info.txt")) == [
             "customize_item.length": "2", "customize_item.1": "18", "customize_item.2": "9",

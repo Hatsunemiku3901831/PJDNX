@@ -108,6 +108,46 @@ extension MountedGame {
     }
 }
 
+func deviceCostumes(_ assets: JSON, rom: URL) throws -> JSON {
+    let files = Set(try assets["files"].strings.map { $0.lowercased() })
+    let groups = try Set(assets["sets"].pairs.compactMap { name, group in
+        try files.contains("objset/" + group.items[0].text.lowercased()) ? name : nil
+    })
+    var costumes = [String: [Int: [Int]]](), items = [String: [Int: Bool]]()
+    for path in costumeTables {
+        try autoreleasepool {
+            let archive = try DeviceArchive(Data(contentsOf: rom.appendingPathComponent(path), options: .alwaysMapped))
+            for (i, name) in archive.names.enumerated() where name.hasSuffix("itm_tbl.txt") {
+                let role = String(name.prefix(3)).uppercased(), fields = try looseProperties(archive.data(i))
+                for (n, row) in propertyGroup(fields, "item").sorted(by: { $0.key < $1.key }) {
+                    guard let value = row["no"] else { continue }
+                    let no = try assetNumber(value, "item.\(n).no")
+                    if items[role]?[no] != nil { continue }
+                    items[role, default: [:]][no] = row.allSatisfy { key, group in
+                        key.wholeMatch(of: #/objset\.\d+/#) == nil || groups.contains(group.uppercased())
+                    }
+                }
+                for (n, row) in propertyGroup(fields, "cos").sorted(by: { $0.key < $1.key }) {
+                    guard let value = row["id"] else { continue }
+                    let id = try assetNumber(value, "cos.\(n).id") + 1
+                    if costumes[role]?[id] != nil { continue }
+                    let count = try assetNumber(row["item.length"] ?? "0", "cos.\(n).item.length")
+                    costumes[role, default: [:]][id] = try (0..<count).map {
+                        try assetNumber(row["item.\($0)"] ?? "", "cos.\(n).item.\($0)")
+                    }
+                }
+            }
+        }
+    }
+    return .object(deviceRoles.map { chara, _ in
+        let role = String(chara.prefix(3))
+        let available = costumes[role, default: [:]].compactMap { id, parts in
+            parts.allSatisfy { items[role]?[$0] == true } ? id : nil
+        }
+        return (role, .array(available.sorted().map(JSON.int)))
+    })
+}
+
 private func assetNumber(_ value: String, _ key: String) throws -> Int {
     guard let number = Int(value) else { throw ModKitError("\(key): expected integer, got \(value)") }
     return number

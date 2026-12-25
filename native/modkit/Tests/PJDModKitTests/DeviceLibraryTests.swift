@@ -494,99 +494,115 @@ struct DeviceLibraryTests {
     }
 
     @Test func costumesInUse() throws {
-        func music(_ package: String) -> JSON {
-            let binding: JSON = ["package": .string(package), "character": .string("MIK"),
-                                 "source": .int(12), "costume": .int(2)]
-            let songs: [JSON] = [(101, "甲"), (102, "乙")].map { number, title in
-                ["id": .string("song-\(number)"), "original": .int(number), "title": .string(title),
-                 "status": .string("ok"), "bindings": ["performer.0.pv_costume": binding]]
-            }
-            return ["id": .string("music"), "name": .string("曲包"), "songs": .array(songs)]
-        }
-        let costume: JSON = ["status": .string("ok"), "character": .string("MIKU"),
-                             "sourceCos": .int(12), "cos": .int(2)]
-        let suit: JSON = ["id": .string("suit"), "name": .string("衣装包"), "songs": .array([])]
-        try place(music("suit"))
-        try place(suit.merging(["costumes": .array([costume])]))
-        let before = try payloadFiles(f.mods.path)
-        let disable = #expect(throws: ModKitError.self) { try f.library.setEnabled("suit", enabled: false) }
-        let remove = #expect(throws: ModKitError.self) { try f.library.delete("suit") }
-        for error in [disable, remove] {
-            #expect(error?.message == "歌曲《甲》正在用这里的衣装，先停用《曲包》这个包")
-        }
-        #expect(try payloadFiles(f.mods.path).matches(before))
-        try f.library.setEnabled("music", enabled: false)
-        try f.library.setEnabled("suit", enabled: false)
-        let disabled = #expect(throws: ModKitError.self) { try f.library.setEnabled("music", enabled: true) }
-        #expect(disabled?.message == "《甲》要用《衣装包》里的衣装，先启用它")
-        try place(suit)
-        let missing = #expect(throws: ModKitError.self) { try f.library.setEnabled("music", enabled: true) }
-        try fm.removeItem(at: f.mods.appendingPathComponent("mods.json"))
-        let apply = #expect(throws: ModKitError.self) { try f.library.apply(mounted: []) }
-        for error in [missing, apply] {
-            #expect(error?.message == "《甲》要的衣装不在了，重新导入带这套衣装的包，或者停用《曲包》")
-        }
-        try place(music("music"))
-        try f.library.setEnabled("music", enabled: false)
-        try f.library.setEnabled("music", enabled: true)
+        try importCostume("suit", cos: 1954)
+        let music = try receive(songWithCostume())["packs"].items[0]["id"].text
+        let suit = identityPrefix("suit"), path = f.mods.appendingPathComponent("Packs/\(music)/pack.json").path
+        let pack = try JSON.read(path), song = try pack["songs"].items[0]
+        let old: JSON = ["character": .string("MIK"), "source": .int(1954), "package": .string(suit),
+                         "module": .int(2), "costume": .int(2)]
+        let stored = try song.merging(["bindings": ["performer.0.pv_costume": old]])
+        try pack.merging(["songs": .array([stored])]).save(path)
+        try f.library.setEnabled(suit, enabled: false)
+        try f.library.setEnabled(music, enabled: false)
+        try f.library.setEnabled(music, enabled: true)
+        try f.library.apply(mounted: [])
+        #expect(try layerCostume(song) == "1")
+        try f.library.setEnabled(suit, enabled: true)
+        try f.library.apply(mounted: [])
+        #expect(try layerCostume(song) == "2")
+        try f.library.delete(suit)
+        try f.library.apply(mounted: [])
+        #expect(try layerCostume(song) == "1")
+        #expect(try JSON.read(path)["songs"].items[0].matches(stored))
     }
 
     @Test func songUsesOwnPackCostume() throws {
-        let folder = try songWithCostume()
-        try f.addCostumes([(31, 1954)], to: folder)
+        try importCostume("first", cos: 10451, chara: "LUKA")
+        let folder = try songWithCostume(10451, role: "LUK")
+        try f.addCostumes([(31, 10451)], to: folder, chara: "LUKA")
         let pack = try receive(folder)["packs"].items[0]
         let song = try pack["songs"].items[0]
-        let id = try pack["id"].text
         #expect(try song["status"].text == "ok")
-        #expect(try song["bindings"]["performer.0.pv_costume"]["package"].text == id)
+        #expect(try pack["costumes"].items[0]["cos"].integer == 3)
         try f.library.apply(mounted: [])
-        #expect(try layerCostume(song) == "2")
+        #expect(try layerCostume(song) == "3")
+        let id = try pack["id"].text
         try f.library.setEnabled(id, enabled: false)
         try f.library.setEnabled(id, enabled: true)
     }
 
     @Test func songUsesAnotherPack() throws {
-        let folder = try songWithCostume()
-        let missing = try receive(folder)["packs"].items[0]["songs"].items[0]
-        #expect(try missing["status"].text == "rejected")
-        #expect(try missing["reason"].text ==
-                "music PV101 performer.0.pv_costume (MIK COS 1954) 没有可用的衣装映射，先导入带这套衣装的包")
-        try importCostume("suit", cos: 1954)
+        let folder = try songWithCostume(10451, role: "LUK", fields: ["performer.0.costume=10451"])
         let song = try receive(folder)["packs"].items[0]["songs"].items[0]
-        #expect(try song["status"].text == "ok")
-        #expect(try song["bindings"]["performer.0.pv_costume"]["package"].text == identityPrefix("suit"))
+        try #require(song["status"].text == "ok", "\(song.pythonString)")
+        let id = try song["id"].text, ref: JSON = ["character": .string("LUK"), "source": .int(10451)]
+        #expect(try song["bindings"].matches(["performer.0.costume": ref, "performer.0.pv_costume": ref]))
+        try f.library.apply(mounted: [])
+        #expect(try layerCostume(song) == "1")
+        #expect(try layerCostume(song, "costume") == "1")
+        let note = "第 1 个角色的衣装（LUK 10451 号）现在没有，先用默认的。装上带它的衣装包或 DLC 以后会自动换回来"
+        #expect(try f.library.list()["pv"][id]["notes"].strings == [note])
+        try importCostume("suit", cos: 10451, chara: "LUKA")
+        #expect(try f.library.list()["pending"].boolean)
+        try f.library.apply(mounted: [])
+        #expect(try layerCostume(song) == "2")
+        #expect(try layerCostume(song, "costume") == "2")
+        #expect(try f.library.list()["pv"][id]["notes"].strings.isEmpty)
+        try f.library.setEnabled(identityPrefix("suit"), enabled: false)
+        #expect(try f.library.list()["pending"].boolean)
+        try f.library.apply(mounted: [])
+        #expect(try layerCostume(song) == "1")
+        #expect(try layerCostume(song, "costume") == "1")
+        #expect(try f.library.list()["pv"][id]["notes"].strings == [note])
     }
 
     @Test func ambiguousAndDisabledPacks() throws {
-        let folder = try songWithCostume()
-        try importCostume("second", cos: 1954)
-        try importCostume("first", cos: 1954)
-        let ambiguous = try receive(folder)["packs"].items[0]["songs"].items[0]
-        #expect(try ambiguous["reason"].text ==
-                "music PV101 performer.0.pv_costume (MIK COS 1954) 的衣装在几个包里都有：first、second")
-        try f.library.setEnabled(identityPrefix("first"), enabled: false)
+        try importCostume("second", cos: 10451, chara: "LUKA")
+        try importCostume("first", cos: 10451, chara: "LUKA")
+        let folder = try songWithCostume(10451, role: "LUK")
         let song = try receive(folder)["packs"].items[0]["songs"].items[0]
-        #expect(try song["bindings"]["performer.0.pv_costume"]["package"].text == identityPrefix("second"))
-        try f.library.setEnabled(identityPrefix("music"), enabled: false)
+        #expect(try song["status"].text == "ok")
+        try f.library.apply(mounted: [])
+        #expect(try layerCostume(song) == "3")
+        try f.library.setEnabled(identityPrefix("first"), enabled: false)
+        try f.library.apply(mounted: [])
+        #expect(try layerCostume(song) == "2")
         try f.library.setEnabled(identityPrefix("second"), enabled: false)
-        let disabled = try receive(folder)["packs"].items[0]["songs"].items[0]
-        #expect(try disabled["reason"].text == "《甲》要用《first》里的衣装，先启用它")
+        try f.library.apply(mounted: [])
+        #expect(try layerCostume(song) == "1")
     }
 
     @Test func lowJPCostumeWins() throws {
-        let folder = try f.folder("suit")
+        let folder = try songWithCostume(1, fields: ["performer.0.costume=1954"])
         try f.addCostumes([(31, 1)], to: folder)
-        let suit = try receive(folder)["packs"].items[0]
-        try #require(suit["costumes"].items[0]["status"].text == "ok")
-        let song = try receive(songWithCostume(1))["packs"].items[0]["songs"].items[0]
+        let pack = try receive(folder)["packs"].items[0]
+        try #require(pack["costumes"].items[0]["status"].text == "ok")
+        let song = try pack["songs"].items[0]
         #expect(try song["status"].text == "ok")
-        #expect(try song["bindings"].matches([:]))
+        let ref: JSON = ["character": .string("MIK"), "source": .int(1)]
+        #expect(try song["bindings"].matches(["performer.0.costume": ref, "performer.0.pv_costume": ref]))
+        try f.library.apply(mounted: [])
+        #expect(try layerCostume(song) == "1")
+        #expect(try layerCostume(song, "costume") == "1")
+    }
+
+    @Test func officialCostumeKeepsSelection() throws {
+        let choice: JSON = ["id": .string("music-101"), "slot": .int(983), "lock": .string("old")]
+        let ref: JSON = ["character": .string("MIK"), "source": .int(1)]
+        let song = try choice.merging(["status": .string("ok"), "original": .int(101),
+                                       "bindings": ["performer.0.pv_costume": ref]])
+        try place(["id": .string("music"), "songs": .array([song])])
+        let selection = "2cd638ddb5d7e6596e5c03e124132ba1d27e73b49d7b6fd21ddbc6b0bc8ec7d0"
+        let current: JSON = ["layer": .string("1"), "selection": .string(selection)]
+        try current.save(f.mods.appendingPathComponent("current").path)
+        #expect(try !f.library.list()["pending"].boolean)
     }
 
     @Test func reimportedCostumeKeepsBinding() throws {
         try importCostume("suit", cos: 1954)
         let song = try receive(songWithCostume())["packs"].items[0]["songs"].items[0]
-        #expect(try song["bindings"]["performer.0.pv_costume"]["costume"].integer == 2)
+        try f.library.apply(mounted: [])
+        #expect(try layerCostume(song) == "2")
         try f.library.setEnabled(identityPrefix("music"), enabled: false)
         try f.library.delete(identityPrefix("suit"))
         try importCostume("suit", cos: 1954)
@@ -595,15 +611,49 @@ struct DeviceLibraryTests {
         #expect(try layerCostume(song) == "2")
     }
 
-    private func songWithCostume(_ cos: Int = 1954) throws -> URL {
-        try f.pack("music", charts: [1], fields: ["performer.0.chara=MIK", "performer.0.pv_costume=\(cos)"])
+    @Test func costumeFollowsDLC() throws {
+        let song = try receive(songWithCostume(3))["packs"].items[0]["songs"].items[0]
+        let id = try song["id"].text
+        try f.library.apply(mounted: [])
+        #expect(try layerCostume(song) == "1")
+        let note = "第 1 个角色的衣装（MIK 3 号）现在没有，先用默认的。装上带它的衣装包或 DLC 以后会自动换回来"
+        #expect(try f.library.list()["pv"][id]["notes"].strings == [note])
+        let root = f.root.appendingPathComponent("Base"), path = root.appendingPathComponent("base.json").path
+        let installed: JSON = ["MIK": .array([.int(1), .int(3)]), "LUK": .array([.int(1)])]
+        try JSON.read(path).merging(["costumes": installed]).save(path)
+        let library = try DeviceLibrary(root: f.mods, base: DeviceBase(root), catalog: f.library.catalog)
+        #expect(try library.list()["pending"].boolean)
+        try library.apply(mounted: [])
+        #expect(try layerCostume(song) == "3")
+        #expect(try library.list()["pv"][id]["notes"].strings.isEmpty)
     }
 
-    private func layerCostume(_ song: JSON) throws -> String? {
-        let layer = try JSON.read(f.mods.appendingPathComponent("current").path)["layer"].text
-        let path = f.mods.appendingPathComponent("Layers/\(layer)/romfs/" + databasePath)
+    @Test func sceneFollowsCostume() throws {
+        try f.addSceneFacts()
+        let path = f.library.base.files.appendingPathComponent("scenes.json").path
+        try JSON.read(path).merging(["stages": .strings(["STG_A"])]).save(path)
+        let folder = try songWithCostume(1954, fields: ["field.0.stage=STG_A"])
+        let song = try receive(folder)["packs"].items[0]["songs"].items[0]
+        #expect(try f.library.list()["pv"][song["id"].text]["shown"].text == "3d")
+        try f.library.apply(mounted: [])
+        #expect(try layerCostume(song, scene: true) == "1")
+        try importCostume("suit", cos: 1954)
+        try f.library.apply(mounted: [])
+        #expect(try layerCostume(song, scene: true) == "2")
+    }
+
+    private func songWithCostume(_ cos: Int = 1954, role: String = "MIK", fields: [String] = []) throws -> URL {
+        try f.pack("music", charts: [1],
+                   fields: ["performer.0.chara=\(role)", "performer.0.pv_costume=\(cos)"] + fields)
+    }
+
+    private func layerCostume(_ song: JSON, _ key: String = "pv_costume", scene: Bool = false) throws -> String? {
+        let current = try JSON.read(f.mods.appendingPathComponent("current").path)
+        let layer = try (scene ? current["scenes"] : current)["layer"].text
+        let database = scene ? "rom_switch_dlc/dlc_patch/rom/dlc_patch_pv_db.txt" : databasePath
+        let path = f.mods.appendingPathComponent("Layers/\(layer)/romfs/" + database)
         let slot = try song["slot"].integer
-        return try parsePV(Data(contentsOf: path), path.path, only: slot).songs[slot]?["performer.0.pv_costume"]
+        return try parsePV(Data(contentsOf: path), path.path, only: slot).songs[slot]?["performer.0." + key]
     }
 
     private func progressReport(_ folder: URL) throws -> (JSON, [String]) {
@@ -615,9 +665,9 @@ struct DeviceLibraryTests {
         return try (report["packs"].items[0], steps)
     }
 
-    private func importCostume(_ name: String, cos: Int = 12) throws {
+    private func importCostume(_ name: String, cos: Int = 12, chara: String = "MIKU") throws {
         let folder = try f.folder(name)
-        try f.addCostumes([(31, cos)], to: folder)
+        try f.addCostumes([(31, cos)], to: folder, chara: chara)
         _ = try receive(folder)
     }
 

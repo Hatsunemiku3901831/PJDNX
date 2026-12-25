@@ -40,13 +40,14 @@ extension DeviceLibrary {
             try rows.isEmpty ? record != nil : record?.get("selection")?.text != selection(rows)
         }
         let error = root.appendingPathComponent("boot-error.txt")
-        return try ["packs": .array(packs), "pending": .bool(pending), "pv": backgrounds(packs, selected.scenes),
+        return try ["packs": .array(packs), "pending": .bool(pending),
+                    "pv": backgrounds(selected.tracks, selected.scenes),
                     "bootError": exists(error) ? .string(String(contentsOf: error, encoding: .utf8)) : .null]
     }
 
     // Songs imported before this was recorded have no entry.
-    private func backgrounds(_ packs: [JSON], _ plan: SceneLayerPlan) throws -> JSON {
-        try .object(enabledSongs(packs).compactMap { song in
+    private func backgrounds(_ songs: [JSON], _ plan: SceneLayerPlan) throws -> JSON {
+        try .object(songs.compactMap { song in
             guard try song["status"].text == "ok", let pv = song.get("pv") else { return nil }
             let id = try song["id"].text
             let state = plan.states[id], shown = state?.shown == true
@@ -58,20 +59,16 @@ extension DeviceLibrary {
     }
 
     public func setEnabled(_ id: String, enabled: Bool) throws {
-        let packs = try orderedPackages()
         var disabled = try disabledIDs()
         if enabled {
-            try requireCostumes(packs, enabling: id)
             disabled.remove(id)
         } else {
-            try requireUnused(id, in: packs)
             disabled.insert(id)
         }
         try edit { try $0.saveMods(disabled: disabled, order: order()) }
     }
 
     public func delete(_ id: String) throws {
-        try requireUnused(id, in: orderedPackages())
         let pack = try JSON.read(root.appendingPathComponent("Packs/\(id)/pack.json").path)
         try edit { update in
             try update.removePack(pack)
@@ -89,7 +86,6 @@ extension DeviceLibrary {
 
     public func apply(mounted: [String]) throws {
         let packs = try orderedPackages()
-        try requireCostumes(packs)
         let selected = try selections(packs)
         let previous = try Self.layerRecords(root)
         let layers = root.appendingPathComponent("Layers")
@@ -110,7 +106,7 @@ extension DeviceLibrary {
                     let output = update.work.appendingPathComponent(key)
                     let hash: String
                     if key == "songs" {
-                        hash = try catalog.compose(root, out: output, choices: choices,
+                        hash = try catalog.compose(root, out: output, choices: selected.songs.choices,
                                                    bindings: selected.songs.bindings, labels: selected.songs.labels)
                     } else if key == "scenes" {
                         let layer = try layers.appendingPathComponent(current["layer"].text)
@@ -153,19 +149,24 @@ extension DeviceLibrary {
     }
 
     private func selections(_ packs: [JSON]) throws
-        -> (songs: DeviceSelection, scenes: SceneLayerPlan, choices: [[JSON]]) {
-        let songs = try DeviceSelection(enabledSongs(packs))
+        -> (songs: DeviceSelection, scenes: SceneLayerPlan, choices: [[JSON]], tracks: [JSON]) {
+        let tracks = try dressedSongs(packs, wardrobe: wardrobe(packs))
+        let songs = try DeviceSelection(tracks)
+        let choices = try songs.choices.map { row in
+            guard let bindings = try songs.bindings.get(row["id"].text) else { return row }
+            return try row.merging(["bindings": bindings])
+        }
         func parts(_ key: String) throws -> [JSON] {
             try packs.compactMap { pack in
                 guard try pack["enabled"].boolean, let part = pack.get("parts")?.get(key) else { return nil }
                 return try ["id": pack["id"], "part": part]
             }
         }
-        let (plan, scenes) = try sceneSelection(packs, songs: songs.choices)
+        let (plan, scenes) = try sceneSelection(packs, songs: choices)
         let costumes = try parts("costumes").sorted {
             try $0["id"].text.utf8.lexicographicallyPrecedes($1["id"].text.utf8)
         }
-        return try (songs, plan, [songs.choices, scenes, costumes, parts("resources")])
+        return try (songs, plan, [choices, scenes, costumes, parts("resources")], tracks)
     }
 
     private func sceneSelection(_ packs: [JSON], songs: [JSON]) throws -> (SceneLayerPlan, [JSON]) {
@@ -199,42 +200,58 @@ extension DeviceLibrary {
         return songs
     }
 
-    private func requireUnused(_ id: String, in packs: [JSON]) throws {
-        for pack in packs where try pack["enabled"].boolean && !pack["id"].text.utf8.elementsEqual(id.utf8) {
-            for song in try pack["songs"].items where try song["status"].text == "ok" {
-                if try song["bindings"].pairs.contains(where: {
-                    try $0.1.get("package")?.text.utf8.elementsEqual(id.utf8) == true
-                }) {
-                    throw try ModKitError("歌曲《\(song["title"].text)》正在用这里的衣装，先停用《\(displayName(pack))》这个包")
-                }
-            }
+    func wardrobe(_ packs: [JSON]) throws -> [(pack: String, rows: [JSON])] {
+        try packs.compactMap { pack -> (pack: String, rows: [JSON])? in
+            guard try pack["enabled"].boolean, let rows = pack.get("costumes") else { return nil }
+            return try (pack["id"].text, rows.items)
+        }.sorted { $0.pack.utf8.lexicographicallyPrecedes($1.pack.utf8) }
+    }
+
+    func dressedSongs(_ packs: [JSON], wardrobe: [(pack: String, rows: [JSON])]) throws -> [JSON] {
+        try packs.filter { try $0["enabled"].boolean }.flatMap {
+            try dress($0["songs"].items, owner: $0["id"].text, wardrobe: wardrobe)
         }
     }
 
-    private func requireCostumes(_ packs: [JSON], enabling id: String? = nil) throws {
-        for pack in packs {
-            let own = try pack["id"].text
-            let included = try id.map { $0.utf8.elementsEqual(own.utf8) } ?? pack["enabled"].boolean
-            if !included { continue }
-            for song in try pack["songs"].items where try song["status"].text == "ok" {
-                for (_, binding) in try song["bindings"].pairs {
-                    guard let source = try binding.get("package")?.text,
-                          !source.utf8.elementsEqual(own.utf8) else { continue }
-                    let owner = try packs.first { try $0["id"].text.utf8.elementsEqual(source.utf8) }
-                    let costumes = try owner?.get("costumes")?.items ?? []
-                    guard let owner, try costumes.contains(where: { row in
-                        try row["status"].text == "ok"
-                            && row["character"].text.utf8.prefix(3).elementsEqual(binding["character"].text.utf8)
-                            && row["sourceCos"].integer == binding["source"].integer
-                            && row["cos"].integer == binding["costume"].integer
-                    }) else {
-                        throw try ModKitError("《\(song["title"].text)》要的衣装不在了，重新导入带这套衣装的包，或者停用《\(displayName(pack))》")
-                    }
-                    if try id != nil && !owner["enabled"].boolean {
-                        throw try ModKitError("《\(song["title"].text)》要用《\(displayName(owner))》里的衣装，先启用它")
-                    }
+    func dress(_ songs: [JSON], owner: String, wardrobe: [(pack: String, rows: [JSON])]) throws -> [JSON] {
+        let official = try base.doc["costumes"]
+        let ordered = wardrobe.filter { $0.pack.utf8.elementsEqual(owner.utf8) }
+            + wardrobe.filter { !$0.pack.utf8.elementsEqual(owner.utf8) }
+        func match(_ role: String, _ source: Int) throws -> (String, JSON)? {
+            for (id, rows) in ordered {
+                if let row = try rows.first(where: {
+                    try $0["status"].text == "ok" && $0["character"].text.utf8.prefix(3).elementsEqual(role.utf8)
+                        && $0["sourceCos"].integer == source
+                }) {
+                    return (id, row)
                 }
             }
+            return nil
+        }
+        return try songs.map { song in
+            guard try song["status"].text == "ok" else { return song }
+            var bindings = [(String, JSON)](), notes = try song.get("notes")?.strings ?? []
+            for (key, ref) in try song["bindings"].pairs {
+                let role = try ref["character"].text, source = try ref["source"].integer
+                guard let numbers = official.get(role) else { continue }
+                let choice: JSON
+                if try numbers.items.contains(where: { try $0.integer == source }) {
+                    if key.hasSuffix(".pv_costume") { continue }
+                    choice = ["costume": .int(source)]
+                } else if let (id, row) = try match(role, source) {
+                    choice = try ["costume": row["cos"], "module": row["id"], "package": .string(id)]
+                } else {
+                    choice = ["costume": .int(1)]
+                    if let part = key.firstMatch(of: #/performer\.(\d+)\./#), let actor = Int(part.1) {
+                        let note = "第 \(actor + 1) 个角色的衣装（\(role) \(source) 号）现在没有，先用默认的。"
+                            + "装上带它的衣装包或 DLC 以后会自动换回来"
+                        if !notes.contains(note) { notes.append(note) }
+                    }
+                }
+                let original: JSON = ["character": .string(role), "source": .int(source)]
+                bindings.append((key, try original.merging(choice)))
+            }
+            return try song.merging(["bindings": .object(bindings), "notes": .strings(notes)])
         }
     }
 

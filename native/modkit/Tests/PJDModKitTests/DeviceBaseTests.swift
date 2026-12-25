@@ -11,11 +11,12 @@ struct DeviceBaseTests {
         let sources = [("assets.json", Data("{}".utf8)), ("scenes.json", Data("{}".utf8))]
         for (name, data) in sources { try data.writeFile(files.appendingPathComponent(name)) }
         let records = sources.map { ($0.0, $0.1.fileRecord) }
-        try DeviceBase.write(root, files: records, occupied: [], ledger: [], mounts: ["romfs"], manifest: "fixture")
+        try DeviceBase.write(root, files: records, occupied: [], ledger: [], mounts: ["romfs"],
+                             manifest: "fixture", costumes: [:])
         let base = try DeviceBase(root)
         #expect(try inventory(files.path) == sources.map(\.0))
         #expect(try base.doc["files"].matches(payloadFiles(files.path)))
-        #expect(try base.doc["kit"].text == tablesDigest + "-1")
+        #expect(try base.doc["kit"].text == tablesDigest + "-2")
     }
 
     @Test func opensSealedArchive() throws {
@@ -41,7 +42,7 @@ struct DeviceBaseTests {
         let absent: JSON = ["id": .string("absent"), "slot": .int(984)]
         let occupied = Set(1...999).subtracting(983...986)
         try DeviceBase.write(root, files: [], occupied: occupied, ledger: [old, absent],
-                             mounts: ["romfs"], manifest: "fixture")
+                             mounts: ["romfs"], manifest: "fixture", costumes: [:])
         let base = try DeviceBase(root), ledger = try base.doc["ledger"].items
         let songs: [JSON] = [["id": .string("old"), "original": .int(1)], ["id": .string("b"), "original": .int(2)],
                              ["id": .string("a"), "original": .int(3)]]

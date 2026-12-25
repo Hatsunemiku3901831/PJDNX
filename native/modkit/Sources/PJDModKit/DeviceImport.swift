@@ -85,7 +85,7 @@ extension DeviceLibrary {
             }
         }
         var sources = [String:URL]()
-        let japanese = try songs.isEmpty ? [:] : catalog.inputs.costumes(catalog.product.rom, assets: [:])
+        let wardrobe = try wardrobe(others + [pack.report.merging(["enabled": .bool(true)])])
         for (index, song) in songs.enumerated() {
             progress("转制", index, songs.count, written)
             try require(!cancelled(), "已取消")
@@ -95,11 +95,7 @@ extension DeviceLibrary {
                 let entry: JSON
                 do {
                     (entry, pack.prepared[song.id]) = try autoreleasepool {
-                        try song.convert(row, folder: pack.folder, files: pack.files, work: work,
-                                         media: media) { role, cos, location in
-                            try importedCostume(role, cos, location, title: row["title"].text,
-                                                japanese: japanese, pack: pack, others: others)
-                        }
+                        try song.convert(row, folder: pack.folder, files: pack.files, work: work, media: media)
                     }
                 } catch {
                     written += try conversionBytes(song.id, work: work)
@@ -109,7 +105,8 @@ extension DeviceLibrary {
                 let revision = try entry["revision"].text
                 if let other = revisions[revision] { throw ModKitError("\(song.id) 与 \(other) 的谱面完全重复") }
                 progress("试合并", index, songs.count, written)
-                try trial([entry], work: work, sources: [song.id:work], written: &written)
+                let track = try dress([entry], owner: pack.id, wardrobe: wardrobe)
+                try trial(track, work: work, sources: [song.id:work], written: &written)
                 revisions[revision] = "\(song.id)/pv-\(song.original)"
                 sources[song.id] = work
                 pack.rows.append(entry)
@@ -135,7 +132,9 @@ extension DeviceLibrary {
         }
         if !sources.isEmpty {
             progress("试合并", songs.count, songs.count, written)
-            try trial(enabledSongs(others) + pack.rows, work: work, sources: sources, written: &written) { missing in
+            let tracks = try dressedSongs(others, wardrobe: wardrobe)
+                + dress(pack.rows, owner: pack.id, wardrobe: wardrobe)
+            try trial(tracks, work: work, sources: sources, written: &written) { missing in
                 if !missing.isEmpty {
                     let chars = String(String.UnicodeScalarView(missing.prefix(30)))
                     let more = missing.count > 30 ? "…等 \(missing.count) 个" : ""
@@ -182,37 +181,6 @@ extension DeviceLibrary {
             parts.append(("scenes", .string(try digest(path))))
             written += try deviceSize(out, directory: true)
         }
-    }
-
-    private func importedCostume(_ role: String, _ costume: Int, _ location: String, title: String,
-                                 japanese: [String:Set<Int>], pack: DevicePackage, others: [JSON]) throws -> JSON? {
-        if costume <= 499 && japanese[role]?.contains(costume) == true { return nil }
-        func match(_ rows: [JSON]) throws -> JSON? {
-            try rows.first { row in
-                try row["status"].text == "ok" && row["character"].text.utf8.prefix(3).elementsEqual(role.utf8)
-                    && row["sourceCos"].integer == costume
-            }
-        }
-        func binding(_ row: JSON, package: String) throws -> JSON {
-            try ["character": .string(role), "source": .int(costume), "costume": row["cos"],
-                 "module": row["id"], "package": .string(package)]
-        }
-        if let row = try match(pack.costumes) { return try binding(row, package: pack.id) }
-        var matches = [(pack: JSON, row: JSON)]()
-        for other in others where try other["enabled"].boolean {
-            if let row = try match(other.get("costumes")?.items ?? []) { matches.append((other, row)) }
-        }
-        if matches.count > 1 {
-            let names = try matches.map { try displayName($0.pack) }.joined(separator: "、")
-            throw ModKitError("\(location) 的衣装在几个包里都有：\(names)")
-        }
-        if let found = matches.first { return try binding(found.row, package: found.pack["id"].text) }
-        for other in others where try !other["enabled"].boolean {
-            if try match(other.get("costumes")?.items ?? []) != nil {
-                throw try ModKitError("《\(title)》要用《\(displayName(other))》里的衣装，先启用它")
-            }
-        }
-        throw ModKitError("\(location) 没有可用的衣装映射，先导入带这套衣装的包")
     }
 
     private func convertParts(_ files: DevicePackFiles, resources: Bool, pack: inout DevicePackage, others: [JSON],
@@ -448,11 +416,10 @@ private struct DeviceTrack {
     }
     let id: String, original: Int, fields: SongFields, source: Source
 
-    func convert(_ row: JSON, folder: URL, files: DevicePackFiles?, work: URL, media: URL,
-                 imported: (String, Int, String) throws -> JSON?) throws -> (JSON, (song: DeviceSong, movie: Bool)?) {
+    func convert(_ row: JSON, folder: URL, files: DevicePackFiles?, work: URL, media: URL) throws
+        -> (JSON, (song: DeviceSong, movie: Bool)?) {
         let slot = try row["slot"]
-        let entries = fields.sorted { $0.key.utf8.lexicographicallyPrecedes($1.key.utf8) }
-        let refs = try costumeBindings(entries, source: "\(folder.lastPathComponent) PV\(original)", imported: imported)
+        let (refs, sources) = originalCostumes()
         let choice: JSON, charts: JSON
         var background = [(String, JSON)](), scene: (song: DeviceSong, movie: Bool)?
         switch source {
@@ -464,7 +431,7 @@ private struct DeviceTrack {
             let song = [dingzhen, doatz].contains(item.sourceHash) ? nil
                 : try DeviceSong(item, files: files, movie: movie != nil,
                                  out: work.appendingPathComponent("converted/\(id)/pack"))
-            let job = try SongConversion(song?.item ?? item, slot: slot, root: work, bindings: refs.costumes,
+            let job = try SongConversion(song?.item ?? item, slot: slot, root: work, bindings: sources,
                                          relaxed: song?.sources)
             charts = job.charts
             if let movie {
@@ -487,5 +454,18 @@ private struct DeviceTrack {
         let entry = try row.merging(["status": .string("ok"), "lock": choice["lock"],
                                      "revision": .string(identity.revision), "charts": charts, "bindings": refs])
         return try (entry.merging(.object(background)), scene)
+    }
+
+    private func originalCostumes() -> (JSON, [String: Int]) {
+        var refs = [(String, JSON)](), sources = [String: Int]()
+        for (key, value) in fields.sorted(by: { $0.key.utf8.lexicographicallyPrecedes($1.key.utf8) })
+            where key.hasSuffix(".costume") || key.hasSuffix(".pv_costume") {
+            let actor = String(key[..<key.lastIndex(of: ".")!])
+            let role = fields[actor + ".chara"] ?? "None"
+            let source = decimalCostume(fields[actor + ".pv_costume"] ?? value) ?? 0
+            refs.append((key, ["character": .string(role), "source": .int(source)]))
+            sources[key] = source
+        }
+        return (.object(refs), sources)
     }
 }

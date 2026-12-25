@@ -53,6 +53,30 @@ private final class AssetFixture {
 }
 
 struct DeviceFactsTests {
+    @Test func costumesNeedEveryModel() throws {
+        let fixture = try AssetFixture()
+        let tables = [
+            propertyTable([("cos", "length", [["id": "0", "item.length": "1", "item.0": "10"]]),
+                           ("item", "length", [["no": "10", "objset.0": "A"]])]),
+            propertyTable([("cos", "length", [["id": "1", "item.length": "1", "item.0": "11"]]),
+                           ("item", "length", [["no": "11", "objset.0": "a"]])]),
+            propertyTable([("cos", "length", [["id": "2", "item.length": "2", "item.0": "10", "item.1": "12"],
+                                                ["id": "3", "item.length": "1", "item.0": "13"]]),
+                           ("item", "length", [["no": "12", "objset.0": "a", "objset.1": "b"],
+                                               ["no": "13", "objset.0": "a", "objset.1": "missing"]])]),
+        ]
+        for (path, table) in zip(costumeTables, tables) {
+            try farcPack("mikitm_tbl.txt", table).writeFile(fixture.rom.appendingPathComponent(path))
+        }
+        try Data().writeFile(fixture.rom.appendingPathComponent("rom_switch/rom/objset/a.farc"))
+        try Data().writeFile(fixture.dlc.appendingPathComponent("rom_switch_dlc/dlc1/rom/objset/b.farc"))
+        let game = try fixture.game(), base = MountedGame(volumes: [game.rom])
+        let all = try deviceCostumes(game.deviceAssets(), rom: fixture.rom)
+        let none = try deviceCostumes(base.deviceAssets(), rom: fixture.rom)
+        #expect(try all["MIK"].matches(.array([.int(1), .int(2), .int(3)])))
+        #expect(try none["MIK"].matches(.array([.int(1), .int(2)])))
+    }
+
     @Test func stagesNeedArchive() throws {
         let fixture = try AssetFixture()
         let base = fixture.rom.appendingPathComponent("rom_switch/rom")

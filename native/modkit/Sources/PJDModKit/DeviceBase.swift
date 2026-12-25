@@ -1,7 +1,7 @@
 import Foundation
 
 // Increment the suffix when base generation changes without a change to the tables.
-private let baseKit = tablesDigest + "-1"
+private let baseKit = tablesDigest + "-2"
 let baseManifest = try! baseTables["OVERLAY"].text
 
 public struct DeviceBase {
@@ -50,23 +50,25 @@ public struct DeviceBase {
         let atlas = try openSealed(rom.data(albumPath))
         try require(sha256(atlas) == coverTables["TMB_SHA"].text, "本体的封面小图集和登记的不一样")
         try save("jp/spr_sel_pvtmb.bin", atlas)
-        try save("assets.json", game.deviceAssets().stored)
+        let assets = try game.deviceAssets()
+        try save("assets.json", assets.stored)
+        let costumes = try deviceCostumes(assets, rom: files.appendingPathComponent("rom"))
         try save("scenes.json", game.deviceScenes().stored)
         try save("romfs.json", JSON.strings(rom.paths).stored)
         let manifest = try overlay(root.appendingPathComponent("MOD"), sprites: table)
         try write(root, files: records, occupied: reservedSlots, ledger: edenPacks, mounts: content.installed,
-                  manifest: manifest)
+                  manifest: manifest, costumes: costumes)
         // The running game can still be reading the previous overlay by path.
         _ = try FileManager.default.replaceItemAt(home.base, withItemAt: root)
     }
 
     static func write(_ root: URL, files: [(String, JSON)], occupied: Set<Int>, ledger: [JSON],
-                      mounts: [String], manifest: String) throws {
+                      mounts: [String], manifest: String, costumes: JSON) throws {
         let doc: JSON = try [
             "kit": .string(baseKit), "mounts": .strings(mounts),
             "manifest": .string(manifest), "files": .object(files),
             "occupied": .array(occupied.sorted().map(JSON.int)), "artSpace": .int(wideCapacity - jpSets),
-            "ledger": ledgerRows(ledger),
+            "ledger": ledgerRows(ledger), "costumes": costumes,
         ]
         try doc.save(root.appendingPathComponent("base.json").path)
     }
@@ -85,8 +87,8 @@ public struct DeviceBase {
     }
 }
 
-private let costumeTables = [switchRoot + "chritm_prop.farc", "rom_ps4_patch/rom/chritm_prop.farc",
-                             "rom_ps4_dlc/rom/mdata_chritm_prop.farc"]
+let costumeTables = [switchRoot + "chritm_prop.farc", "rom_ps4_patch/rom/chritm_prop.farc",
+                     "rom_ps4_dlc/rom/mdata_chritm_prop.farc"]
 private let reservedSlots = Set(try! baseTables["OCCUPIED"].items.map { try $0.integer })
 
 // Replacing the rows in place keeps the table identical with or without the DLC.

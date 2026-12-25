@@ -51,7 +51,9 @@ private func costumeTables(_ parts: [JSON], out: URL) throws -> [(String, JSON)]
     func menu(_ key: String, group: String, name: String) throws {
         let rows = try join(key)
         if rows.isEmpty { return }
-        let table = try propertyTable([(group, "data_list.length", rows.map { try $0.fields })])
+        // Imported outfits are owned already, so the shop may not ask a price for them.
+        let table = try propertyTable([(group, "data_list.length",
+                                        rows.map { try $0.merging(["shop_price": .string("0")]).fields })])
         try archive("\(tablePrefix)gm_\(name)_tbl.farc", [("gm_\(name)_id.bin", [table])])
         var owned = ["\(name).length": String(rows.count)]
         for (i, row) in rows.enumerated() { owned["\(name).\(i + 1)"] = try row["id"].text }

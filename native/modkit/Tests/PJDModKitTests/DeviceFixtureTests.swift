@@ -15,8 +15,9 @@ final class DeviceFixture {
         let font = try Self.font(source)
         try Self.tables(source)
         let roles = deviceRoles.map { role -> (String, JSON) in
-            let miku = role.table == "mikitm"
-            return (role.table, ["cos": .array(miku ? [.int(0)] : []), "items": .array(miku ? [.int(1)] : [])])
+            let numbers = ["mikitm": [0, 2], "lukitm": [0]][role.table] ?? []
+            return (role.table, ["cos": .array(numbers.map(JSON.int)),
+                                 "items": .array(numbers.isEmpty ? [] : [.int(1)])])
         }
         let assets: JSON = [
             "format": .string("pjdios-device-assets/1"), "modules": .array([.int(1)]), "customs": .array([]),
@@ -26,7 +27,8 @@ final class DeviceFixture {
         try assets.save(source.appendingPathComponent("assets.json").path)
         let manifest = try overlay(mod, sprites: raw)
         try DeviceBase.write(folder, files: [], occupied: Set(Self.slots), ledger: ledger,
-                             mounts: ["romfs"], manifest: manifest)
+                             mounts: ["romfs"], manifest: manifest,
+                             costumes: ["MIK": .array([.int(1)]), "LUK": .array([.int(1)])])
         let base = try DeviceBase(folder), inputs = base.inputs
         let product = try Product(parent: nil, rom: inputs.rom, assets: [:],
                                   doc: JSON.read(mod.appendingPathComponent("manifest.json").path),
@@ -76,16 +78,16 @@ final class DeviceFixture {
         return folder
     }
 
-    func addCostumes(_ suits: [(source: Int, cos: Int)], to folder: URL, item: Int = 1) throws {
+    func addCostumes(_ suits: [(source: Int, cos: Int)], to folder: URL, item: Int = 1, chara: String = "MIKU") throws {
         let rom = folder.appendingPathComponent("rom")
-        let modules = suits.map { ["id": String($0.source), "chara": "MIKU", "cos": "COS_\($0.cos)"] }
+        let modules = suits.map { ["id": String($0.source), "chara": chara, "cos": "COS_\($0.cos)"] }
         let cos = suits.map { ["id": String($0.cos - 1), "item.length": "1", "item.0": String(item)] }
         let menu = propertyTable([("module", "data_list.length", modules)])
         let roles = propertyTable([("cos", "length", cos), ("item", "length", [])])
         try writeArchive([("gm_module_id.bin", [menu])], to: rom.appendingPathComponent("mod_gm_module_tbl.farc"),
                          compressed: true)
-        try writeArchive([("mikitm_tbl.txt", [roles])], to: rom.appendingPathComponent("mod_chritm_prop.farc"),
-                         compressed: true)
+        let table = chara.prefix(3).lowercased() + "itm_tbl.txt"
+        try writeArchive([(table, [roles])], to: rom.appendingPathComponent("mod_chritm_prop.farc"), compressed: true)
     }
 
     func addFiles(_ paths: [String], to folder: URL) throws {
@@ -94,10 +96,11 @@ final class DeviceFixture {
 
     private static func tables(_ source: URL) throws {
         let rom = source.appendingPathComponent("rom")
-        let costumes = try farcPack("mik_itm_tbl.txt", Data("cos.0.id=0\n".utf8))
+        let miku = Data("cos.0.id=0\ncos.1.id=2\n".utf8), luka = Data("cos.0.id=0\n".utf8)
         for path in [switchRoot + "chritm_prop.farc", "rom_ps4_patch/rom/chritm_prop.farc",
                      "rom_ps4_dlc/rom/mdata_chritm_prop.farc"] {
-            try costumes.writeFile(rom.appendingPathComponent(path))
+            try writeArchive([("mikitm_tbl.txt", [miku]), ("lukitm_tbl.txt", [luka])],
+                             to: rom.appendingPathComponent(path), compressed: true)
         }
         try Data("pv_500.song_name=乙\n".utf8).writeFile(rom.appendingPathComponent(databasePath))
         try packList(Data("pv_list.0.id=500\npv_list.data_list.length=1\n".utf8))
