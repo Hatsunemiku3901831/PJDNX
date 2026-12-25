@@ -57,7 +57,7 @@ python3.12 -m venv .venv
 | 选包、准入、编号、PV 库与选曲表合并、Eden 预设、构建参数与固定产物、回读、加入新包 | [catalog](docs/cards/catalog.md) |
 | 谱面格式、DSC 参数、TARGET 几何、模式与时间 | [charts](docs/cards/charts.md) |
 | 封面与图集、静态背景、导入歌曲的影片和 3D PV、Edit / X / F 2nd 场景 | [media](docs/cards/media.md) |
-| 主音轨、另唱、试听页 | [audio](docs/cards/audio.md) |
+| 主音轨、另唱 | [audio](docs/cards/audio.md) |
 | 歌词来源、缺键、长行、歌词适配器 | [lyrics](docs/cards/lyrics.md) |
 | 衣装、Module 槽位、对象与纹理表 | [modules](docs/cards/modules.md) |
 | 更多歌曲、成绩、扩展存档、固定会话 | [scores](docs/cards/scores.md) |

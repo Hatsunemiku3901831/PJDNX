@@ -52,32 +52,6 @@ struct PresetTests {
         }
     }
 
-    @Test func offsetMeasurements() throws {
-        // The historical NumPy probe remains outside the conversion library.
-        let probe = Process(), pipe = Pipe()
-        probe.currentDirectoryURL = repo
-        probe.executableURL = repo.appendingPathComponent(".venv/bin/python")
-        probe.arguments = ["-B","-c","""
-        import json
-        import numpy as np
-        from pjdios.voice_probe import lags
-        a = np.random.default_rng(5).random((5500, 4))
-        silence = np.zeros_like(a)
-        print(json.dumps([lags(a, np.roll(a, shift, axis=0)) for shift in (0, -1, 32, -20)] + [lags(silence, silence)]))
-        """]
-        probe.standardOutput = pipe
-        try probe.run()
-        let data = pipe.fileHandleForReading.readDataToEndOfFile()
-        probe.waitUntilExit()
-        let groups = try JSON.parse(data, name: "lags").items
-        for (i, shift) in [0, -1, 32, -20].enumerated() {
-            let results = try groups[i].items
-            #expect(try results.map { try $0["lagMs"].integer } == Array(repeating: 10 * shift, count: 5))
-            #expect(try results.allSatisfy { try Double($0["correlation"].pythonString)! > 0.8 })
-        }
-        #expect(try groups[4].items.allSatisfy { try Double($0["correlation"].pythonString)! == 0 })
-    }
-
     @Test func unapprovedWriteRejectedWithoutMutation() throws {
         let base = [("title","A"), ("mode","standard")]
         let overrides: JSON = ["title": .strings(["A","B"])]

@@ -1,14 +1,14 @@
 # 音轨与另唱（audio）
 
-**范围** 主音轨与谱面的覆盖关系、原生另唱读取路径、Core 另唱增量、另唱对齐诊断，以及离线试听页。视频与封面见 [media](media.md)。
+**范围** 主音轨与谱面的覆盖关系、原生另唱读取路径、Core 另唱增量、另唱对齐诊断。视频与封面见 [media](media.md)。
 
 ## 现状
 
 - **固定组合** 144 条主音轨、98 条新曲另唱，加上 7 首 JP 原曲的 10 条 Core 另唱。91 个字段都在 another_song。252 条与 Steam 原件字节一致，保留 Vorbis、声道与采样率。[Core](../../PROJECT/audio/history/CORE_AUDIO.md)
-- **真实输入检查** 覆盖核对（`pjdios.audio_audit`）：332 张谱面的 584 组原唱或另唱配对都从 MUSIC_PLAY 起算，242 条新增歌曲音轨均覆盖所配谱面的最后一条 TARGET，最小余量 2,020.308 ms。只统计指令，不推断实际按键时间或帧延迟。[MEDIA](../../PROJECT/media/history/MEDIA.md)
+- **真实输入检查** 覆盖核对（Windows 阶段的工具，已删）：332 张谱面的 584 组原唱或另唱配对都从 MUSIC_PLAY 起算，242 条新增歌曲音轨均覆盖所配谱面的最后一条 TARGET，最小余量 2,020.308 ms。只统计指令，不推断实际按键时间或帧延迟。[MEDIA](../../PROJECT/media/history/MEDIA.md)
 - **真实输入检查** 对齐初筛：98 条新曲另唱有 51 条在五段节奏测量中达到全部条件，其中 6 条还符合首轮总时长差阈值，其余需要人工试听或进一步核对。Core 另唱经五段节奏与尾音两轮离线筛选，定为 7 组 10 条。[MEDIA](../../PROJECT/media/history/MEDIA.md) · [CORE_AUDIO](../../PROJECT/audio/history/CORE_AUDIO.md)
 - **Mac 运行** 原生另唱菜单已能切换。PV219 的选择页、试听和演奏使用不同路径，已验证另唱在正式演奏中从 MOD 打开，真机听感与节拍另验。[实测](../../PROJECT/host/MAC_RUN.md) · [历史静态证据](../../PROJECT/audio/history/VOICE.md)
-- **真实输入检查** 离线试听页：Mac 上离线 Chrome 已读 144 首的 242 条音轨与 332 张谱，另查 10 条 Core 另唱（`tests/listen.cjs`）。页面显示内嵌日文歌词和每秒 TARGET 指令数，只用于检查素材，不计分。[MACOS](../../PROJECT/workspace/MACOS.md) · [MEDIA](../../PROJECT/media/history/MEDIA.md)
+- **真实输入检查** 离线试听页：Mac 上离线 Chrome 已读 144 首的 242 条音轨与 332 张谱，另查 10 条 Core 另唱（页面和工具已删）。页面显示内嵌日文歌词和每秒 TARGET 指令数，只用于检查素材，不计分。[MACOS](../../PROJECT/workspace/MACOS.md) · [MEDIA](../../PROJECT/media/history/MEDIA.md)
 
 ## 已定结论与规则
 
@@ -65,10 +65,8 @@
 
 | 类别 | 路径 |
 | --- | --- |
-| 代码 | [audio_audit.py](../../pjdios/audio_audit.py) · [voice_probe.py](../../pjdios/voice_probe.py) · [voice_selection.py](../../pjdios/voice_selection.py) · [voice_tails.py](../../pjdios/voice_tails.py) · [core_audio.py](../../pjdios/core_audio.py) · [echo_alignment.py](../../pjdios/echo_alignment.py) · [timeline.py](../../pjdios/timeline.py) |
-| 测试 | [test_echo_alignment.py](../../tests/test_echo_alignment.py) · [listen.cjs](../../tests/listen.cjs) |
+| 代码 | [voice_selection.py](../../pjdios/voice_selection.py) · [core_audio.py](../../pjdios/core_audio.py) |
 | 配置 | [core-voices.tsv](../../profiles/0100F3100DA46000/core-voices.tsv) |
-| 工具 | [listen.html](../../tools/listen.html) |
 | 证据 | [private/voices](../../private/voices) · [private/echo-alignment](../../private/echo-alignment) |
 
 ## 专题导读

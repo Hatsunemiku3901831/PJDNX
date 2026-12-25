@@ -63,9 +63,9 @@
 | 类别 | 路径 |
 | --- | --- |
 | 构建与扩展 | [long-lyrics](../../features/long-lyrics) |
-| 代码 | [lyrics.py](../../pjdios/lyrics.py) · [lyric_sources.py](../../pjdios/lyric_sources.py) · [lyric_gaps.py](../../pjdios/lyric_gaps.py) · [lyric_hooks.py](../../pjdios/lyric_hooks.py) |
+| 代码 | [lyrics.py](../../pjdios/lyrics.py) · [lyric_hooks.py](../../pjdios/lyric_hooks.py) |
 | 原生 | [lyrics/](../../features/long-lyrics/native) |
-| 测试 | [test_lyrics.py](../../tests/test_lyrics.py) · [test_lyric_sources.py](../../tests/test_lyric_sources.py) · [test_lyric_gaps.py](../../tests/test_lyric_gaps.py) · [test_lyric_hooks.py](../../tests/test_lyric_hooks.py) · [lyric_runtime/](../../tests/lyric_runtime) |
+| 测试 | [test_lyrics.py](../../tests/test_lyrics.py) · [test_lyric_hooks.py](../../tests/test_lyric_hooks.py) · [lyric_runtime/](../../tests/lyric_runtime) |
 | 证据 | [private/lyrics](../../private/lyrics) · [private/lyric-sources](../../private/lyric-sources) · [private/lyric-gaps](../../private/lyric-gaps) · [private/lyric-hooks](../../private/lyric-hooks) · [private/lyric-runtime](../../private/lyric-runtime) |
 
 ## 专题导读

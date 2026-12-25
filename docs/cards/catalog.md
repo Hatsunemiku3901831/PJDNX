@@ -24,21 +24,10 @@
 - 历史实验从 `private/MOD/selection.json` 选择双曲对照，其余固定试验分别使用 `private/MOD/experiments/` 中的显式清单，按身份锁定 `ready/` 的内容。不要把临时目录扫描结果当作选择。不得靠忽略依赖、截断曲库、替换原歌曲或静默退回空组合通过验收。[AGENTS](../../AGENTS.md)
 - 所有组合保留标准判定，不启用自动演奏或判定调整，`scoreHook=false`。原本体、全部 DLC 和 Mix Mode 的曲库与路径不删除、不替换。[EXPERIMENTS](../../PROJECT/catalog/history/EXPERIMENTS.md)
 
-### 流水线入口
+### 流水线
 
-阶段用途见 [WINDOWS](../../PROJECT/workspace/history/WINDOWS.md)，阶段与模块的对应按 [Windows.ps1](../../tools/Windows.ps1) 核对。这些都是 Windows 原机命令，macOS 上逐阶段的等价命令原文未说明。
-
-| 步骤 | 入口 | 产出与要点 |
-| --- | --- | --- |
-| 来源清点 | `Audit` 中的 `pjdios.eden`、`pjdios.core_merge`；`private.eden.probe_art` 单独运行 | `private/eden/inventory.json`、`art.json`、`private/core/audit.json`。须有原始 Steam 目录 `PJD_MODS`。[EDEN](../../PROJECT/catalog/history/EDEN.md) · [CORE](../../PROJECT/catalog/history/CORE.md) |
-| 准入 | `Audit` 中的 `pjdios.eligibility` | `private/eligibility/report.json` 与离线核对页。只做原始审计，不改游戏或选包。逐曲放行理由在 EXPERIMENTS 的“审核过的变换”，单一准入命令原文未说明。[ELIGIBILITY](../../PROJECT/catalog/history/ELIGIBILITY.md) |
-| 显式选择 | `Sample`（`pjdios.eden_sample`）写 `selection.json`；`Prepare`（`pjdios.batch prepare`）、`Extended`（`pjdios.lab`）、`Modules`（`pjdios.module_trial`）写 `experiments/` 的 expanded、extended、modules；`pjdios.core_audio` 写 core-audio、integrated、ensemble | 同时制备 `private/MOD/ready/songs/<id>`（`a1-song-pack/1`）和 `ready/assets/`。清单逐包记 id、运行号和 lock。已有自选清单时 `Sample` 只写候选并报错。[WINDOWS](../../PROJECT/workspace/history/WINDOWS.md) |
-| 合并与固定打包 | `pjdios.fixed` 的 `build`：`Sample` 出 baseline、single、selected，`Merge`（`batch build`）出 expanded，`Extended`、`Modules` 出 extended、modules；`core_audio` 在父产品上叠加 Core 另唱，得 eden、integrated、ensemble | `private/products/<组合>/MOD`。PV 库与 GM 表由 `songs.merge_catalog` 合并，GM 列表由固定包构建显式启用。失败不把部分曲目当作成功，每个发布目录单独替换。[SONGS](../../PROJECT/catalog/history/SONGS.md) · [WINDOWS](../../PROJECT/workspace/history/WINDOWS.md) |
-| 回读 | `Readback` 中的 `pjdios.check_catalog <组合>`、`core_audio verify`、`pjdios.report` | `private/MOD/reports/<组合>-readback.json` 与 `.tsv`、`private/windows-report/`。macOS 可在内存调用 `check_catalog.analyze` 对照旧报告。[MACOS](../../PROJECT/workspace/MACOS.md) |
-| 源件比对 | `Sources` 中的 `pjdios.provenance`、`pjdios.core_requirements` | `private/probe/source-parity.json`、`private/core-review/audit.json`。绕过 ready 回到 Steam 原件，本机缺原始目录。[EXPERIMENTS](../../PROJECT/catalog/history/EXPERIMENTS.md) · [CORE_REQUIREMENTS](../../PROJECT/catalog/history/CORE_REQUIREMENTS.md) |
-
-- `pjdios.songs` 是双曲格式研究，独立于 `selection.json`，只写 `private/songs/probe.json`，不发布 ready、MOD 或 IPA。[SONGS](../../PROJECT/catalog/history/SONGS.md)
-- **加新包** 普通歌曲按[一键构建](../../PROJECT/catalog/BUILD_EDAN.md)生成独立的固定清单，需求见 [A1](../../PROJECT/IOS_A1_INTEGRATION.md) §3。母版审计核对固定的 16 个包。现有号段登记在 [batch.py](../../pjdios/batch.py)（900–982）和 [lab.py](../../pjdios/lab.py)（extended 段）的显式映射里，Module 曲另见 [modules](modules.md)。运行号须避开 `reserved_ids` 保守预留的号（1.0.9 是 265 个，1.0.8 是 260 个），分配前还要查文件名以外的二进制引用、内部哨兵、跨包冲突和专用功能的 ID 假设。源素材更新后先跑 `Audit`，任何问题解决后都要重走完整检查。[ELIGIBILITY](../../PROJECT/catalog/history/ELIGIBILITY.md) · [SONGS](../../PROJECT/catalog/history/SONGS.md) · [CAPACITY](../../PROJECT/catalog/history/CAPACITY.md) · [EXPERIMENTS](../../PROJECT/catalog/history/EXPERIMENTS.md) · [WINDOWS](../../PROJECT/workspace/history/WINDOWS.md)
+- Windows 阶段从原始 Eden 曲包做标准素材的流水线已删，代码留在提交 `63077bc`，用 `git show 63077bc:pjdios/<文件名>` 看，各阶段的用途见 [WINDOWS](../../PROJECT/workspace/history/WINDOWS.md)。它做出来的 `private/MOD/ready` 和 `private/products` 本机只此一份，不要动。
+- **加新包** 普通歌曲按[一键构建](../../PROJECT/catalog/BUILD_EDAN.md)生成独立的固定清单，需求见 [A1](../../PROJECT/IOS_A1_INTEGRATION.md) §3。母版审计核对固定的 16 个包。运行号须避开 `reserved_ids` 保守预留的号（1.0.9 是 265 个，1.0.8 是 260 个），分配前还要查文件名以外的二进制引用、内部哨兵、跨包冲突和专用功能的 ID 假设。[ELIGIBILITY](../../PROJECT/catalog/history/ELIGIBILITY.md) · [SONGS](../../PROJECT/catalog/history/SONGS.md) · [CAPACITY](../../PROJECT/catalog/history/CAPACITY.md) · [EXPERIMENTS](../../PROJECT/catalog/history/EXPERIMENTS.md) · [WINDOWS](../../PROJECT/workspace/history/WINDOWS.md)
 
 ### 产品目录
 
@@ -105,10 +94,10 @@
 | --- | --- |
 | 构建与扩展 | [song-id](../../features/song-id) |
 | 功能与预设 | [features.py](../../pjdios/features.py) · [features.json](../../profiles/0100F3100DA46000/features.json) · [eden_preset.py](../../pjdios/eden_preset.py) · [eden144.tsv](../../profiles/0100F3100DA46000/eden144.tsv) · [test_features.py](../../tests/test_features.py) |
-| 代码 | [edan_mods.py](../../pjdios/edan_mods.py) · [device.py](../../pjdios/device.py) · [song_import.py](../../pjdios/song_import.py) · [import_fields.py](../../pjdios/import_fields.py) · [mac_product.py](../../pjdios/mac_product.py) · [eden.py](../../pjdios/eden.py) · [eligibility.py](../../pjdios/eligibility.py) · [eden_sample.py](../../pjdios/eden_sample.py) · [fixed.py](../../pjdios/fixed.py) · [lab.py](../../pjdios/lab.py) · [batch.py](../../pjdios/batch.py) · [adaptations.py](../../pjdios/adaptations.py) · [reviewed.py](../../pjdios/reviewed.py) · [check_catalog.py](../../pjdios/check_catalog.py) · [provenance.py](../../pjdios/provenance.py) · [core_merge.py](../../pjdios/core_merge.py) · [core_requirements.py](../../pjdios/core_requirements.py) · [report.py](../../pjdios/report.py) · [songs/](../../pjdios/songs) · [modkit.py](../../pjdios/modkit.py) · [modkit/](../../native/modkit) |
-| 测试 | [test_eden.py](../../tests/test_eden.py) · [test_eligibility.py](../../tests/test_eligibility.py) · [test_fixed.py](../../tests/test_fixed.py) · [test_readback.py](../../tests/test_readback.py) · [test_parity.py](../../tests/test_parity.py) · [test_core_merge.py](../../tests/test_core_merge.py) · [test_windows_integration.py](../../tests/test_windows_integration.py) · [report.cjs](../../tests/report.cjs) · [test_modkit.py](../../tests/test_modkit.py) |
+| 代码 | [edan_mods.py](../../pjdios/edan_mods.py) · [device.py](../../pjdios/device.py) · [song_import.py](../../pjdios/song_import.py) · [import_fields.py](../../pjdios/import_fields.py) · [mac_product.py](../../pjdios/mac_product.py) · [eden.py](../../pjdios/eden.py) · [eligibility.py](../../pjdios/eligibility.py) · [fixed.py](../../pjdios/fixed.py) · [adaptations.py](../../pjdios/adaptations.py) · [reviewed.py](../../pjdios/reviewed.py) · [songs/](../../pjdios/songs) · [modkit.py](../../pjdios/modkit.py) · [modkit/](../../native/modkit) |
+| 测试 | [test_eden.py](../../tests/test_eden.py) · [test_eligibility.py](../../tests/test_eligibility.py) · [test_fixed.py](../../tests/test_fixed.py) · [test_parity.py](../../tests/test_parity.py) · [test_windows_integration.py](../../tests/test_windows_integration.py) · [test_modkit.py](../../tests/test_modkit.py) |
 | 配置 | [reviewed.tsv](../../profiles/0100F3100DA46000/reviewed.tsv) · [held-songs.tsv](../../profiles/0100F3100DA46000/held-songs.tsv) |
-| 工具 | [catalog.html](../../tools/catalog.html) · [build_edan.py](../../tools/build_edan.py) · [compare_content.py](../../tools/compare_content.py) · [check_parity.py](../../tools/check_parity.py) · [dump_tables.py](../../tools/dump_tables.py) |
+| 工具 | [build_edan.py](../../tools/build_edan.py) · [compare_content.py](../../tools/compare_content.py) · [dump_tables.py](../../tools/dump_tables.py) |
 | 证据 | [Mac 计数](../../private/mac/counts) · [简中固定组合](../../private/mac/products) · [private/MOD](../../private/MOD) · [private/products](../../private/products) · [private/eden](../../private/eden) · [private/eligibility](../../private/eligibility) · [private/core](../../private/core) · [private/core-review](../../private/core-review) · [private/adapted](../../private/adapted) · [private/songs](../../private/songs) · [private/probe](../../private/probe) · [private/windows-report](../../private/windows-report) |
 
 ## 专题导读
@@ -127,4 +116,4 @@
 | 重新清点 16 个目录，核对上游版本与许可、PV 冲突来源或图集结构时。“首轮普通模式样本”一节是早期候选，现行双曲为 1369 → 900、1272 → 901 | [history/EDEN.md](../../PROJECT/catalog/history/EDEN.md) |
 | 解读原始审计的各类计数、`.length=0` 处理，或查 PV1299、PV1194 时 | [history/ELIGIBILITY.md](../../PROJECT/catalog/history/ELIGIBILITY.md) |
 | 查各组合计数、号段与逐曲变换理由、14 个曲包的测试与待处理数，或源件比对结果时 | [history/EXPERIMENTS.md](../../PROJECT/catalog/history/EXPERIMENTS.md) |
-| 改 `extract_song`、`merge_catalog`、GM 列表合并接口，或复跑双曲格式实验 `pjdios.songs` 时 | [history/SONGS.md](../../PROJECT/catalog/history/SONGS.md) |
+| 改 `extract_song`、`merge_catalog`、GM 列表合并接口时 | [history/SONGS.md](../../PROJECT/catalog/history/SONGS.md) |

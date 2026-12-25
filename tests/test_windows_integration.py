@@ -8,7 +8,6 @@ from pjdios.backdrop import ADDED, add_still
 from pjdios.eden import RELATED_MODS
 from pjdios.fixed import RULES
 from pjdios.module_tables import strings
-from pjdios.timeline import inline, timeline
 
 
 def chart():
@@ -74,10 +73,6 @@ class WindowsScope(unittest.TestCase):
         self.assertEqual(projected[:where] + projected[where + 16 :], raw)
         with self.assertRaises(ValueError):
             add_still(projected)
-        stats = timeline(projected)
-        self.assertEqual(stats["counts"], [0, 1, 0])
-        self.assertEqual(stats["lyrics"], [[123456, 7, 4294967295], [200000, -1, 4294967295]])
-        self.assertNotIn("</script>", inline({"title": "</script>"}))
 
     def test_conflict_source_scope(self):
         first = b"pv_1003.difficulty.easy.length=1\n"

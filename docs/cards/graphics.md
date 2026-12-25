@@ -48,8 +48,8 @@
 
 | 类别 | 路径 |
 | --- | --- |
-| 代码 | [metal.py](../../pjdios/metal.py) · [shader_probe.py](../../pjdios/shader_probe.py) · [shader_review.py](../../pjdios/shader_review.py) |
-| 测试 | [test_metal.py](../../tests/test_metal.py) · [test_shader_probe.py](../../tests/test_shader_probe.py) · [test_shader_review.py](../../tests/test_shader_review.py) |
+| 代码 | [metal.py](../../pjdios/metal.py) · [shader_probe.py](../../pjdios/shader_probe.py) |
+| 测试 | [test_metal.py](../../tests/test_metal.py) · [test_shader_probe.py](../../tests/test_shader_probe.py) |
 | 工具 | [shader_probe/](../../tools/shader_probe) |
 | 证据 | [private/mac/graphics](../../private/mac/graphics) · [private/shader-probe](../../private/shader-probe) · [private/shader-review](../../private/shader-review) |
 

@@ -87,14 +87,14 @@
 | 类别 | 路径 |
 | --- | --- |
 | 构建与扩展 | [high-frame-rate](../../features/high-frame-rate) · [achievement-display](../../features/achievement-display) · [touch-pad](../../features/touch-pad) · [keyboard](../../features/keyboard) · [arm-locks.json](../../profiles/v524288/0100F3100DA46000/arm-locks.json) · [test_registry.py](../../tests/test_registry.py) |
-| 代码 | [apple.py](../../pjdios/apple.py) · [arm_replay.py](../../pjdios/arm_replay.py) · [embed.py](../../pjdios/embed.py) · [nx.py](../../pjdios/nx.py) · [verify_outputs.py](../../pjdios/verify_outputs.py) |
+| 代码 | [apple.py](../../pjdios/apple.py) · [embed.py](../../pjdios/embed.py) · [nx.py](../../pjdios/nx.py) |
 | 当前 Apple 构建 | [mac_inputs.py](../../pjdios/mac_inputs.py) · [mac_arm.py](../../pjdios/mac_arm.py) · [mac_vfs.py](../../pjdios/mac_vfs.py) · [mac_run.py](../../pjdios/mac_run.py) · [ios.py](../../pjdios/ios.py) · [ios_pad.py](../../pjdios/ios_pad.py) |
 | 运行层 | [native/runtime](../../native/runtime) · [来源清单](../../native/runtime/ORIGIN.json) |
 | 原生 | [apple/](../../native/apple) |
 | EDAN 键盘 | [ios_keys.py](../../pjdios/ios_keys.py) · [PJDKeyboard.h](../../features/keyboard/native/PJDKeyboard.h) · [keyboard.tsv](../../profiles/0100F3100DA46000/keyboard.tsv) · [test_ios_keys.py](../../tests/test_ios_keys.py) · [keyboard/](../../tests/keyboard) |
 | 测试 | [test_device_layer.py](../../tests/test_device_layer.py) · [test_device_names.py](../../tests/test_device_names.py) · [devmods/](../../tests/devmods) · [test_devmods_project.py](../../tests/test_devmods_project.py) · [test_ios_signing.py](../../tests/test_ios_signing.py) · [test_mac_run.py](../../tests/test_mac_run.py) · [test_ios_zh.py](../../tests/test_ios_zh.py) · [test_hlefs.py](../../tests/test_hlefs.py) · [hlefs/](../../tests/hlefs) · [vfs/](../../tests/vfs) |
 | 配置 | [game.tsv](../../profiles/v524288/0100F3100DA46000/game.tsv) · [hooks.tsv](../../profiles/v524288/0100F3100DA46000/hooks.tsv) · 1.0.9 的 [game.tsv](../../profiles/v589824/0100F3100DA46000/game.tsv) · [hooks.tsv](../../profiles/v589824/0100F3100DA46000/hooks.tsv) · [arm-locks.json](../../profiles/v589824/0100F3100DA46000/arm-locks.json) |
-| 工具 | [mac_build.py](../../tools/mac_build.py) · [compare_builds.py](../../tools/compare_builds.py) · [survey_wsl.py](../../tools/survey_wsl.py) |
+| 工具 | [mac_build.py](../../tools/mac_build.py) |
 | 证据 | [private/nx](../../private/nx) · [private/arm64](../../private/arm64) · [private/vfs](../../private/vfs) · [private/apple](../../private/apple) · [private/mac/ios](../../private/mac/ios) |
 
 ## 专题导读

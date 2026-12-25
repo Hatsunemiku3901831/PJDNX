@@ -1,6 +1,4 @@
-numpy==2.4.6
 pillow==12.2.0
-texture2ddecoder==1.0.6
 # NXNative offline JP rewrite, shared fonts and Apple builds, Python 3.12.
 capstone==5.0.9
 fonttools==4.68.0

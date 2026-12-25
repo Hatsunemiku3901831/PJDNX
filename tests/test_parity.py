@@ -1,47 +1,10 @@
 """No real inputs required. Verify that declared cover adaptations cannot change the game notes."""
 
-import struct
 import unittest
 
-from pjdios.backdrop import add_still
 from pjdios.binding import bind_roster, binding_text, catalog_header, score_policy
 from pjdios.fixed import fingerprint
-from pjdios.provenance import compare_chart
 from pjdios.songs.pvlist import _pack
-
-
-def chart(index=12, button=1):
-    sequence = [
-        0x14050921,
-        1,
-        0,
-        14,
-        1,
-        4,
-        0,
-        0,
-        25,
-        58,
-        1000,
-        1,
-        50000,
-        6,
-        button,
-        180000,
-        100000,
-        1000,
-        200000,
-        500,
-        2,
-        24,
-        index,
-        -1,
-        1,
-        300000,
-        32,
-        0,
-    ]
-    return struct.pack(f"<{len(sequence)}i", *sequence)
 
 
 class ParityTests(unittest.TestCase):
@@ -72,24 +35,6 @@ class ParityTests(unittest.TestCase):
         report = dict(gmBefore=1, gmAfter=2, entries=[dict(row, revision=fingerprint([]))])
         with self.assertRaisesRegex(ValueError, "wrong joined song list"):
             bind_roster([row], report, raw)
-
-    def test_reindex_only(self):
-        a = {12: {"lyric": b"first", "lyric_en": b"x"}}
-        b = {13: {"lyric": b"first", "lyric_en": b"x"}}
-        self.assertEqual(compare_chart(1286, chart(), chart(13), a, b), "lyric-indices")
-        with self.assertRaises(ValueError):
-            compare_chart(1286, chart(), chart(13, 0), a, b)
-        with self.assertRaises(ValueError):
-            compare_chart(1286, chart(), chart(13), a, {13: {"lyric": b"first"}})
-
-    def test_movie_start_and_untouched_buttons(self):
-        base = chart()
-        still, _ = add_still(base)
-        self.assertEqual(compare_chart(1231, base, still), "movie-start-only")
-        with self.assertRaises(ValueError):
-            compare_chart(1231, chart(button=0), still)
-        with self.assertRaises(ValueError):
-            compare_chart(900, base, still)
 
     def test_score_identity_ignores_graphics_and_rejects_modified_rules(self):
         values = dict(
