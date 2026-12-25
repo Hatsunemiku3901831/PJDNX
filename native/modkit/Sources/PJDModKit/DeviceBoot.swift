@@ -37,7 +37,7 @@ public struct DeviceBoot {
             var env = [
                 "DM_ROMFS": GameContent.url(home, "romfs").path,
                 "DM_AOC_DIR": home.aoc.path,
-                "DM_ROMFS_OVERLAY": overlayPath(layers.map(\.root), base: home.base),
+                "DM_ROMFS_OVERLAY": overlayPath(layers.map(\.root), base: home.base, installed: content.installed),
                 "PJD_EXTENSION_DB": home.records.path,
                 "PJD_MANIFEST": baseManifest,
             ]
@@ -51,8 +51,10 @@ public struct DeviceBoot {
     }
 }
 
-package func overlayPath(_ layers: [URL], base: URL) -> String {
-    let paths = layers.reversed().map { $0.appendingPathComponent("romfs").path }
+package func overlayPath(_ layers: [URL], base: URL, installed: [String]) -> String {
+    var paths = layers.reversed().map { $0.appendingPathComponent("romfs").path }
+    // The base lists hair 575, but only DLC 11 supplies its model and needs that row.
+    if !installed.contains("11") { paths.append(base.appendingPathComponent("without-11/romfs").path) }
     return (paths + [base.appendingPathComponent("MOD/romfs").path]).joined(separator: ":")
 }
 

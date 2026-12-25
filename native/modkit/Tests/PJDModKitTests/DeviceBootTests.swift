@@ -46,8 +46,12 @@ struct DeviceBootTests {
 
     @Test func overlayOrder() {
         let layers = ["4", "7", "5", "6"].map { URL(fileURLWithPath: "/Layers/" + $0) }
-        let path = overlayPath(layers, base: URL(fileURLWithPath: "/Base"))
+        let base = URL(fileURLWithPath: "/Base")
+        let path = overlayPath(layers, base: base, installed: ["romfs", "11"])
         #expect(path == "/Layers/6/romfs:/Layers/5/romfs:/Layers/7/romfs:/Layers/4/romfs:/Base/MOD/romfs")
+        let without = overlayPath(layers, base: base, installed: ["romfs"])
+        #expect(without == "/Layers/6/romfs:/Layers/5/romfs:/Layers/7/romfs:/Layers/4/romfs:"
+            + "/Base/without-11/romfs:/Base/MOD/romfs")
     }
 
     @Test func stateWithoutGame() throws {

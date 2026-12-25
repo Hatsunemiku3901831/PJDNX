@@ -56,6 +56,9 @@ public struct DeviceBase {
         try save("scenes.json", game.deviceScenes().stored)
         try save("romfs.json", JSON.strings(rom.paths).stored)
         let manifest = try overlay(root.appendingPathComponent("MOD"), sprites: table)
+        let folder = root.appendingPathComponent("without-11/romfs/rom_switch_dlc/dlc_patch/rom")
+        let empty = folder.appendingPathComponent("dlc10_customize_item_info.txt")
+        try Data("customize_item.length=0\r\n".utf8).writeFile(empty)
         try write(root, files: records, occupied: reservedSlots, ledger: edenPacks, mounts: content.installed,
                   manifest: manifest, costumes: costumes)
         // The running game can still be reading the previous overlay by path.

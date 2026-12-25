@@ -139,7 +139,7 @@ def check(app, ctx):
         for registry, key in (
             (features.REGISTRIES[12], "0b88ac2adb060ea2f17bd35579642c199760d89921d8482348eba03e6a03e182"),
             (features.REGISTRIES[13], "b75028c02baf2660107c4113b87fd435460cae8bfac51509b431e3fe7add4e20"),
-            (features.DEVICE, "134a65d13d2b1ccffc3294e7052d6182cd0dff5268c25b5c05b1a7cf1ef3f26c"),
+            (features.DEVICE, "288e80656a2224b652de85f68b949c256cfdd7c398bd53ff4354dfc804480def"),
         ):
             self.assertEqual(registry.fingerprint(), key)
             mac_arm.expected(registry)
