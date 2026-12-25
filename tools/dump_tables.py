@@ -44,6 +44,9 @@ def main():
         "base": {
             **{key: getattr(common, key) for key in ("TITLE", "VERSION", "DLC", "INDEX_HASH", "LANGUAGE")},
             "MOTION": "ae7aa7bef0d544334d5b0fc8b6f6afda8c302db7018253d9331997f55cd39c06",
+            "PROFILE": common.digest(common.GAME / "game.tsv"), "OVERLAY": common.LOCK["products"]["device"],
+            "OCCUPIED": [n for span in common.LOCK["occupied"].split(",")
+                         for n in range(int(span.split("-")[0]), int(span.split("-")[-1]) + 1)],
             "ARCHIVE_SHA": cn_art.ARCHIVE_SHA, "FONT_SHA": cn_font.FONT_SHA, "EXTRA": "\u200b↗█啰嚕嫲樑阇",
             "EDEN": eden_preset.packs(), "MANIFEST": eden_preset.MANIFEST,
             "voices": [[(pv, file, sha) for pv, tracks in groups.items() for file, sha in tracks]

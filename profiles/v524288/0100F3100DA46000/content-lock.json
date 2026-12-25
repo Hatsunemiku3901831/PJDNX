@@ -13,13 +13,15 @@
     "dlc": "",
     "path": "rom_switch/rom/2d/spr_db.bin",
     "sha256": "5f6c93dc6746e92dae70365e82523c95da4e8f52513ff0e7dd4c6c2f5e67a4a3",
-    "copies": []
+    "copies": [],
+    "rows": []
   },
   "images": "a6b12b4bb8aa7560a7c1c758a33d414280e9a2fbad4acf3608b900466308764d",
   "products": {
     "eden144": "a5064c0ed0504e514090f70a03c89330d2895b96534e838b9a61bd3e97cad206",
     "baseline": "d131b39e8245e661f5265079b0eb4c69347de9bb0ecd59e967330d7fe22f8898",
-    "selected": "aa265225d219629eac2cdcd301fec05bed1ba91ce1accaeee7d9e093171fd420"
+    "selected": "aa265225d219629eac2cdcd301fec05bed1ba91ce1accaeee7d9e093171fd420",
+    "device": "33636d91507069285a47d3d8884ffa4b50b026932ce7b124bbe4a562b8dfd64c"
   },
   "charts": [14, 179, 80],
   "mounts": {
@@ -133,5 +135,6 @@
       "bytes": 14,
       "sha256": "1dd62870ad383e9302c5a4a59f8d6de7ba0015e151a779264a901e13abf68af6"
     }
-  }
+  },
+  "occupied": "1-32,37-66,69,79,81-97,101-104,201-216,218-228,231-236,238-244,246-251,253-255,257,259-263,265-281,401-443,600-605,607-631,637-642,700-701,710,722-734,736-740,744,832,988,995"
 }

@@ -36,9 +36,8 @@ extension DeviceLibrary {
         let packs = try orderedPackages()
         let selected = try selections(packs)
         let previous = try Self.layerRecords(root)
-        let empty = try fingerprint(.array([]))
         let pending = try zip(selected.choices, previous).contains { rows, record in
-            try fingerprint(.array(rows)) != (record?.get("selection")?.text ?? empty)
+            try rows.isEmpty ? record != nil : record?.get("selection")?.text != selection(rows)
         }
         let error = root.appendingPathComponent("boot-error.txt")
         return try ["packs": .array(packs), "pending": .bool(pending), "pv": backgrounds(packs, selected.scenes),
@@ -101,7 +100,7 @@ extension DeviceLibrary {
             for (index, key) in ["songs", "scenes", "costumes", "resources"].enumerated() {
                 let choices = selected.choices[index]
                 if choices.isEmpty { continue }
-                let selection = try fingerprint(.array(choices))
+                let selection = try selection(choices)
                 let record: JSON
                 if let old = previous[index], try old.get("selection")?.text == selection {
                     record = old
@@ -138,6 +137,11 @@ extension DeviceLibrary {
             for name in names where !keep.contains(name) { try update.remove("Layers/" + name) }
             try update.remove("boot-error.txt")
         }
+    }
+
+    /// A layer fits only the overlay it was made for, so a new base makes every layer stale.
+    private func selection(_ choices: [JSON]) throws -> String {
+        try fingerprint(["base": .string(catalog.manifest), "choices": .array(choices)])
     }
 
     private func orderedPackages() throws -> [JSON] {
@@ -260,8 +264,10 @@ extension DeviceLibrary {
     }
 
     func ledger() throws -> [JSON] {
-        let path = root.appendingPathComponent("ledger.json")
-        return try exists(path) ? JSON.read(path.path)["songs"].items : base.doc["ledger"].items
+        let path = root.appendingPathComponent("ledger.json"), reserved = try base.doc["ledger"].items
+        guard exists(path) else { return reserved }
+        let rows = try JSON.read(path.path)["songs"].items, known = Set(try rows.map { try $0["id"].text })
+        return try rows + reserved.filter { try !known.contains($0["id"].text) }
     }
 
     func temporary() throws -> URL {

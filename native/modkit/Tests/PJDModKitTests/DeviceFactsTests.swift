@@ -4,23 +4,16 @@ import Testing
 
 private final class AssetFixture {
     let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-    let rom: URL, dlc: URL, inputs: MergeInputs
+    let rom: URL, dlc: URL
 
     init() throws {
         rom = root.appendingPathComponent("romfs")
         dlc = root.appendingPathComponent("dlc")
-        let preset = root.appendingPathComponent("preset"), path = JSON.string(root.path)
-        inputs = try MergeInputs(["rom": .string(rom.path), "dlc": ["a": .string(dlc.path)], "index": path,
-                                  "jp": path, "profile": path, "modules": path, "preset": .string(preset.path)])
         let base = rom.appendingPathComponent("rom_switch/rom")
         let patch = rom.appendingPathComponent("rom_ps4_patch/rom")
         let extra = rom.appendingPathComponent("rom_ps4_dlc/rom")
-        let fixed = preset.appendingPathComponent("romfs/rom_switch/rom")
-        let menus = [(base, "module.0.id=1\n"), (fixed, "module.0.id=1\nmodule.1.id=2\n")]
-        for (folder, text) in menus {
-            try farcPack("gm_module_id.bin", Data(text.utf8))
-                .writeFile(folder.appendingPathComponent("gm_module_tbl.farc"))
-        }
+        try farcPack("gm_module_id.bin", Data("module.0.id=1\nmodule.1.id=2\n".utf8))
+            .writeFile(base.appendingPathComponent("gm_module_tbl.farc"))
         try farcPack("gm_customize_item_id.bin", Data("cstm_item.0.id=8\n".utf8))
             .writeFile(base.appendingPathComponent("gm_customize_item_tbl.farc"))
         for (folder, name, id) in [(base, "chritm_prop.farc", 0), (patch, "chritm_prop.farc", 1),
@@ -46,6 +39,16 @@ private final class AssetFixture {
         try Data("module.0=3\ncustomize_item.1=10\n".utf8).writeFile(dlc.appendingPathComponent("x_module_info.txt"))
     }
 
+    func game() throws -> MountedGame {
+        try MountedGame(volumes: [rom, dlc].map { folder in
+            let image = folder.appendingPathExtension("img")
+            var bytes = Data()
+            _ = try GameImage(GameNode.tree(folder: folder)).stream { bytes.append(contentsOf: $0) }
+            try bytes.writeFile(image)
+            return try GameVolume(image)
+        })
+    }
+
     deinit { try? FileManager.default.removeItem(at: root) }
 }
 
@@ -61,13 +64,13 @@ struct DeviceFactsTests {
                             reflect: Data(), refract: Data(), uids: [])
         }
         try stageTable(stages).writeFile(base.appendingPathComponent("stage_data.bin"))
-        let doc = try fixture.inputs.deviceScenes()
+        let doc = try fixture.game().deviceScenes()
         #expect(try doc["stages"].strings == ["STG1"])
     }
 
     @Test func collectsAssets() throws {
         let fixture = try AssetFixture()
-        let doc = try fixture.inputs.deviceAssets()
+        let doc = try fixture.game().deviceAssets()
         let empty: JSON = ["cos": .array([]), "items": .array([])]
         let roles: JSON = [
             "hakitm": empty, "kaiitm": empty, "lenitm": empty, "lukitm": empty, "meiitm": empty,
@@ -104,7 +107,7 @@ struct DeviceFactsTests {
         }
         try Data().writeFile(fixture.rom.appendingPathComponent("rom_switch_tw/rom/auth_3d/a.farc"))
         try Data().writeFile(fixture.rom.appendingPathComponent("shader/b.farc"))
-        let doc = try fixture.inputs.deviceAssets()
+        let doc = try fixture.game().deviceAssets()
         #expect(try doc["archives"]["auth_3d/campv001.farc"].strings == ["dlc"])
         let paths = try doc["files"].strings.filter { $0.hasPrefix("auth_3d/") || $0.hasSuffix("b.farc") }
         #expect(paths == ["auth_3d/CAMPV001.farc"])

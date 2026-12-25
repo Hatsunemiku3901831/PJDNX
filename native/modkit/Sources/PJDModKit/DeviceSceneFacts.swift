@@ -5,15 +5,15 @@ private let scenePrefixes = [
     "dlc3A_", "dlc3B_", "dlc4_", "privilege_",
 ] + (7...19).map { "dlc\($0)_" }
 
-extension MergeInputs {
+extension MountedGame {
     func deviceScenes() throws -> JSON {
-        let (files, _) = try gameFiles([rom] + dlc.values)
+        let (files, _) = try gameFiles()
         func versions(_ path: String, _ visit: (Data) throws -> Void) throws {
             let name = path.split(separator: "/").last!
             let folder = String(path.dropLast(name.count))
             for prefix in scenePrefixes {
                 if let file = files[(folder + prefix + name).lowercased()] {
-                    try autoreleasepool { try visit(Data(contentsOf: file.url, options: .alwaysMapped)) }
+                    try autoreleasepool { try visit(file.data()) }
                 }
             }
         }

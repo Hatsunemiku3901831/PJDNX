@@ -15,13 +15,15 @@
     "sha256": "e82df727f034aceebbf13491a6bf1830faed72846d84f8493a89c7a1bdd51dd2",
     "copies": [
       "rom_switch_dlc/dlc_patch/rom/2d/spr_db.bin"
-    ]
+    ],
+    "rows": [[8868, 60121, "SPR_GAM_PV233_LOGO_06_MGP"], [8869, 60122, "SPR_GAM_PV233_LOGO_07_MGP"]]
   },
   "images": "d4226c22ee619ce361db62d603fed226dd016030ea6e30c7557683e802f624de",
   "products": {
     "eden144": "a013d09bba6ef15ff557abf6f55a1250dbe379f5eb2f0563120f42e3f13bb863",
     "baseline": "",
-    "selected": ""
+    "selected": "",
+    "device": "273727a76cfb351d87a09b3383685af3d2370819415691359c48a4451f67d06d"
   },
   "charts": [
     21,
@@ -174,5 +176,6 @@
       "bytes": 3533177777,
       "sha256": "f24eeb2628f50f2b9ab899e2b307102866e32b7a866ce9582b2d867b73188346"
     }
-  }
+  },
+  "occupied": "1-67,69,79,81-97,101-104,201-216,218-228,231-236,238-244,246-251,253-255,257,259-263,265-281,401-443,600-605,607-631,637-642,700-701,710,722-734,736-740,744,832,988,995"
 }

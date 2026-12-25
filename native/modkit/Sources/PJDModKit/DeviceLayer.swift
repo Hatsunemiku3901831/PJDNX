@@ -20,12 +20,12 @@ struct DeviceCatalog {
 extension DeviceCatalog {
     init(_ base: DeviceBase, mod: URL) throws {
         let inputs = base.inputs, data = try Data(contentsOf: mod.appendingPathComponent("manifest.json"))
-        let parent = try Product(parent: inputs.preset, rom: inputs.preset.appendingPathComponent("romfs"), assets: [:],
+        let parent = try Product(parent: nil, rom: inputs.rom, assets: [:],
                                  doc: JSON.parse(data, name: "manifest.json"),
-                                 rules: JSON.read(inputs.preset.appendingPathComponent("rules/active.json").path),
-                                 songs: JSON.read(inputs.preset.appendingPathComponent("catalog/songs.json").path).items)
+                                 rules: packRules["RULES"].merging(["offlineTestOnly": .bool(true)]), songs: [])
+        let paths = try JSON.read(base.files.appendingPathComponent("romfs.json").path).strings
         try self.init(inputs: inputs, mod: mod, manifest: sha256(data), product: parent,
-                      romfs: Set(base.doc["romfs"].strings.map { Data($0.utf8) }), font: inputs.chineseFont(), sprites: .jp)
+                      romfs: Set(paths.map { Data($0.utf8) }), font: inputs.chineseFont(), sprites: .jp)
     }
 
     func compose(_ root: URL, out: URL, choices: [JSON], bindings: JSON, labels: [String:String],
@@ -39,18 +39,14 @@ extension DeviceCatalog {
             let name = "romfs/" + path
             return (layer.original[Data(name.utf8)] == nil ? out : mod).appendingPathComponent(name)
         }
-        let plan: FontPlan
-        if sorted.isEmpty {
-            plan = try font.plan(inputs.preset, catalog: merged.songs, chartURL: chart, lenient: true)
-        } else {
-            let patch = try inputs.mergedTables(merged, additions, wide: true)
-            try layer.write(patch, media: additions.media, romfs: romfs)
-            plan = try font.plan(out, catalog: merged.songs, chartURL: chart, lenient: true)
-            try layer.localize(self, product: merged, choices: sorted, font: plan)
-            _ = try checkExtension(out.appendingPathComponent("romfs"), slots: additions.identities.map(\.slot), wide: true)
-        }
+        let patch = try inputs.mergedTables(merged, additions, wide: true)
+        try layer.write(patch, media: additions.media, romfs: romfs)
+        let plan = try font.plan(out, catalog: merged.songs, chartURL: chart, lenient: true)
+        try layer.localize(self, product: merged, choices: sorted, font: plan)
+        _ = try checkExtension(out.appendingPathComponent("romfs"), slots: additions.identities.map(\.slot),
+                               wide: true, fromJP: true)
         missing(plan.missing)
-        try layer.tables(additions.identities, rows: Array(merged.songs.suffix(sorted.count)), font: plan)
+        try layer.tables(additions.identities, rows: merged.songs, font: plan)
         return try layer.finish()
     }
 }
@@ -94,7 +90,7 @@ struct DeviceLayer {
         let files = try font.files()
         let overlay = try localized("ensemble", source: source, active: product.rules, parent: sha256(source.stored), font: files)
         _ = try base.sprites.apply(out, rom: inputs.rom, jp: inputs.jp, sprites: inputs.sprites,
-                                   wide: true, fromJP: false) { archive in
+                                   wide: true, fromJP: true) { archive in
             let path = "romfs/" + switchRoot + "2d/" + archive
             return !romfs.contains(Data(("rom_switch_cn/rom/2d/" + archive).utf8)) && merged.get(path) != nil
         }
@@ -104,7 +100,8 @@ struct DeviceLayer {
         let actual = try parent.merging(payloadFiles(out.path)).merging([
             "catalog/songs.json": catalog, "rules/active.json": overlay.rules.stored.fileRecord,
         ])
-        _ = try validateContents(overlay.doc, profile: inputs.profile, payload: actual, rules: overlay.rules, songs: product.songs)
+        _ = try validateContents(overlay.doc, profile: profileHash, payload: actual,
+                                 rules: overlay.rules, songs: product.songs)
     }
 
     func tables(_ identities: [SongIdentity], rows: [JSON], font: FontPlan) throws {

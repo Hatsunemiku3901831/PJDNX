@@ -1,39 +1,10 @@
 import Foundation
 
-extension MergeInputs {
-    package func deviceBase(_ out: URL, ledger: URL?, kit: String) throws {
-        try validateBase()
-        _ = try validateOutput(preset, expected: edenManifest, profile: profile)
-        var occupied = try artLimits(rom, fromJP: true).0
-        occupied.formUnion(try reservedIDs(rom, Array(dlc.values), display: String(describing: dlc)))
-        occupied.formUnion(try edenPacks.map { try $0["slot"].integer })
-        let plan = try ledger.map { try JSON.read($0.path) }
-        let previous = plan?.get("previousSongs") ?? plan?.get("songs") ?? .array([])
-        let assets = out.appendingPathComponent("files/assets.json")
-        try deviceAssets().save(assets.path)
-        let scenes = out.appendingPathComponent("files/scenes.json")
-        try deviceScenes().save(scenes.path)
-        let sources = deviceSources + [("assets.json", assets), ("scenes.json", scenes)]
-        try DeviceBase.write(out, sources: sources, occupied: occupied,
-                             romfs: inventory(rom.path), ledger: previous.items, kit: kit)
-    }
+// Increment the suffix when base generation changes without a change to the tables.
+private let baseKit = tablesDigest + "-1"
+let baseManifest = try! baseTables["OVERLAY"].text
 
-    private var deviceSources: [(String, URL)] {
-        let shared = localizedSprites.flatMap { [$0.0, $0.1] } + [fontPath]
-        let original = shared.map { String($0.dropFirst(6)) }
-            + ["rom_ps4_patch/rom/chritm_prop.farc", "rom_ps4_dlc/rom/mdata_chritm_prop.farc"]
-        let tables = [databasePath, listPath, spritePath, albumPath, switchRoot + "chritm_prop.farc"]
-        let parent = ["rules/active.json", "catalog/songs.json"] + tables.map { "romfs/" + $0 }
-        var sources = original.map { ("rom/" + $0, rom.appendingPathComponent($0)) }
-        if !original.contains(spriteSource) { sources.append(("rom/" + spriteSource, sprites)) }
-        sources += parent.map { ("preset/" + $0, preset.appendingPathComponent($0)) }
-        sources.append(("jp/spr_sel_pvtmb.bin", jp.appendingPathComponent("spr_sel_pvtmb.bin")))
-        sources.append(("game.tsv", profile))
-        return sources
-    }
-}
-
-package struct DeviceBase {
+public struct DeviceBase {
     let doc: JSON
     let inputs: MergeInputs
     let files: URL
@@ -46,20 +17,56 @@ package struct DeviceBase {
                                   "preset": path("preset"), "dlc": [:], "index": path("index"), "modules": path("modules")])
     }
 
-    static func write(_ root: URL, sources: [(String, URL)], occupied: Set<Int>, romfs: [String],
-                      ledger: [JSON], kit: String) throws {
-        let files = root.appendingPathComponent("files")
+    public static func isCurrent(_ home: DeviceHome, installed: [String]) -> Bool {
+        guard let doc = try? JSON.read(home.base.appendingPathComponent("base.json").path),
+              (try? doc["kit"].text) == baseKit, (try? doc["mounts"].strings) == installed,
+              (try? doc["manifest"].text) == baseManifest else { return false }
+        let mod = home.base.appendingPathComponent("MOD"), manifest = mod.appendingPathComponent("manifest.json")
+        guard (try? digest(manifest.path)) == baseManifest,
+              let files = try? JSON.read(manifest.path)["files"].pairs else { return false }
+        return files.allSatisfy { name, row in
+            let size = try? mod.appendingPathComponent(name).resourceValues(forKeys: [.fileSizeKey]).fileSize
+            return size == (try? row["bytes"].integer)
+        }
+    }
+
+    public static func build(_ home: DeviceHome) throws {
+        let root = home.base.appendingPathExtension("part"), files = root.appendingPathComponent("files")
+        if exists(root) { try FileManager.default.removeItem(at: root) }
+        let content = GameContent(home), rom = try content.volume("romfs")
+        let dlc = try content.installed.filter { $0 != "romfs" }.map(content.volume)
+        let game = MountedGame(volumes: [rom] + dlc)
         var records = [(String, JSON)]()
-        for (name, source) in sources {
-            let bytes = try Data(contentsOf: source)
+        func save(_ name: String, _ bytes: Data) throws {
             try bytes.writeFile(files.appendingPathComponent(name))
             records.append((name, bytes.fileRecord))
         }
+        let shared = localizedSprites.flatMap { [$0.0, $0.1] } + [fontPath]
+        for path in shared.map({ String($0.dropFirst(6)) }) + [databasePath, listPath] + costumeTables {
+            try save("rom/" + path, rom.data(path))
+        }
+        let table = try gameSprites(rom.data(spritePath))
+        if spriteSource != spritePath { try save("rom/" + spriteSource, table) }
+        let atlas = try openSealed(rom.data(albumPath))
+        try require(sha256(atlas) == coverTables["TMB_SHA"].text, "本体的封面小图集和登记的不一样")
+        try save("jp/spr_sel_pvtmb.bin", atlas)
+        try save("assets.json", game.deviceAssets().stored)
+        try save("scenes.json", game.deviceScenes().stored)
+        try save("romfs.json", JSON.strings(rom.paths).stored)
+        let manifest = try overlay(root.appendingPathComponent("MOD"), sprites: table)
+        try write(root, files: records, occupied: reservedSlots, ledger: edenPacks, mounts: content.installed,
+                  manifest: manifest)
+        // The running game can still be reading the previous overlay by path.
+        _ = try FileManager.default.replaceItemAt(home.base, withItemAt: root)
+    }
+
+    static func write(_ root: URL, files: [(String, JSON)], occupied: Set<Int>, ledger: [JSON],
+                      mounts: [String], manifest: String) throws {
         let doc: JSON = try [
-            "format": .string("pjdios-device-base/1"), "base": .string(baseHash), "preset": .string(edenManifest),
-            "files": .object(records), "occupied": .array(occupied.sorted().map(JSON.int)),
-            "artSpace": .int(wideCapacity - edenSets), "romfs": .strings(romfs),
-            "ledger": ledgerRows(ledger), "kit": .string(kit),
+            "kit": .string(baseKit), "mounts": .strings(mounts),
+            "manifest": .string(manifest), "files": .object(files),
+            "occupied": .array(occupied.sorted().map(JSON.int)), "artSpace": .int(wideCapacity - jpSets),
+            "ledger": ledgerRows(ledger),
         ]
         try doc.save(root.appendingPathComponent("base.json").path)
     }
@@ -70,15 +77,58 @@ package struct DeviceBase {
             let id = try song["id"].text
             pending[id] = try ["id": .string(id), "original": song["original"]]
         }
-        let taken = Set(try edenPacks.map { try $0["id"].text })
-        let conflicts = pending.keys.filter(taken.contains).sorted { $0.utf8.lexicographicallyPrecedes($1.utf8) }
-        try require(conflicts.isEmpty, "与 Eden 预设曲包身份冲突：\(JSON.strings(conflicts).pythonString)")
         let absent = try ledger.filter { try pending[$0["id"].text] == nil }
         var occupied = Set(try doc["occupied"].items.map { try $0.integer })
         occupied.formUnion(try absent.map { try $0["slot"].integer })
         let (rows, _, _) = try PJDModKit.allocate(pending, previous: ledger, occupied: occupied, artSpace: doc["artSpace"].integer)
         return try ["songs": .array(rows), "ledger": ledgerRows(absent + rows)]
     }
+}
+
+private let costumeTables = [switchRoot + "chritm_prop.farc", "rom_ps4_patch/rom/chritm_prop.farc",
+                             "rom_ps4_dlc/rom/mdata_chritm_prop.farc"]
+private let reservedSlots = Set(try! baseTables["OCCUPIED"].items.map { try $0.integer })
+
+// Replacing the rows in place keeps the table identical with or without the DLC.
+private func gameSprites(_ game: Data) throws -> Data {
+    var bytes = game
+    let sets = try game.word(4), rows = try game.word(12)
+    let names = try (0..<game.word(0)).flatMap { [sets + 16 * $0 + 4, sets + 16 * $0 + 8] }
+        + (0..<game.word(8)).map { rows + 12 * $0 + 4 }
+    for row in try coverTables["SPRITES"]["rows"].items {
+        let fields = try row.items, entry = try rows + 12 * fields[0].integer, name = try fields[2].text
+        let start = try bytes.word(entry + 4), old = try bytes.text(start)
+        for field in names {
+            let offset = try bytes.word(field)
+            if offset > start { bytes.put(field, [offset + name.utf8.count - old.utf8.count]) }
+        }
+        bytes.put(entry, [try fields[1].integer])
+        bytes.replaceSubrange(start..<(start + old.utf8.count), with: name.utf8)
+    }
+    try require(sha256(bytes) == coverTables["SPRITES"]["sha256"].text, "本体的精灵表和登记的不一样")
+    return bytes
+}
+
+// The overlay needs a reproducible digest, so it contains no device-compressed assets.
+func overlay(_ mod: URL, sprites: Data) throws -> String {
+    let wide = try SpriteDB(sprites).wideSerialized()
+    let primary = "romfs/" + spritePath
+    for name in [primary] + spriteCopies.filter({ $0.0 == primary }).map(\.1) {
+        try wide.writeFile(mod.appendingPathComponent(name))
+    }
+    let rules = try packRules["RULES"].merging(["offlineTestOnly": .bool(true), "requires": .array([]),
+                                                "language": .string(language)]).merging(featureHooks)
+    try rules.save(mod.appendingPathComponent("rules/active.json").path)
+    try JSON.array([]).save(mod.appendingPathComponent("catalog/songs.json").path)
+    let doc: JSON = try [
+        "format": .string("a1-fixed/1"), "target": jpTarget, "dlc": .strings(dlcIDs), "profile": .string(profileHash),
+        "base": .string(baseHash), "purpose": .string("jp-custom-songs"), "packs": .array([]),
+        "extension": ["base": .string("jp"), "spriteSetBits": .int(13)],
+        "rules": .string(fingerprint(rules)), "files": payloadFiles(mod.path),
+    ]
+    let manifest = mod.appendingPathComponent("manifest.json").path
+    try doc.save(manifest)
+    return try digest(manifest)
 }
 
 func ledgerRows(_ rows: [JSON]) throws -> JSON {

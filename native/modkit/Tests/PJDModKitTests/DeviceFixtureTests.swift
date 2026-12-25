@@ -6,15 +6,14 @@ final class DeviceFixture {
     let mods: URL, media: URL, library: DeviceLibrary
     private static let slots = Array(500..<644)
 
-    init() throws {
+    init(ledger: [JSON] = []) throws {
         mods = root.appendingPathComponent("Mods")
         media = root.appendingPathComponent("media")
         for dir in [mods, media] { try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true) }
-        let source = root.appendingPathComponent("source"), mod = root.appendingPathComponent("MOD")
-        let sprites = try Self.art(source, mod: mod)
+        let folder = root.appendingPathComponent("Base"), source = folder.appendingPathComponent("files")
+        let mod = folder.appendingPathComponent("MOD"), (raw, sprites) = try Self.art(source)
         let font = try Self.font(source)
-        let (rules, songs) = try Self.presetTables(source, mod: mod)
-        let romfs = try inventory(source.appendingPathComponent("rom").path)
+        try Self.tables(source)
         let roles = deviceRoles.map { role -> (String, JSON) in
             let miku = role.table == "mikitm"
             return (role.table, ["cos": .array(miku ? [.int(0)] : []), "items": .array(miku ? [.int(1)] : [])])
@@ -25,28 +24,16 @@ final class DeviceFixture {
             "files": .strings(["light_param/B.txt", "light_param/a.txt"]), "chinese": .array([]), "archives": [:],
         ]
         try assets.save(source.appendingPathComponent("assets.json").path)
-        let files = try inventory(source.path).map { ($0, source.appendingPathComponent($0)) }
-        let folder = root.appendingPathComponent("DeviceBase")
-        try DeviceBase.write(folder, sources: files, occupied: Set(Self.slots), romfs: romfs, ledger: [], kit: "fixture")
+        let manifest = try overlay(mod, sprites: raw)
+        try DeviceBase.write(folder, files: [], occupied: Set(Self.slots), ledger: ledger,
+                             mounts: ["romfs"], manifest: manifest)
         let base = try DeviceBase(folder), inputs = base.inputs
-        let doc: JSON = try [
-            "format": .string("a1-fixed/1"), "target": jpTarget, "dlc": .strings(dlcIDs), "base": .string(baseHash),
-            "purpose": .string("static-cover-test"), "profile": .string(digest(inputs.profile.path)),
-            "packs": .array(Self.slots.map { ["slot": .int($0), "id": .string("base-\($0)")] }),
-            "rules": .string(fingerprint(rules)), "files": payloadFiles(mod.path),
-            "extension": ["base": .string("eden144"), "spriteSetBits": .int(13)],
-        ]
-        let glyphs = try font.plan(mod).files()
-        let overlay = try localized("ensemble", source: doc, active: rules, parent: sha256(doc.stored), font: glyphs)
-        _ = try sprites.apply(mod, rom: inputs.rom, jp: inputs.jp, sprites: inputs.sprites, wide: true, fromJP: false)
-        try applyFont(glyphs, to: mod)
-        try overlay.rules.save(mod.appendingPathComponent("rules/active.json").path)
-        let manifest = mod.appendingPathComponent("manifest.json").path
-        try overlay.doc.save(manifest)
-        let product = Product(parent: inputs.preset, rom: inputs.preset.appendingPathComponent("romfs"), assets: [:],
-                              doc: overlay.doc, rules: rules, songs: songs)
-        let catalog = try DeviceCatalog(inputs: inputs, mod: mod, manifest: digest(manifest), product: product,
-                                        romfs: Set(romfs.map { Data($0.utf8) }), font: font, sprites: sprites)
+        let product = try Product(parent: nil, rom: inputs.rom, assets: [:],
+                                  doc: JSON.read(mod.appendingPathComponent("manifest.json").path),
+                                  rules: packRules["RULES"].merging(["offlineTestOnly": .bool(true)]), songs: [])
+        let romfs = try inventory(inputs.rom.path)
+        let catalog = DeviceCatalog(inputs: inputs, mod: mod, manifest: manifest, product: product,
+                                    romfs: Set(romfs.map { Data($0.utf8) }), font: font, sprites: sprites)
         library = DeviceLibrary(root: mods, base: base, catalog: catalog)
     }
 
@@ -105,27 +92,16 @@ final class DeviceFixture {
         for path in paths { try Data(path.utf8).writeFile(folder.appendingPathComponent("rom/" + path)) }
     }
 
-    private static func presetTables(_ source: URL, mod: URL) throws -> (JSON, [JSON]) {
-        try Data("fixture".utf8).writeFile(source.appendingPathComponent("game.tsv"))
+    private static func tables(_ source: URL) throws {
+        let rom = source.appendingPathComponent("rom")
         let costumes = try farcPack("mik_itm_tbl.txt", Data("cos.0.id=0\n".utf8))
-        for path in ["preset/romfs/" + switchRoot + "chritm_prop.farc", "rom/rom_ps4_patch/rom/chritm_prop.farc",
-                     "rom/rom_ps4_dlc/rom/mdata_chritm_prop.farc"] {
-            try costumes.writeFile(source.appendingPathComponent(path))
+        for path in [switchRoot + "chritm_prop.farc", "rom_ps4_patch/rom/chritm_prop.farc",
+                     "rom_ps4_dlc/rom/mdata_chritm_prop.farc"] {
+            try costumes.writeFile(rom.appendingPathComponent(path))
         }
-        let db = slots.map { "pv_\($0).song_name=乙\n" }.joined()
-        let menu = slots.enumerated().map { "pv_list.\($0.offset).id=\($0.element)\n" }.sorted().joined()
-        let gm = try packList(Data((menu + "pv_list.data_list.length=\(slots.count)\n").utf8))
-        let rules = try packRules["RULES"].merging(["requires": .strings([longLyric]), "offlineTestOnly": .bool(true)])
-        let songs: [JSON] = slots.map {
-            ["slot": .int($0), "key": .string("base-\($0)/pv-\($0)"), "charts": [:], "resources": [:]]
-        }
-        for root in [source.appendingPathComponent("preset"), mod] {
-            try Data(db.utf8).writeFile(root.appendingPathComponent("romfs/" + databasePath))
-            try gm.writeFile(root.appendingPathComponent("romfs/" + listPath))
-            try rules.save(root.appendingPathComponent("rules/active.json").path)
-            try JSON.array(songs).save(root.appendingPathComponent("catalog/songs.json").path)
-        }
-        return (rules, songs)
+        try Data("pv_500.song_name=乙\n".utf8).writeFile(rom.appendingPathComponent(databasePath))
+        try packList(Data("pv_list.0.id=500\npv_list.data_list.length=1\n".utf8))
+            .writeFile(rom.appendingPathComponent(listPath))
     }
 
     private static func font(_ source: URL) throws -> ChineseFont {
@@ -159,13 +135,10 @@ final class DeviceFixture {
         return try farcPack("spr_sel_pvtmb.bin", raw)
     }
 
-    private static func art(_ source: URL, mod: URL) throws -> SharedSprites {
-        // Each preset song adds two textures, three sprites and a thumbnail. All share one new page.
-        let count = try tables["eden_entries"].integer - 6*slots.count - 1
-        var groups = (0..<(edenSets - slots.count)).map { SpriteGroup($0,"G\($0)","g\($0).bin",$0) }
+    private static func art(_ source: URL) throws -> (Data, SharedSprites) {
+        var groups = (0..<jpSets).map { SpriteGroup($0,"G\($0)","g\($0).bin",$0) }
         groups[3915] = SpriteGroup(3915,"SPR_SEL_PVTMB","spr_sel_pvtmb.bin",3915)
-        let rows = (0..<count).map { SpriteRow($0,"S\($0)",$0) }
-        let db = SpriteDB(groups, rows), raw = try db.serialized()
+        let raw = try SpriteDB(groups, (0..<16).map { SpriteRow($0,"S\($0)",$0) }).serialized()
         let rect = rectangle(0,0,0,4,4,4,4)
         let pages = (0..<jpShape[0]).map { ("MERGE_D5COMP_\($0)",texture(4,4,9,Data(count: 16))) }
         let atlas = spriteData(pages, (0..<jpShape[1]).map { (String(format: "%03d", $0),rect) })
@@ -177,15 +150,6 @@ final class DeviceFixture {
             try archive.writeFile(dir.appendingPathComponent("spr_sel_pvtmb.farc"))
         }
         try raw.writeFile(source.appendingPathComponent("rom/" + spriteSource))
-        let thumbs = try thumbnails(slots)
-        let covers: [CoverInput] = try slots.map { ($0,$0,try cover($0),thumbs) }
-        for (name, data) in try appendArt(db, atlas, covers, jpShape, wide: false) {
-            if name == spritePath || name == albumPath {
-                try data.writeFile(source.appendingPathComponent("preset/romfs/" + name))
-            }
-            let payload = name == spritePath ? try SpriteDB(data).wideSerialized() : data
-            try payload.writeFile(mod.appendingPathComponent("romfs/" + name))
-        }
-        return SharedSprites(databaseHash: sha256(raw), archiveHash: sha256(archive), atlasHash: sha256(atlas))
+        return (raw, SharedSprites(databaseHash: sha256(raw), archiveHash: sha256(archive), atlasHash: sha256(atlas)))
     }
 }

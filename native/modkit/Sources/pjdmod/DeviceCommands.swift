@@ -10,14 +10,6 @@ let deviceCommands: [String: Operation] = [
             .write(to: request.output)
         return [:]
     },
-    "device-base": { request in
-        let ledger = try request.get("ledger").map { try URL(fileURLWithPath: $0.text) }
-        try request.mergeInputs.deviceBase(request.output, ledger: ledger, kit: request["kit"].text)
-        return [:]
-    },
-    "device-preset": { request in
-        try ["manifest": .string(request.mergeInputs.devicePreset(request.output))]
-    },
     "device-allocate": { request in
         try DeviceBase(request.url("base")).allocate(ledger: request["ledger"].items, songs: request["songs"].items)
     },

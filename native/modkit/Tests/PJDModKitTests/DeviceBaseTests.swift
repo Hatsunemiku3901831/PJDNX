@@ -1,3 +1,4 @@
+import CommonCrypto
 import Foundation
 import Testing
 @testable import PJDModKit
@@ -6,17 +7,31 @@ struct DeviceBaseTests {
     @Test func deviceBaseInventory() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
-        let profile = root.appendingPathComponent("input/game.tsv"), rules = root.appendingPathComponent("input/active.json")
-        try Data("fixture".utf8).writeFile(profile)
-        try JSON.object([]).save(rules.path)
-        let sources = [("game.tsv", profile), ("preset/rules/active.json", rules)]
-        let kit = String(repeating: "a", count: 64)
-        try DeviceBase.write(root, sources: sources, occupied: [], romfs: [], ledger: [], kit: kit)
-        let base = try DeviceBase(root)
         let files = root.appendingPathComponent("files")
+        let sources = [("assets.json", Data("{}".utf8)), ("scenes.json", Data("{}".utf8))]
+        for (name, data) in sources { try data.writeFile(files.appendingPathComponent(name)) }
+        let records = sources.map { ($0.0, $0.1.fileRecord) }
+        try DeviceBase.write(root, files: records, occupied: [], ledger: [], mounts: ["romfs"], manifest: "fixture")
+        let base = try DeviceBase(root)
         #expect(try inventory(files.path) == sources.map(\.0))
         #expect(try base.doc["files"].matches(payloadFiles(files.path)))
-        #expect(try base.doc["kit"].text == kit)
+        #expect(try base.doc["kit"].text == tablesDigest + "-1")
+    }
+
+    @Test func opensSealedArchive() throws {
+        let plain = Data((0..<5000).map { UInt8(truncatingIfNeeded: $0 * 7) })
+        func words(_ values: [Int]) -> Data { Data.words(values.map { Int(UInt32($0).byteSwapped) }) }
+        func seal(_ data: Data, iv: [UInt8]) -> Data {
+            var out = [UInt8](repeating: 0, count: data.count + 16), count = 0
+            CCCrypt(CCOperation(kCCEncrypt), CCAlgorithm(kCCAlgorithmAES), CCOptions(kCCOptionPKCS7Padding),
+                    sealedKey, 16, iv, [UInt8](data), data.count, &out, out.count, &count)
+            return Data(iv + out.prefix(count))
+        }
+        let member = try seal(farcGzip(plain), iv: Array(16..<32))
+        let table = words([16, 1, 1, 16]) + Data("spr_sel_pvtmb.bin\0".utf8)
+            + words([96, member.count, plain.count, 6])
+        let archive = Data("FARC".utf8) + words([88, 6, 0]) + seal(table, iv: Array(0..<16)) + member
+        #expect(try openSealed(archive) == plain)
     }
 
     @Test func deviceSlotLedger() throws {
@@ -25,7 +40,8 @@ struct DeviceBaseTests {
         let old: JSON = ["id": .string("old"), "slot": .int(986)]
         let absent: JSON = ["id": .string("absent"), "slot": .int(984)]
         let occupied = Set(1...999).subtracting(983...986)
-        try DeviceBase.write(root, sources: [], occupied: occupied, romfs: [], ledger: [old, absent], kit: "fixture")
+        try DeviceBase.write(root, files: [], occupied: occupied, ledger: [old, absent],
+                             mounts: ["romfs"], manifest: "fixture")
         let base = try DeviceBase(root), ledger = try base.doc["ledger"].items
         let songs: [JSON] = [["id": .string("old"), "original": .int(1)], ["id": .string("b"), "original": .int(2)],
                              ["id": .string("a"), "original": .int(3)]]

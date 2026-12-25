@@ -23,7 +23,7 @@ struct DeviceLibraryTests {
         for key in ["id", "name", "author", "version", "songs"] {
             #expect(try stored[key].matches(pack[key]))
         }
-        let base = try JSON.read(f.root.appendingPathComponent("DeviceBase/base.json").path)
+        let base = try JSON.read(f.root.appendingPathComponent("Base/base.json").path)
         #expect(try stored["kit"].matches(base["kit"]))
     }
 
@@ -150,6 +150,31 @@ struct DeviceLibraryTests {
         for name in ["first", "second"] { try f.library.setEnabled(identityPrefix(name), enabled: false) }
         try f.library.apply(mounted: [layer])
         #expect(!fm.fileExists(atPath: current.path))
+    }
+
+    @Test func heldSlotsStayFree() throws {
+        let held: JSON = ["id": .string("held"), "slot": .int(984)]
+        let old: JSON = ["id": .string("old"), "slot": .int(983)]
+        let f = try DeviceFixture(ledger: [held]), path = f.mods.appendingPathComponent("ledger.json").path
+        try JSON.object([("songs", .array([old]))]).save(path)
+        let source = try f.pack("new", charts: [1])
+        let report = try f.library.importSource(source, available: .max, media: f.media, imported: imported)
+        #expect(try report["packs"].items[0]["songs"].items[0]["slot"].integer == 985)
+        #expect(try JSON.read(path)["songs"].items.map { try $0["slot"].integer } == [983, 984, 985])
+    }
+
+    @Test func newOverlayIsPending() throws {
+        _ = try importSong("first", chart: 1)
+        try f.library.apply(mounted: [])
+        #expect(try f.library.list()["pending"].boolean == false)
+        let old = f.library.catalog
+        let catalog = DeviceCatalog(inputs: old.inputs, mod: old.mod, manifest: "another", product: old.product,
+                                    romfs: old.romfs, font: old.font, sprites: old.sprites)
+        let library = DeviceLibrary(root: f.mods, base: f.library.base, catalog: catalog)
+        #expect(try library.list()["pending"].boolean)
+        try library.apply(mounted: [])
+        #expect(try library.list()["pending"].boolean == false)
+        #expect(try JSON.read(f.mods.appendingPathComponent("Layers/2/layer.json").path)["base"].text == "another")
     }
 
     @Test func failedComposeKeepsLayer() throws {

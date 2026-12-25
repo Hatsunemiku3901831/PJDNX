@@ -115,6 +115,8 @@ package struct SpriteDB: Equatable {
         try require(Set(rows.map(\.name)).count == n, "duplicate sprite name")
     }
 
+    func wideSerialized() throws -> Data { try SpriteDB(groups, wideRows(rows)).serialized() }
+
     package func serialized() throws -> Data {
         let io = 16 + groups.count * 16
         var bytes = Data(count: io + rows.count * 12), pool = [String: Int]()

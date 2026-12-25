@@ -9,13 +9,19 @@ private let chineseSprites = "rom_switch_cn/rom/2d/spr_db.bin"
 private let searchOrder = ["rom_switch_dlc/", "rom_switch_cn/rom/", "rom_switch/rom/", "rom_ps4_dlc/rom/",
                            "rom_ps4_patch/rom/", "rom_ps4/rom/", "rom/"]
 
-extension MergeInputs {
+struct MountedGame {
+    let volumes: [GameVolume]
+    var rom: GameVolume { volumes[0] }
+}
+
+extension MountedGame {
     func deviceAssets() throws -> JSON {
-        let (files, info) = try gameFiles([rom] + dlc.values)
-        var modules = try menuIDs(fixedAsset("gm_module_tbl.farc"), "gm_module_id.bin", "module")
-        var customs = try menuIDs(fixedAsset("gm_customize_item_tbl.farc"), "gm_customize_item_id.bin", "cstm_item")
+        let (files, info) = try gameFiles()
+        var modules = try menuIDs(rom.data(switchRoot + "gm_module_tbl.farc"), "gm_module_id.bin", "module")
+        var customs = try menuIDs(rom.data(switchRoot + "gm_customize_item_tbl.farc"),
+                                  "gm_customize_item_id.bin", "cstm_item")
         for file in info {
-            for (key, value) in try looseProperties(Data(contentsOf: file, options: .alwaysMapped)) {
+            for (key, value) in try looseProperties(file) {
                 if key.hasPrefix("module."), Data(key.utf8.dropFirst(7)).decimal != nil {
                     modules.insert(try assetNumber(value, key))
                 }
@@ -24,15 +30,14 @@ extension MergeInputs {
                 }
             }
         }
-        let sprites = try SpriteDB(Data(contentsOf: rom.appendingPathComponent(chineseSprites), options: .alwaysMapped))
+        let sprites = try SpriteDB(rom.data(chineseSprites))
         for group in sprites.groups {
             let name = group.name
             if name.hasPrefix("SPR_SEL_MD"), name.hasSuffix("CMN"),
                let id = Data(name.utf8.dropFirst(10).dropLast(3)).decimal { modules.insert(id) }
             if name.hasPrefix("SPR_CMNITM_THMB"), let id = Data(name.utf8.dropFirst(15)).decimal { customs.insert(id) }
         }
-        let osage = rom.appendingPathComponent(switchRoot + "skin_param/osage_setting.txt")
-        let fields = try looseProperties(Data(contentsOf: osage, options: .alwaysMapped))
+        let fields = try looseProperties(rom.data(switchRoot + "skin_param/osage_setting.txt"))
         let categories = try propertyGroup(fields, "cat").map { i, row in
             guard let name = row["name"] else { throw ModKitError("osage_setting.txt: cat.\(i).name") }
             return name
@@ -41,10 +46,7 @@ extension MergeInputs {
         let archives = try files.compactMap { key, file -> (String, JSON)? in
             guard key.hasPrefix("sound/") || key.hasPrefix("auth_3d/"), key.hasSuffix(".farc"),
                   key.split(separator: "/").count == 2 else { return nil }
-            return try autoreleasepool {
-                let archive = try DeviceArchive(Data(contentsOf: file.url, options: .alwaysMapped))
-                return (key, .strings(archive.names))
-            }
+            return try autoreleasepool { try (key, .strings(DeviceArchive(file.data()).names)) }
         }
         return try [
             "format": .string("pjdios-device-assets/1"), "modules": .array(modules.sorted().map(JSON.int)),
@@ -56,19 +58,13 @@ extension MergeInputs {
         ]
     }
 
-    private func fixedAsset(_ name: String) -> URL {
-        let path = switchRoot + name, fixed = preset.appendingPathComponent("romfs/" + path)
-        return FileManager.default.fileExists(atPath: fixed.path) ? fixed : rom.appendingPathComponent(path)
-    }
-
     private func roleIDs() throws -> JSON {
         var cos = [String: Set<Int>](), items = [String: Set<Int>]()
-        let sources = [(fixedAsset("chritm_prop.farc"), true),
-                       (rom.appendingPathComponent("rom_ps4_patch/rom/chritm_prop.farc"), false),
-                       (rom.appendingPathComponent("rom_ps4_dlc/rom/mdata_chritm_prop.farc"), true)]
+        let sources = [(switchRoot + "chritm_prop.farc", true), ("rom_ps4_patch/rom/chritm_prop.farc", false),
+                       ("rom_ps4_dlc/rom/mdata_chritm_prop.farc", true)]
         for (source, live) in sources {
             try autoreleasepool {
-                let archive = try DeviceArchive(Data(contentsOf: source, options: .alwaysMapped))
+                let archive = try DeviceArchive(rom.data(source))
                 for (i, name) in archive.names.enumerated() {
                     let table = String(name.dropLast("_tbl.txt".count))
                     let fields = try looseProperties(archive.data(i))
@@ -85,9 +81,8 @@ extension MergeInputs {
 
     private func modelGroups() throws -> JSON {
         var groups = [String: JSON]()
-        let extra = rom.appendingPathComponent("rom_ps4_dlc/rom/objset/mdata_obj_db.bin")
-        for file in [fixedAsset("objset/obj_db.bin"), extra] {
-            let db = try ObjectDB(Data(contentsOf: file, options: .alwaysMapped))
+        for file in [switchRoot + "objset/obj_db.bin", "rom_ps4_dlc/rom/objset/mdata_obj_db.bin"] {
+            let db = try ObjectDB(rom.data(file))
             let meshes = Dictionary(grouping: db.meshes, by: \.set)
             for set in db.sets {
                 let key = set.name.uppercased()
@@ -101,9 +96,8 @@ extension MergeInputs {
 
     private func textureSpans() throws -> JSON {
         var ids = Set<Int>(), spans = [[Int]]()
-        let extra = rom.appendingPathComponent("rom_ps4_dlc/rom/objset/mdata_tex_db.bin")
-        for file in [fixedAsset("objset/tex_db.bin"), extra] {
-            let rows = try textureRows(Data(contentsOf: file, options: .alwaysMapped))
+        for file in [switchRoot + "objset/tex_db.bin", "rom_ps4_dlc/rom/objset/mdata_tex_db.bin"] {
+            let rows = try textureRows(rom.data(file))
             ids.formUnion(rows.map(\.id))
         }
         for n in ids.sorted() {
@@ -125,23 +119,22 @@ private func assetIDs(_ fields: SongFields, _ group: String, _ field: String) th
     }
 }
 
-private func menuIDs(_ file: URL, _ member: String, _ group: String) throws -> Set<Int> {
-    try autoreleasepool {
-        let archive = try DeviceArchive(Data(contentsOf: file, options: .alwaysMapped))
-        return try Set(assetIDs(looseProperties(archive.member(member)), group, "id"))
-    }
+private func menuIDs(_ archive: Data, _ member: String, _ group: String) throws -> Set<Int> {
+    try Set(assetIDs(looseProperties(DeviceArchive(archive).member(member)), group, "id"))
 }
 
 struct GameFile {
-    let rank: Int, root: String, path: String, url: URL
+    let rank: Int, root: String, path: String, volume: GameVolume, name: String
     var chinese: Bool
+
+    func data() throws -> Data { try volume.data(name) }
 }
 
-func gameFiles(_ folders: [URL]) throws -> ([String: GameFile], [URL]) {
-    var found = [String: GameFile](), info = [URL]()
-    for folder in folders {
-        for name in try inventory(folder.path) {
-            if name.hasSuffix("_info.txt") { info.append(folder.appendingPathComponent(name)) }
+extension MountedGame {
+    func gameFiles() throws -> ([String: GameFile], [Data]) {
+        var found = [String: GameFile](), info = [Data]()
+        for (volume, name) in volumes.flatMap({ volume in volume.paths.map { (volume, $0) } }) {
+            if name.hasSuffix("_info.txt") { try info.append(volume.data(name)) }
             let full = "/" + name
             guard let mark = full.range(of: "/rom/", options: .backwards) else { continue }
             let root = String(full[..<mark.upperBound].dropFirst()), path = String(full[mark.upperBound...])
@@ -151,12 +144,11 @@ func gameFiles(_ folders: [URL]) throws -> ([String: GameFile], [URL]) {
                old.rank < rank || old.rank == rank && old.root.utf8.lexicographicallyPrecedes(root.utf8) {
                 found[key]!.chinese = chinese
             } else {
-                found[key] = GameFile(rank: rank, root: root, path: path,
-                                      url: folder.appendingPathComponent(name), chinese: chinese)
+                found[key] = GameFile(rank: rank, root: root, path: path, volume: volume, name: name, chinese: chinese)
             }
         }
+        return (found, info)
     }
-    return (found, info)
 }
 
 struct DeviceModelGroup {

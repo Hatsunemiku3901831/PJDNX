@@ -1,3 +1,4 @@
+import CommonCrypto
 import Foundation
 import zlib
 
@@ -43,6 +44,26 @@ struct DeviceArchive {
         }
         return try data(index)
     }
+}
+
+// The thumbnail archive uses the fixed FARC constant documented in THIRD-PARTY.md.
+let sealedKey: [UInt8] = [
+    0x13, 0x72, 0xD5, 0x7B, 0x6E, 0x9E, 0x31, 0xEB,
+    0xA2, 0x39, 0xB8, 0x3C, 0x15, 0x57, 0xC6, 0xBB,
+]
+
+func openSealed(_ archive: Data) throws -> Data {
+    func open(_ offset: Int, _ length: Int) throws -> Data {
+        let iv = try Array(archive.part(offset, 16)), sealed = try Array(archive.part(offset + 16, length - 16))
+        var plain = [UInt8](repeating: 0, count: sealed.count), count = 0
+        let status = CCCrypt(CCOperation(kCCDecrypt), CCAlgorithm(kCCAlgorithmAES), CCOptions(kCCOptionPKCS7Padding),
+                             sealedKey, 16, iv, sealed, sealed.count, &plain, plain.count, &count)
+        try require(status == kCCSuccess, "封面小图集解不开：\(status)")
+        return Data(plain.prefix(count))
+    }
+    let head = try open(16, Int(UInt32(archive.word(4)).byteSwapped) - 8)
+    let fields = try head.words(16 + head.text(16).utf8.count + 1, 3).map { Int(UInt32($0).byteSwapped) }
+    return try farcInflate(open(fields[0], fields[1]), fields[2])
 }
 
 private func archiveDirectory(_ blob: Data, _ kind: String) throws -> [ArchiveEntry] {
