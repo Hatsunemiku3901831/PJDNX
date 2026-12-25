@@ -1,0 +1,79 @@
+{
+ "files": {
+  "1": {
+   "rom_switch_dlc/dlc1/0.farc": "0aa4edcaf8e9e6a75ffa21fb7f88ea64dcfaa337c744752421e873a985a57d0c",
+   "rom_switch_dlc/dlc1/1.farc": "fdd5863a0443e688b14582e02698db1feec33983293a479f30ec931eb04f7013",
+   "rom_switch_dlc/dlc1/2.farc": "b40ad42210c72151aaaa560dcdbbee65dab5cdd5af433d475da058064fc395b9",
+   "rom_switch_dlc/dlc1/3.farc": "83966fe044ab83f642676fdce81295ba95075691878a3506a84eb3d5c88b5594",
+   "rom_switch_dlc/dlc1/4.farc": "b7a4514262518771423c45bdcb62171a9e5c41a0362e5ef1c32f42c56992b9f8"
+  },
+  "23": {
+   "key.txt": "59722a765a5299071867d5801b36db1bf64a187949ee5e9985af939b1a293f1f"
+  },
+  "24": {
+   "key.txt": "59722a765a5299071867d5801b36db1bf64a187949ee5e9985af939b1a293f1f"
+  },
+  "26": {
+   "rom_switch_dlc/dlc26/a.farc": "c629a9eb51954d6f305e43ce71302031a28be2a6ae7735c125b73aa64a0cfd15"
+  },
+  "romfs": {
+   "rom/z.bin": "0d7bc1726c06a1a7fa186e38a6a0b42ae8d600dfafca501f616174d7b1a7d23f",
+   "rom_switch/empty.bin": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "rom_switch/rom/2d/00.farc": "a9248bf632691117354f5f73a2ba9b39f169653777cc136936faf3e759eab8a3",
+   "rom_switch/rom/2d/01.farc": "12a638bbdb5f98e746eac273fdd3cf00c0139c1d071e0a8d6386e47d9dfff911",
+   "rom_switch/rom/2d/02.farc": "080efa2b9ebcf8c451eba530ba3530341afb6b46a64b956e61847767b2315bc6",
+   "rom_switch/rom/2d/03.farc": "5428ec0b48d3584b7cdad719e20b7628ba20debaf728e7c6bc33a0c875bca377",
+   "rom_switch/rom/2d/04.farc": "386e8b383b50bb684597ff26ee190880dc533178d613df2b47c89d107bb23b7c",
+   "rom_switch/rom/2d/05.farc": "fc35f4c568cd895b4612c35f24343cdc0031ccfc3e748b127616dd439cef879e",
+   "rom_switch/rom/pv_db.txt": "6a9be75e363dde08c2b8d61f641a156c81f4fc1dbb06d2b5d114a8ac43e98bad",
+   "rom_switch/rom/sound/00.farc": "96fd017fe1e5b7df3a2392887b9dc1b70329f863024abc5610aed629296cf87e",
+   "rom_switch/rom/sound/01.farc": "f3620b4c6d642274cdf512c7d513d11e15c36a80872134b53cce705419ad17e5",
+   "rom_switch/rom/sound/02.farc": "f130b65284adfb9b2667a09d36834fcda680c5a25637a4f07c76119f29eaff04",
+   "rom_switch/rom/sound/03.farc": "524f84d3ab896c1da8969629b222f94507fc05e0f08ec229970579c8f4560a1a",
+   "rom_switch/rom/sound/05.farc": "1a1b696c5eee609e09d6601d053c796e85b498dff6033edea3b08f833009f3ab",
+   "rom_switch_dlc/dlc_patch/a.csv": "aeb931def54e81420d1f0485ac841a25f4e5e45f4552e7837505f64ae4866a99"
+  }
+ },
+ "records": [
+  {
+   "bytes": 31402,
+   "index": "cee66238e1d298aad186ad66881d640a3f3ff7797b4d0ef5b014246238f79fa2",
+   "name": "romfs",
+   "sha256": "8a59da3bf8f67a3744b2ea64d981561ab370e7938d9b397310639006aadb8814",
+   "title": "0100ABCDEF010800",
+   "version": 589824
+  },
+  {
+   "bytes": 3590,
+   "index": "0902992cf5acfafd190d639243523411af2daf87b45ed7a38211d9a7e6a60b3a",
+   "name": "1",
+   "sha256": "630db10fb28b4bbb8e92338eb9a870c29b3ffa7d8ca8ff16044e5ef60507d340",
+   "title": "0100ABCDEF011001",
+   "version": 131072
+  },
+  {
+   "bytes": 101,
+   "index": "238194c656ec29f7d4d9c57fa95d31b95db0268ad7870cb72f2c752541d09c67",
+   "name": "23",
+   "sha256": "ad9c9bbb6ce85132dd9e236c73d5f9c50cc3c4c8900141e81bf1d17eb65f5316",
+   "title": "0100ABCDEF011017",
+   "version": 0
+  },
+  {
+   "bytes": 101,
+   "index": "238194c656ec29f7d4d9c57fa95d31b95db0268ad7870cb72f2c752541d09c67",
+   "name": "24",
+   "sha256": "ad9c9bbb6ce85132dd9e236c73d5f9c50cc3c4c8900141e81bf1d17eb65f5316",
+   "title": "0100ABCDEF011018",
+   "version": 0
+  },
+  {
+   "bytes": 930,
+   "index": "5f248bfc69bd40b4d22c6769a56ce4e1cfba5dcfd2eb8678196472d5fc2ded04",
+   "name": "26",
+   "sha256": "2451ccf24b67ea11bc19276b7707e2bbd797e974271ec2bbf0dbc265ea9bd722",
+   "title": "0100ABCDEF01101A",
+   "version": 0
+  }
+ ]
+}
