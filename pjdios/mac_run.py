@@ -126,7 +126,7 @@ def build(variant, expansion=None):
         export_nx(folder)
         if variant != "baseline":
             mod = expansion.mod if expansion else prepare(variant)
-            files = session_sources(mod, ios=False, expansion=expansion) if variant == "ensemble" else cn_font.host_sources(mod)
+            files = session_sources(ios=False) if variant == "ensemble" else cn_font.host_sources(mod)
             for rel, text in files.items():
                 (folder / rel).write_text(text)
         host = folder / "dm/host"

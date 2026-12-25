@@ -2779,7 +2779,7 @@
       "sha256": "0f9b8231553d15f015514cb79f607db7faf826cca21db58287c98401a69dbac8",
       "git_blob_sha": "ad3b85b8be434e71ccfff5aedd29937d50a00584",
       "category": "ios",
-      "local_sha256": "12cd35731747d8f9a63f280d6c3c66a80d520043e146f04d1074865d4a428025"
+      "local_sha256": "58dd6dd6e72bc7f4a94cc883607c4748d9a48777f353b2a566778ebe0698f912"
     },
     {
       "path": "dm/ios/tools/gen_build.py",
@@ -2828,7 +2828,7 @@
       "sha256": "c896c1aaca28c3e9d0b5cd6b95d0145255a535d9dc91644c6650fdbebc86be85",
       "git_blob_sha": "fccab7fc307adac87f495cf9adf8d43405c4943c",
       "category": "ios",
-      "local_sha256": "bde28ee24aca38c16d0b9558fc288b9f7d9585bba94b38c54e83b0cb495641bb"
+      "local_sha256": "338bb2f243ca32afee6cbaede2af7d968d380d3eaef0d76adb4f443a66d116cf"
     },
     {
       "path": "dm/mac/min_os.mk",

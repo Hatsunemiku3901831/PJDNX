@@ -4,8 +4,7 @@ import struct
 
 from . import binding, embed, features, mac_arm, score_hooks
 from .apple import IOS
-from .common import MAC_PIN, MODULES, EXEFS, ROOT, digest, read, require
-from .mac_product import PRODUCTS, expected
+from .common import LOCK, MAC_PIN, MODULES, EXEFS, ROOT, digest, read, require
 
 ARM = mac_arm.ROOT
 SOURCES = features.CORE
@@ -83,30 +82,24 @@ def object_header(blob, sections, build_id):
     return "\n".join([*lines, *rows, "};", ""])
 
 
-def session_sources(mod, *, ios, expansion=None):
+def session_sources(*, ios):
     """Provide the same gate installation point to both NXNative Apple hosts."""
-    arm = rewrite("ensemble", expansion=expansion)
+    arm = mac_arm.DEVICE
     report = check_rewrite(arm, "ensemble")
-    manifest = expansion.manifest if expansion else expected("ensemble")
-    rows, songs, policy = binding.deployment_catalog(mod, manifest)
-    if expansion:
-        start = 0 if expansion.from_jp else PRODUCTS["ensemble"][1]
-        require(tuple(songs[start:]) == expansion.additions, "expanded song identities changed")
-    else:
-        require(len(songs) == PRODUCTS["ensemble"][1], "wrong preset song count")
+    manifest = LOCK["products"]["device"]
+    policy = binding.score_policy(dict(features.HOOKS, **features.PLAY, offlineTestOnly=True), deployed=True)
     files = {}
     for name in SOURCES:
         filename = name.split("/")[1]
         if name.endswith(".c"):
             filename = "hle_pjd_" + filename
         files["dm/host/" + filename] = (ROOT / "native" / name).read_text()
-    registry = registry_for(expansion)
-    ctx = registry.content(mod, "catalog", rows=rows, songs=songs, ios=ios, manifest=manifest,
-                           policy=policy, object=report["object"], masks=None, device=bool(expansion and expansion.device))
-    features.merge(files, registry.host_sources(mod, ctx), "session")
-    if ctx["device"]:
-        from . import apple
-        features.merge(files, apple.devmods_sources(ios=ios), "devmods")
+    registry = features.DEVICE
+    ctx = registry.content(None, "catalog", rows=[], songs=[], ios=ios, manifest=manifest,
+                           policy=policy, object=report["object"], masks=None, device=True)
+    features.merge(files, registry.host_sources(None, ctx), "session")
+    from . import apple
+    features.merge(files, apple.devmods_sources(ios=ios), "devmods")
     observer = "dm/host/hle_pjd_observer.c"
     files[observer] = "#define PJD_OBSERVER_LOG 1\n" + files[observer]
     if ios:

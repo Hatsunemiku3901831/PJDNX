@@ -141,8 +141,6 @@ fi
 
 # PJDIOS: this script is also used when Xcode launches the app directly.
 [ -z "$DM_RESOURCE_MODS" ] && [ ! -e "$APP/mods" ] || die "foreign overlay"
-[ -f "$resource_dm/pjd/MOD/manifest.json" ] || die "missing A1 manifest"
-sync_dir "$resource_dm/pjd/MOD" "$APP/MOD" --checksum
 # The pipeline archive made offline (the shader pairs' bases, build_ipa.sh): the app hands <App>/pso to the host as DM_PSO_BUNDLE
 if [ -n "$DM_RESOURCE_PSO" ]; then
     sync_dir "$DM_RESOURCE_PSO" "$APP/pso"

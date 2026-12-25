@@ -35,7 +35,7 @@ def devmods_sources(*, ios):
             for folder, dest in folders.items() for name in sorted(inventory(root / folder))}
 
 
-def devmods_project(text, *, package, base):
+def devmods_project(text, *, package):
     text = once(text, 'SWIFT_ACTIVE_COMPILATION_CONDITIONS: "${PJD_SWIFT_FLAGS}"',
                 'SWIFT_ACTIVE_COMPILATION_CONDITIONS: "${PJD_SWIFT_FLAGS} PJD_DEVMODS"')
     flags = "OTHER_CFLAGS: $(inherited) -mcpu=apple-m1"
@@ -44,8 +44,6 @@ def devmods_project(text, *, package, base):
     text = once(text, targets, f"packages:\n  PJDModKit:\n    path: {package}\n" + targets)
     sqlite = "      - sdk: libsqlite3.tbd"
     text = once(text, sqlite, sqlite + "\n      - package: PJDModKit")
-    main = "      - path: Gen/main/main.c"
-    text = once(text, main, f"      - path: {base}\n        type: folder\n        buildPhase: resources\n" + main)
     properties = "      properties:"
     text = once(text, properties, properties +
                 '\n        BGTaskSchedulerPermittedIdentifiers: ["$(PRODUCT_BUNDLE_IDENTIFIER).modimport"]')

@@ -16,8 +16,10 @@ class IOSSigningTests(unittest.TestCase):
     def test_environment_disables_entitlements(self):
         work = Path(self.enterContext(TemporaryDirectory()))
         with patch.object(ios, "GRAPHICS", work), patch.dict(os.environ, DM_ENTITLEMENTS="caller.entitlements"):
-            env = ios.environment(work, work / "arm", "baseline", "example.app", "TEAM")
+            env = ios.environment(work, work / "arm", "example.app", "TEAM")
         self.assertEqual(env["DM_ENTITLEMENTS"], "")
+        self.assertEqual(env["AOC"], "")
+        self.assertEqual(env["DM_COPY_ROMFS"], "NO")
 
     def setUp(self):
         self.allowed = {"application-identifier": "TEAM.example.app", "get-task-allow": True}

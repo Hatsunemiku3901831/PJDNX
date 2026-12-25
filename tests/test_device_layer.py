@@ -112,13 +112,13 @@ class DeviceLayerTests(unittest.TestCase):
         rom.mkdir(parents=True)
         (rom / "base").write_bytes(b"base")
         manifest = app / "MOD/manifest.json"
-        save(manifest, dict(format="a1-fixed/1", target=dict(title=TITLE, version=VERSION), purpose="fixture",
+        save(manifest, dict(format="a1-fixed/1", target=dict(title=TITLE, version=VERSION), purpose="device",
                             files={"romfs/base": record(rom / "base")}))
         (app / "aoc").mkdir()
         for name in mac_inputs.AOC:
             (app / "aoc" / name).touch()
         base = digest(manifest)
-        (root / "PJDBuild.h").write_text(ios.build_header(base, {"purpose": "fixture"}, 0, True))
+        (root / "PJDBuild.h").write_text(ios.build_header(base))
         subprocess.run(["clang", "-fobjc-arc", "-DPJD_DEVMODS=1", "-framework", "Foundation",
                         "-I", root, "-I", SOURCES / "ios", FIXTURES / "boot.m", SOURCES.parent / "PJDA1.m",
                         SOURCES / "ios/PJDLayer.m", "-o", program], check=True)

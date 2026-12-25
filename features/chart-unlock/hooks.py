@@ -8,16 +8,12 @@ def observers(main_text, ctx):
 def content(mod, ctx):
     if ctx["phase"] == "catalog":
         from pjdios import chart_access
-        extra = chart_access.extra_masks(ctx["rows"])
-        native = chart_access.native_masks()
-        songs = ctx["songs"]
-        require(set(extra) == {key for _, key, _ in songs} and
-                all(pv not in native for pv, _, _ in songs), "EX roster mismatch")
-        print("EX/Extra Extreme coverage: JP", chart_access.coverage(native),
-              "EDAN", chart_access.coverage(extra), flush=True)
-        ctx["masks"] = extra, native
+        ctx["masks"] = {}, chart_access.native_masks()
 
 
 def check(app, ctx):
     from pjdios import chart_access
-    ctx["proof"]["chartAccess"] = chart_access.verify_linked(app / "MOD", ctx["executable"])
+    native = chart_access.native_masks()
+    require(bytes(native.get(i, 0) for i in range(max(native) + 1)) in ctx["executable"],
+            "linked EX table differs from the official charts")
+    ctx["proof"]["chartAccess"] = chart_access.coverage(native)

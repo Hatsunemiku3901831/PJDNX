@@ -105,16 +105,6 @@ struct MergeTests {
         let empty = try songPlan([], previous: prior.items, preset: "jp", occupied: [983,984], artSpace: 20).plan
         #expect(try empty["customSongs"].integer == 0)
         #expect(try empty["previousSongs"].matches(prior))
-        // The host header is still built by Python.
-        let process = Process(), pipe = Pipe()
-        process.currentDirectoryURL = repo
-        process.executableURL = repo.appendingPathComponent(".venv/bin/python")
-        process.arguments = ["-B","-c","from pjdios import ios; print(ios.build_header('sha', {'purpose':'jp'}, 0, True))"]
-        process.standardOutput = pipe
-        try process.run()
-        let header = pipe.fileHandleForReading.readDataToEndOfFile()
-        process.waitUntilExit()
-        #expect(String(decoding: header, as: UTF8.self).contains("PJD_HAS_MOD 1"))
     }
 
     @Test func shortLyricsDoNotDisableHostFeatures() throws {

@@ -9,9 +9,8 @@ from pjdios import ios
 
 class FunctionalMods(unittest.TestCase):
     def test_ensemble_presentation_and_controls(self):
-        header = ios.build_header("a" * 64, {"purpose": "fixture"}, 1, True)
+        header = ios.build_header("a" * 64)
         self.assertIn(fixed.fingerprint(features.MODS), header)
-        self.assertNotIn("PJD_DM_PRESENT", ios.build_header("b" * 64, {"purpose": "fixture"}, 2, False))
         frame = dict(version="1.4.7", vsync=True, framerate=120)
         self.assertEqual(features.presentation(frame), dict(DM_PRESENT_HZ=120, DM_PRESENT_LINK=2,
                          DM_PRESENT_INTERVAL="display", DM_PRESENT_FIFO=1, DM_FPS_TARGET=0, DM_FRAMEGEN=0))

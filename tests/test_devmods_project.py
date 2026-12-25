@@ -5,7 +5,6 @@ from pjdios.common import NX, ROOT
 
 PROJECT = NX / "dm/ios/project.yml"
 PACKAGE = ROOT / "native/modkit"
-BASE = ROOT / "stage/dm/pjd/DeviceBase"
 CHANGES = {
     'SWIFT_ACTIVE_COMPILATION_CONDITIONS: "${PJD_SWIFT_FLAGS}"':
         'SWIFT_ACTIVE_COMPILATION_CONDITIONS: "${PJD_SWIFT_FLAGS} PJD_DEVMODS"',
@@ -15,8 +14,6 @@ CHANGES = {
         f"packages:\n  PJDModKit:\n    path: {PACKAGE}\ntargets:\n  DmIOS:",
     "      - sdk: libsqlite3.tbd":
         "      - sdk: libsqlite3.tbd\n      - package: PJDModKit",
-    "      - path: Gen/main/main.c":
-        f"      - path: {BASE}\n        type: folder\n        buildPhase: resources\n      - path: Gen/main/main.c",
     "      properties:":
         '      properties:\n        BGTaskSchedulerPermittedIdentifiers: ["$(PRODUCT_BUNDLE_IDENTIFIER).modimport"]',
     "        LSSupportsOpeningDocumentsInPlace: true":
@@ -39,7 +36,7 @@ CHANGES = {
 class DevmodsProjectTests(unittest.TestCase):
     def test_only_five_changes(self):
         source = PROJECT.read_text()
-        text = apple.devmods_project(source, package=PACKAGE, base=BASE)
+        text = apple.devmods_project(source, package=PACKAGE)
         for old, new in CHANGES.items():
             self.assertIn(new, text)
             text = text.replace(new, old, 1)
@@ -49,4 +46,4 @@ class DevmodsProjectTests(unittest.TestCase):
         source = PROJECT.read_text()
         for old in CHANGES:
             with self.subTest(old=old), self.assertRaises(ValueError):
-                apple.devmods_project(source.replace(old, ""), package=PACKAGE, base=BASE)
+                apple.devmods_project(source.replace(old, ""), package=PACKAGE)
