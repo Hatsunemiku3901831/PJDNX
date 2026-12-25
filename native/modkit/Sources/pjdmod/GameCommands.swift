@@ -2,6 +2,11 @@ import Foundation
 import PJDModKit
 
 let gameCommands: [String: Operation] = [
+    "game-boot": { request in
+        let boot = DeviceBoot(DeviceHome(try request.url("home")))
+        return ["environment": .fields(boot.environment), "message": boot.message.map(JSON.string) ?? .null,
+                "mounted": .strings(boot.mounted), "state": .string(boot.state.rawValue)]
+    },
     "game-base": { request in
         let home = DeviceHome(try request.url("home"))
         let stale = !DeviceBase.isCurrent(home, installed: GameContent(home).installed)
