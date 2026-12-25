@@ -186,7 +186,10 @@ public struct GameContent {
     private static func matches(_ url: URL, _ record: GameRecord) -> Bool {
         guard let file = try? GamePackage(url), file.size == record.bytes, let head = try? file.bytes(0, 32),
               let index = try? file.bytes(head.long(8), head.long(16)) else { return false }
-        return sha256(head + index) == record.index
+        var hash = SHA256()
+        hash.update(data: head)
+        hash.update(data: index)
+        return hash.finalize().map { String(format: "%02x", $0) }.joined() == record.index
     }
 
     package func volume(_ name: String) throws -> GameVolume { try GameVolume(Self.url(home, name)) }
