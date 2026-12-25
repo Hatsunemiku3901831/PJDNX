@@ -19366,7 +19366,7 @@ static int pre_stamp_done(NSString *have, NSString *want) {
 static NSString *pre_pair_key(NSString *vk, NSString *fk) { return [NSString stringWithFormat:@"%@\t%@", vk, fk]; }
 static void pre_parse_into(NSString *txt, NSMutableArray<NSArray<NSString *> *> *pairs, NSMutableSet<NSString *> *seen) {   // (vertex key, pixel key) per line, without empty lines, comments, # cover padding sections and repeated lines
     int cover = 0;
-    for (NSString *l in [txt componentsSeparatedByString:@"\n"]) {
+    for (NSString *l in [txt componentsSeparatedByCharactersInSet:NSCharacterSet.newlineCharacterSet]) {   // JP pair tables are pinned with CRLF.
         if (!l.length) continue;
         if ([l hasPrefix:@"#"]) {
             if ([l isEqualToString:@"# cover"] || [l hasPrefix:@"# cover:"] || [l hasPrefix:@"# cover "] || [l hasPrefix:@"# cover\t"]) cover = 1;
