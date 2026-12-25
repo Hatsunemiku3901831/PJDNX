@@ -34,7 +34,6 @@ void dm_gamepad_inactive(void);
 
 void front_ios_boot(void);
 int front_ios_boot_ok(void);
-const char *front_ios_boot_message(void);   // main.m: why a build that keeps the game files off the IPA found none usable (NULL = the generic hint)
 const char *front_ios_device_check(void);   // main.m: why this device cannot run the games (its GPU has no BC textures; NULL = supported)
 bool front_ios_hud_enabled_from_saved_choice(void);   // main.m: the saved choice enabled Metal's HUD at launch
 bool dm_show_launcher(void *view_controller, void (*done)(void));   // Launcher.swift: false = no launcher (no dm/launcher.json, or DM_LAUNCHER=0)
@@ -144,10 +143,7 @@ static void launcher_done(void) { [g_root startGame]; }
 #endif
     front_ios_power_watch();
     front_ios_notify_setup();
-    if (!front_ios_boot_ok()) {   // No game files: show a hint and do not start the host
-        const char *why = front_ios_boot_message();
-        [self showHint:why ? [NSString stringWithFormat:@"Game files unusable.\n%s", why] : @"Game files not found.\nPut the RomFS folder into this App's Documents as \"romfs\" (Files app), then restart."]; return;
-    }
+    if (!front_ios_boot_ok()) return;   // viewDidAppear opens the game page.
     front_ios_audio_watch();
 #if defined(__IPHONE_27_0)   // compiled only with an SDK that has the scene accessory API
     if (@available(iOS 27.0, *)) {   // iOS 27 offers a TV scene only to a registered scene accessory, no longer from the Info.plist entry alone (that path stays for iOS 26)
@@ -169,6 +165,11 @@ static void launcher_done(void) { [g_root startGame]; }
     [self.view setNeedsLayout];
 }
 #endif
+- (BOOL)unsupported {
+    if (!front_ios_device_check()) return NO;
+    [self showHint:@"此设备不受支持。需要 iPhone 15 Pro 或更新机型（A17 Pro 或更新芯片），或配备 M1 或更新芯片的 iPad。"];
+    return YES;
+}
 // The game view, the pad and the frame-rate counter are made once the launcher has set the switches they read (DM_SHOW_FPS, DM_METAL_HUD); the host's loading began at app launch (main.m)
 - (void)startGame {
     if (self.game) return;
@@ -187,8 +188,7 @@ static void launcher_done(void) { [g_root startGame]; }
         }
     }
     front_hud_env();   // apply the Play selection before the device check and game view (GitHub issue #840)
-    const char *dev = front_ios_device_check();
-    if (dev) { dm_session_events_end_boot_failed(); [self showHint:@"此设备不受支持。需要 iPhone 15 Pro 或更新机型（A17 Pro 或更新芯片），或配备 M1 或更新芯片的 iPad。"]; return; }   // the host does not start
+    if ([self unsupported]) { dm_session_events_end_boot_failed(); return; }
     {   // Picture shape "auto" (the launcher's Match screen): the app window's own shape when it is taller than 16:9 (an iPad's 4:3, an unfolded iPhone Duo's 1.43:1; loader.c
         // takes 1.3 to 1.77), else 16:9. The window's, not the screen's: on an iPad under Stage Manager or Split View the app does not fill the screen. Resolved here, before the
         // host writes the state page (main.c dm_fps_state_apply)
@@ -263,13 +263,14 @@ static void launcher_done(void) { [g_root startGame]; }
 }
 - (void)viewDidAppear:(BOOL)a {
     [super viewDidAppear:a];
-    if (!front_ios_boot_ok() && front_ios_boot_message() && !self.presentedViewController) {   // a slim build whose game file image is missing or another version (main.m)
-        UIAlertController *a = [UIAlertController alertControllerWithTitle:@"游戏数据" message:@(front_ios_boot_message()) preferredStyle:UIAlertControllerStyleAlert];
-        [a addAction:[UIAlertAction actionWithTitle:@"确定" style:UIAlertActionStyleDefault handler:nil]];
-        [self presentViewController:a animated:YES completion:nil];
+    if (self.launched) return;
+    self.launched = YES;
+    if (!front_ios_boot_ok()) {   // the device check comes first: nobody should import 20 GB for a device that cannot play it
+        extern void pjd_devmods_game(void);
+        if (![self unsupported]) pjd_devmods_game();
+        return;
     }
-    if (self.launched || !front_ios_boot_ok()) return;
-    self.launched = YES; g_root = self;
+    g_root = self;
     if (!dm_show_launcher((__bridge void *)self, launcher_done)) [self startGame];   // the settings screen first (Launcher.swift), when the app has one
     front_ios_notify_ask();
 }

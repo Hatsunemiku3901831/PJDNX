@@ -1,7 +1,8 @@
 // iOS App entry: set the environment (game files, saves, shader libraries), write the host log to Documents/log.txt, create the window (front_ios.m), then run the host's dm_main on a big-stack thread.
-// PJDIOS accepts the bundled RomFS and DLC only.
+// PJDIOS takes the RomFS and DLC from the data directory (native/apple/PJDA1.m, PJDModKit DeviceBoot).
 #import <UIKit/UIKit.h>
 #import <Metal/Metal.h>
+#include <errno.h>
 #include <pthread.h>
 #include <signal.h>
 #include <stdbool.h>
@@ -11,8 +12,6 @@
 #include <unistd.h>
 #include "game_profile.h"   // game profile constants (the RomFS marker path)
 #include "front.h"
-#include "romfs_image.h"
-#include "romfs_identity.h"
 #include "player_env.h"
 #include "session_events.h"
 #ifndef DM_PLAYER_BUILD
@@ -27,27 +26,6 @@ UIInterfaceOrientationMask front_ios_app_orientations(void);   // front_ios.m: t
 void front_ios_focus_event(int ev);
 
 static char *g_argv[4]; static int g_argc;
-
-// Documents/romfs.img, one RomFS image file (dm/tools/romfs_image.py, scripts/push_romfs.sh): only a complete one counts. Its index is written last and ends the file, so a copy cut off partway is skipped
-static int romfs_image_complete(NSString *path) {
-    romfs_img *m = romfs_image_open(path.fileSystemRepresentation);
-    if (!m) {
-        if (errno != ENOENT) fprintf(stderr, "[RED] boot: invalid RomFS image %s (errno=%d); trying the folders\n", path.fileSystemRepresentation, errno);
-        return 0;
-    }
-    romfs_image_close(m); return 1;
-}
-
-static NSString *romfs_locate(NSString *prog) {
-    if (prog) return nil;
-    NSString *img = [NSBundle.mainBundle.resourcePath stringByAppendingPathComponent:@"romfs.img"];
-    return romfs_image_complete(img) ? img : nil;
-}
-
-// Boot prerequisites (done before UIApplicationMain): directories / environment variables / log -- the host's early load reads these
-// Why a slim build found no usable game files: the verdict on Documents/romfs.img (the first of romfs_document_images), in the log and for the screen (front_ios_boot_message). NULL when the build has no romfs.id
-static char g_boot_message[640];
-const char *front_ios_boot_message(void) { return g_boot_message[0] ? g_boot_message : NULL; }
 
 static bool g_hud_enabled_from_saved_choice;
 bool front_ios_hud_enabled_from_saved_choice(void) { return g_hud_enabled_from_saved_choice; }
@@ -65,7 +43,7 @@ const char *front_ios_device_check(void) {
     fprintf(stderr, "[RED] boot: %s\n", msg);
     return msg;
 }
-extern bool pjd_boot(NSString *, NSString *);
+extern bool pjd_boot(void);
 
 static NSString *program_env(void);
 static int boot_env(void) {
@@ -82,10 +60,9 @@ static int boot_env(void) {
     NSString *log = [doc stringByAppendingPathComponent:@"log.txt"], *prev = [doc stringByAppendingPathComponent:@"log.prev.txt"];
     [fm removeItemAtPath:prev error:nil]; [fm moveItemAtPath:log toPath:prev error:nil];
     if (freopen(log.fileSystemRepresentation, "w", stderr)) setvbuf(stderr, NULL, _IOLBF, 0);
-    bool switches_ok = pjd_boot(doc, res);
-    if (!switches_ok) snprintf(g_boot_message, sizeof g_boot_message, "PJDIOS：固定数据、DLC 或成绩存储无效。");
-    dm_session_events_init(doc.fileSystemRepresentation, NULL, 1);   // before program_env so a missing variant or RomFS writes boot_failed
-    if (!switches_ok) { dm_session_events_end_boot_failed(); return 0; }
+    bool ready = pjd_boot();
+    dm_session_events_init(doc.fileSystemRepresentation, NULL, 1);   // before program_env so a missing variant writes boot_failed
+    if (!ready) { dm_session_events_end_boot_failed(); return 0; }
     front_hud_env();   // DM_METAL_HUD from the launch environment or an env file
     // On the M4 iPad Air, setting MTL_HUD_ENABLED at Play was too late. Apply the saved choice before UIApplicationMain (GitHub issue #840).
     const char *ignore_saved = getenv("DM_SAVED_CHOICES");
@@ -104,7 +81,6 @@ static int boot_env(void) {
     if (!getenv("DM_LANG") && [lang isKindOfClass:NSString.class] && lang.length) setenv("DM_LANG", lang.UTF8String, 0);
     fprintf(stderr, "boot: game language %s\n", getenv("DM_LANG") ?: "en-US");
     NSString *dm = program_env();
-    if (!dm) { snprintf(g_boot_message, sizeof g_boot_message, "PJDIOS：内置游戏数据无效。"); fprintf(stderr, "boot: game files not found (Documents/romfs.img, Documents/romfs or <App>/romfs)\n"); dm_session_events_end_boot_failed(); return 0; }
     setenv("DM_SAVE", [doc stringByAppendingPathComponent:@"save"].fileSystemRepresentation, 0);
     setenv("DM_TEMP", [doc stringByAppendingPathComponent:@"temp"].fileSystemRepresentation, 0);
     setenv("DM_ALBUM_DIR", [doc stringByAppendingPathComponent:@"album"].fileSystemRepresentation, 0);   // local album screenshots (hle_album.c), visible in Files; created lazily on first save
@@ -179,10 +155,7 @@ static NSString *program_env(void) {
             fprintf(stderr, "[RED] boot: cannot consume restart parameter (errno %d)\n", errno);
         }
     }
-    NSString *romfs = romfs_locate(prog);
-    if (!romfs) return nil;
-    fprintf(stderr, "boot: game files %s\n", romfs.fileSystemRepresentation);
-    setenv("DM_ROMFS", romfs.fileSystemRepresentation, 1);
+    fprintf(stderr, "boot: game files %s\n", getenv("DM_ROMFS"));
     // The RomFS of the application's other programs (scripts/pack_nup.py, a Switch 2 Edition's Switch 1 program), which the game mounts by program index (hle_fs.c): in the app beside its
     // RomFS, also when that RomFS is Documents/romfs.img
     NSString *sib = [(prog ? [NSBundle.mainBundle.resourcePath stringByAppendingPathComponent:prog] : NSBundle.mainBundle.resourcePath) stringByAppendingPathComponent:@"romfs_programs"];

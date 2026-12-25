@@ -14,7 +14,7 @@ from .common import (
     digest, inventory, read, require, runtime_id, save, stage, tool_env,
 )
 from .fixed import fingerprint
-from .mac_inputs import AOC, export_nx
+from .mac_inputs import export_nx
 
 DIVA = LOCK["app"]
 GRAPHICS = metal.ROOT / "result"
@@ -65,7 +65,7 @@ def inputs(work):
     manifest = LOCK["products"]["device"]
     edits = apple.host_changes()
     edits.update(mac_session.session_sources(ios=True))
-    edits[apple.IOS + "PJDBuild.h"] = build_header(manifest)
+    edits[apple.IOS + "PJDBuild.h"] = build_header()
     with stage(work / "src") as src:
         export_nx(src)
         project = "dm/ios/project.yml"
@@ -77,22 +77,16 @@ def inputs(work):
                                        edits={p: digest(src / p) for p in sorted(edits)}))
 
 
-# PJDA1.m still needs the manifest argument and five legacy defines until N6b.
-def build_header(manifest):
+def build_header():
     presentation = f'#define PJD_FUNCTION_MODS "{fingerprint(features.MODS)}"\n'
     env = features.DEVICE.env
     presentation += "".join(f'#define PJD_{key} {json.dumps(str(value), ensure_ascii=False)}\n' for key, value in env.items())
     presentation += '#define PJD_ENV_KEYS "' + " ".join(env) + '"\n'
     presentation += '#define PJD_SET_ENV (' + " || ".join(
         f'setenv("{key}", PJD_{key}, 1)' for key in env) + ')\n'
-    return (f'#define PJD_MANIFEST_SHA "{manifest}"\n'
-            f'#define PJD_VERSION "{VERSION}"\n'
+    return (f'#define PJD_VERSION "{VERSION}"\n'
             f'#define PJD_PACKAGE "{PACKAGE}"\n'
-            f'#define PJD_PURPOSE "device"\n'
-            f'#define PJD_HAS_MOD 1\n'
-            f'#define PJD_EXTENSION 1\n'
-            f'#define PJD_ENSEMBLE 1\n'
-            f'#define PJD_AOC_FILES "{" ".join(AOC)}"\n' + presentation)
+            '#define PJD_ENSEMBLE 1\n' + presentation)
 
 
 def validate_artifacts(arm):

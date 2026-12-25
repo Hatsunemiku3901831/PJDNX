@@ -9,7 +9,7 @@ from pjdios import ios
 
 class FunctionalMods(unittest.TestCase):
     def test_ensemble_presentation_and_controls(self):
-        header = ios.build_header("a" * 64)
+        header = ios.build_header()
         self.assertIn(fixed.fingerprint(features.MODS), header)
         frame = dict(version="1.4.7", vsync=True, framerate=120)
         self.assertEqual(features.presentation(frame), dict(DM_PRESENT_HZ=120, DM_PRESENT_LINK=2,

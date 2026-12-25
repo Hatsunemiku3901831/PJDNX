@@ -3,24 +3,26 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-bool pjd_boot(NSString *doc, NSString *bundle);
-
-bool pjd_measure_ensemble(const char *manifest) {
-    return true;
-}
+bool pjd_boot(void);
 
 NSString *pjd_modkit_version(void) {
+    printf("modkit %s\n", getenv("PJD_PACKAGE"));
     return @"fixture";
 }
 
-int main(int argc, char **argv) {
+void pjd_measure_ensemble(void) {
+    puts("measure");
+}
+
+bool pjd_device_boot(void) {
+    puts("device");
+    return getenv("FIXTURE_READY") != NULL;
+}
+
+int main(void) {
     @autoreleasepool {
-        if (!pjd_boot(@(argv[1]), @(argv[2]))) {
-            fprintf(stderr, "boot rejected\n");
-            return 1;
-        }
-        const char *keys[] = {"DM_ROMFS_OVERLAY", "PJD_DEVICE_LAYER", "PJD_DEVICE_SCENES",
-                              "PJD_DEVICE_COSTUMES", "PJD_DEVICE_RESOURCES"};
+        printf("ready %d\n", pjd_boot());
+        const char *keys[] = {"DM_ROMFS_OVERLAY", "DM_SAVE", "DM_CHEATS", "DM_NETWORK", "DM_USER", "DM_LANG"};
         for (size_t i = 0; i < sizeof keys / sizeof *keys; ++i)
             printf("%s=%s\n", keys[i], getenv(keys[i]) ?: "(null)");
         return 0;

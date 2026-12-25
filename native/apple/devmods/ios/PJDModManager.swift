@@ -39,6 +39,8 @@ public func pjdDevModsLaunch() {
 public func pjdDevModsShowing() -> Bool { controller != nil }
 
 private func pendingChanged() {
+    // Creating the manager without a base would crash. The game page lists pending imports then.
+    guard pjdBoot.state == .ready else { return }
     awaitingScene = false
     let items = pjdPending()
     if let manager = controller?.rootView.manager {
@@ -89,9 +91,8 @@ final class PJDModManager: ObservableObject {
     @Published var refused: (title: String, reason: String)?
 
     init() {
-        let root = Bundle.main.resourceURL!
-        library = try! DeviceLibrary(mods: pjdInbox.mods, base: root.appendingPathComponent("DeviceBase"),
-                                     mod: root.appendingPathComponent("MOD"))
+        library = try! DeviceLibrary(mods: pjdInbox.mods, base: pjdHome.base,
+                                     mod: pjdHome.base.appendingPathComponent("MOD"))
         page = try! library.management()
     }
 
@@ -150,7 +151,7 @@ final class PJDModManager: ObservableObject {
         queue.async {
             let failure: String?
             do {
-                try self.library.apply(mounted: pjdMounted)
+                try self.library.apply(mounted: pjdBoot.mounted)
                 failure = nil
             } catch {
                 failure = DeviceText.reason(error)

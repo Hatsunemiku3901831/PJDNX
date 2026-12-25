@@ -3,7 +3,6 @@
 #include <CommonCrypto/CommonDigest.h>
 #include <mach-o/getsect.h>
 #include <mach-o/ldsyms.h>
-#include <stdbool.h>
 #include <stdlib.h>
 #include "PJDObject.h"
 
@@ -16,7 +15,7 @@ static void hex32(const unsigned char *bytes, char text[65]) {
     text[64] = 0;
 }
 
-bool pjd_measure_ensemble(const char *manifest) {
+void pjd_measure_ensemble(void) {
     CC_SHA256_CTX ctx;
     CC_SHA256_Init(&ctx);
     CC_SHA256_Update(&ctx, pjd_prefix, sizeof pjd_prefix);
@@ -24,7 +23,8 @@ bool pjd_measure_ensemble(const char *manifest) {
         unsigned long size = 0;
         const unsigned char *p = getsectiondata(&_mh_execute_header, pjd_parts[i].segment,
                                                  pjd_parts[i].section, &size);
-        if (!p || size != pjd_parts[i].length) return false;
+        // Without PJD_OBJECT and PJD_MAIN_BUILD, fixed.h rejects the session.
+        if (!p || size != pjd_parts[i].length) return;
         CC_SHA256_Update(&ctx, p, (CC_LONG)size);
     }
     CC_SHA256_Update(&ctx, pjd_suffix, sizeof pjd_suffix);
@@ -33,6 +33,6 @@ bool pjd_measure_ensemble(const char *manifest) {
     char object[65], build[65];
     hex32(hash, object);
     hex32(pjd_nso_build, build);
-    return !setenv("PJD_OBJECT", object, 1) && !setenv("PJD_MAIN_BUILD", build, 1) &&
-           !setenv("PJD_MANIFEST", manifest, 1);
+    setenv("PJD_OBJECT", object, 1);
+    setenv("PJD_MAIN_BUILD", build, 1);
 }
