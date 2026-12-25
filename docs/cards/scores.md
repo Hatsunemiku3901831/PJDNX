@@ -14,7 +14,7 @@
 - **局部测试** 联合回放在隔离 ARM64 模拟器里跑 22 个观察点、75,432 次分派和 332 份谱面的 20,089 次歌词（224 次长行），独立进程 221 + 144 回读通过。合成库 130 → 137、130 → 144 往返后旧 130 条负载不变，备份工具对 83、130、144 条合成库的检查、备份、恢复均通过。[JOINT](../../PROJECT/scores/history/JOINT.md) · [UPGRADE](../../PROJECT/scores/history/UPGRADE.md) · [EXTENSION_BACKUP](../../PROJECT/scores/history/EXTENSION_BACKUP.md) · [rebuild-144.log](../../private/probe/rebuild-144.log) · [latest.json](../../private/upgrade/latest.json)
 - **Mac 本机回归** 已重算标准成绩规则、独立 C 曲目表和 22 项观察数据。Mac 原生扩展夹具、Unicorn 与合成库的写入、独立进程复读通过。[联合复验](../../PROJECT/scores/MAC_BINDING.md)
 - **实际会话** 离线母版仍保持 scoreHook=false，签名 Apple 组合声明 jp108-records-v1。Mac 隔离新档在原游戏写入并复读非零达成率。iOS 合入同一固定会话，已在 iPad 上写入成绩，重开后还在（2026-12-24）。玩家存档未导入。[运行与复验](../../PROJECT/scores/MAC_SESSION.md)
-- **设备端导入** 成绩仍按身份和谱面修订记录。EDAN 的三份存档已复制到“歌姬计划”，Dingzhen、Doatz 在设备上导入后曲号与 EDAN 相同，成绩已接上（2026-12-22）。“歌姬计划M”（1.0.9）的成绩规则指纹不同，加的歌从零记起，旧成绩库搬过去也认不出。
+- **设备端导入** 成绩仍按身份和谱面修订记录。导入时去掉了场景指令的谱面按原谱的 SHA-256 认，同一首歌放 3D、影片还是封面，成绩是同一份。EDAN 的三份存档已复制到“歌姬计划”，Dingzhen、Doatz 在设备上导入后曲号与 EDAN 相同，成绩已接上（2026-12-22）。“歌姬计划M”（1.0.9）的成绩规则指纹不同，加的歌从零记起，旧成绩库搬过去也认不出。
 
 ## 已定结论与规则
 

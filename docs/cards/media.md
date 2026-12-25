@@ -1,6 +1,6 @@
 # 封面、背景与场景（media）
 
-**范围** 封面与图集合并、纹理格式变体、静态背景影片、原 USM 的阻塞，以及 Edit、X、F 2nd 三类场景的处理。音轨与另唱见 [audio](audio.md)。
+**范围** 封面与图集合并、纹理格式变体、静态背景影片、设备端导入歌曲的影片和 3D PV，以及 Mac 打包时 Edit、X、F 2nd 三类场景的处理。音轨与另唱见 [audio](audio.md)。
 
 ## 现状
 
@@ -8,7 +8,8 @@
 
 - **离线改写** 当前组合新增的 144 首全部使用测试用静态背景：每首用本曲封面的 SONG_JK 生成无声 H.264 MP4，音乐走独立原 OGG。每条视频都核过帧数、PTS、分辨率和完整解码并覆盖 PV_END；这是用户授权的测试方案，不是原 PV 转制。[MEDIA](../../PROJECT/media/history/MEDIA.md)
 - **真实输入检查** 成品反查：Steam 封面原件的 JK 逐像素对照 144 张预览 PNG，432 个 MP4 抽样帧（每段首、中、末帧）都唯一最接近本曲封面，按通道平均绝对误差最高 1.7433，与次近参考的间隔最小 5.0677（8 位色阶）。144 份封面内层内容与 Steam 原件相同，设备解码和显示未验证。[MEDIA](../../PROJECT/media/history/MEDIA.md) · [EXPERIMENTS](../../PROJECT/catalog/history/EXPERIMENTS.md)
-- **真实输入检查** 正式 PV 仍阻塞：Eden 包 147 个 USM 严格首帧探测全部失败，原 USM 转换未实现，`pjdios.media.inspect_usm` 只作诊断。原因和尚不能断定的部分见下节。[MEDIA](../../PROJECT/media/history/MEDIA.md)
+- **设备端的影片和 3D PV** 在设备上导入的歌，背景放包里自己的影片或 3D PV，放不全的退回影片或封面，写明缺什么；缺素材的 Edit PV 可以用公共包补齐。到 2026-12-25 为止核对过（仅 Mac，只跑了 1.0.9）：VP9 和 H.264 的影片从头放到尾，三个样本包的 3D，公共包导入和停用，场景层与另外三层一起挂。规则见下节，规格和报告在本机 `local/memory/pvmod/`。
+- **Mac 打包仍是静态封面** EDAN、jp 和内置的 Eden 144 不放原 PV，要不要换以后再说（用户 2026-12-24 定），`pjdios.media.inspect_usm` 只作诊断。147 个 Eden USM 首帧探测全部失败的原因已查清，不是加密，见下节。[MEDIA](../../PROJECT/media/history/MEDIA.md)
 - **追加封面** [MODS 构建](../../PROJECT/catalog/BUILD_EDAN.md) 按规模自动切换精灵组编码。Dingzhen 和 Doatz 共新增 111 首，已生成 4,185 组、7 页小图。[容量与依据](../../PROJECT/media/SPRITE_CAPACITY.md)
 - **离线改写** 封面与小图：单曲 BG、JK、LOGO 保留原数据，新增小图直接移植压缩块到新纹理页；DXT1、DXT5 和 X 组合自带的 RGBA8 已接入固定曲库合并与静态画面。Windows 端对照不能证明纹理上传、图集命中或渲染。[COVER](../../PROJECT/media/history/COVER.md) · [ART_VARIANTS](../../PROJECT/media/history/ART_VARIANTS.md)
 - **离线改写** 场景：Edit、F 2nd、X 四包 34 曲先做静态筛查再分专题处理，X 七首（测试号 843–849）和 Edit 两首 1216、1201（877–878）换成本曲封面画面、保留玩法指令，已进 144 首。F 2nd 三首和其余 22 首 Edit 未纳入，游戏内场景显示与计分未验证。[SCENE](../../PROJECT/media/history/SCENE.md) · [EXPERIMENTS](../../PROJECT/catalog/history/EXPERIMENTS.md)
@@ -19,10 +20,10 @@
 **测试背景与正式 PV**
 
 - 〔规则〕静态背景只作测试：本曲 SONG_JK、无声 H.264 MP4 与独立 OGG，组合必须标注测试用途，原 PV 另行验收，不可视为游戏兼容。[A1](../../PROJECT/IOS_A1_INTEGRATION.md) · [MEDIA](../../PROJECT/media/history/MEDIA.md)
-- 〔规则〕正式 PV 保留时间轴、音轨、场景与分支声音；USM 首帧失败、轨道不明或时序缺失时暂停正式准入。替换视觉场景不授权丢弃效果音。[A1](../../PROJECT/IOS_A1_INTEGRATION.md)
-- 〔规则〕无解密、无密钥；USM 转换流程草稿不可用于正式输出。[MEDIA](../../PROJECT/media/history/MEDIA.md)
-- 〔静态观察〕阻塞原因：147 个 USM 的严格首帧探测（FFmpeg `-xerror -frames:v 1`）均失败，未找到能直接解码的候选；PV1369、PV1272 源视频报 invalid frame marker / frame header，改用 libvpx-vp9 独立解码器首帧仍返回 Bitstream not supported。FFmpeg USM demux 读取帧时间字段后舍弃、按声明帧率设时基，尚无法证明时间轴一致。[MEDIA](../../PROJECT/media/history/MEDIA.md)
-- 〔静态观察〕尚不能断定：不能仅凭错误断定是否加密，也未排除帧边界识别或共用 USM demux 的边界问题。chunk 原始时间/频率字段（PV1369 为 0/3000、99/3000，PV1272 为 0/2400、99/2400）的含义和实际时基未独立验证，FFprobe 推导的 PTS 不算原始时间证据。[MEDIA](../../PROJECT/media/history/MEDIA.md)
+- 〔规则〕正式 PV 保留时间轴、音轨、场景与分支声音；USM 首帧失败、轨道不明或时序缺失时暂停正式准入。这一条管 Mac 打包，设备端看“设备端的影片和 3D PV”一组。替换视觉场景不授权丢弃效果音。[A1](../../PROJECT/IOS_A1_INTEGRATION.md)
+- 〔规则〕无解密、无密钥，加密的 USM 不收。早期的 USM 转换流程草稿不可用于正式输出；Mac 打包没有 USM 转换，设备端由内核换封装。[MEDIA](../../PROJECT/media/history/MEDIA.md)
+- 〔运行验证〕首帧失败的原因：147 个 Eden USM 交给 FFmpeg（`-xerror -frames:v 1`）全部报 invalid frame marker 一类的错，换 libvpx-vp9 也不行。这种 USM 里的 VP9 每一帧前面带着 IVF 帧头，FFmpeg 的 USM 解封装不剥掉它，不是加密。2026-12-24 拿 Dingzhen 的 7866 跑同一条命令，报错一样，剥掉帧头以后整部解得开；手头 111 部（Dingzhen、Doatz）剥掉以后，片头和片中抽查的位置都解得开。Eden 的原件不在本机，没有重测，按报错一样推断。[MEDIA](../../PROJECT/media/history/MEDIA.md)
+- 〔运行验证〕时间轴：VP9 用 IVF 帧头里的时间戳，精度 1 毫秒，与 WebM 相同，原样搬。H.264 没有时间戳，按 chunk 头里的频率字段算，它是帧率的 100 倍（PV1369 是 3000，PV1272 是 2400）。手头 111 部都不是变帧率。FFprobe 推导的 PTS 不算原始时间证据。[MEDIA](../../PROJECT/media/history/MEDIA.md)
 - 〔静态观察〕格式样本：PV1369 USM 声明 VP9 1280×720、30 fps、5557 帧，PV1272 为 VP9 1280×720、24 fps、4115 帧。本地 JP DLC `pv_734.mp4` 为 H.264 High、yuv420p、1920×1080、60000/1001、视频单流，此样本不构成完整格式规范。[MEDIA](../../PROJECT/media/history/MEDIA.md)
 - 〔规则〕取图优先 SONG_JK，缺失或不唯一则拒绝，由人复核；144 首都要求从各自封面取到 JK。图集按 sprite 坐标垂直翻转、裁剪，等比例居中于黑色 1280×720，输出 H.264 High、yuv420p、30 fps、无音轨；生成画面本身不动 DSC 和音乐起点（场景替换见下节），原游戏音轨不重编码。[MEDIA](../../PROJECT/media/history/MEDIA.md)
 - 〔规则〕帧数取 `ceil(max(OGG 精确采样时长, end_ticks/100000)*30)`，受 30 fps 量化，结束至多延后一帧，不声称精确匹配。[MEDIA](../../PROJECT/media/history/MEDIA.md)
@@ -38,11 +39,21 @@
 - 〔规则〕sprite 按实际名称匹配，不固定后缀：1199 为 SONG_BG199 / SONG_JK199 / SONG_LOGO199，其余四首为 *001。保留原始 UV 和矩形，不统一改写；四首 LOGO 的 UV 高 300、像素矩形高 420（`uv_matches_rect=false`），`decode_sprite` 拒绝猜测，不代表图片损坏。[ART_VARIANTS](../../PROJECT/media/history/ART_VARIANTS.md)
 - 〔静态观察〕首批五首 500×500 JK 由 texture2ddecoder 与 Pillow 各自解码，全部 RGBA 字节零差异。这只证明静态解码与无重编码保留，不证明目标运行端识别格式 6、LOGO 坐标语义或游戏内显示。[ART_VARIANTS](../../PROJECT/media/history/ART_VARIANTS.md)
 
-**场景与背景替换**
+**设备端的影片和 3D PV**
+
+- 〔规则〕只管在设备上导入的歌，Mac 打包那条路一个字节不变。歌曲层里放影片版或封面版，场景层里另放 3D 版，挂上时整条盖住前一版。以前导入的歌没有这些信息，照封面显示，重新导入才有影片和 3D。
+- 〔规则〕影片只换封装，不转码：USM 里的 VP9 装成 WebM，USM 里的 H.264 装成 MP4，包里现成的 H.264 MP4 原样用，文件名都叫 `pv_<运行号>.mp4`。SDK 遇到不认识的影片，整个游戏会闪退，所以导入时只收 VP9 profile 0 和 8 位 4:2:0 逐行的 H.264（Baseline、Main、High，不超过 5.1 级），尺寸范围见规格第 7 节，一部不超过 512 MiB；别的写明原因，用封面。影片比歌短的，放完以后背景是黑的。
+- 〔规则〕缺舞台、动作、背景图的，退回影片或封面；只缺特效、手持道具、舞台机关的照放。素材先在自己包里找，再找日版（`scenes.json`），再找公共包。
+- 〔规则〕公共包是没有歌、只有动作、舞台、特效、手持道具、背景图的包，各导入一次，给别的歌当素材库，停用或删掉以后歌退回去。许可多是 CC BY-NC-ND 4.0，只能由用户自己导入，不放进应用、仓库和测试数据。
+- 〔规则〕放不了的：用 New Classics 新音符的谱面，没有音符的谱面；封面不是两张贴图，或用了 BC5、BC7；加密的 USM，HEVC、AV1、10 位的影片，带字幕轨或时间码轨的 MP4；粒子、表情文件、歌内音效、材质微调、整曲灯光；一首超过 220 MB 的 3D。PC 的 DLL 不运行，写一句说明，歌照收。1.0.8 的官方资料只有 30 个编辑舞台，编辑动作和特效一个都没有，多数 Edit PV 要先导入公共包。
+- 〔静态观察〕F 2nd 搬来的编辑动作有些该停在末帧，引擎却一律设成循环。设备版改一条指令（[edit-motion-stop](../../features/edit-motion-stop)），导入时再清掉动作自己的循环字。手头没有用到这类动作的歌，真的效果没有看过。
+- 〔运行验证〕代价，仅 Mac：1080p60 的 VP9 软解，进程 CPU 56%，静态封面是 36%；四层一起挂，连放五首 3D 再放官方最重的 733，进程峰值 1915 MB。
+
+**场景与背景替换（Mac 打包）**
 
 - 〔静态观察〕筛查结果：34 曲 100 个活跃槽，12 个原谱流异常，88 个可完整分帧；72 份通过受保护字节、时间及 TARGET 连续性比对，其中 36 份进入电影子集实验范围。按整首依赖再筛，剩 1216、1228、1245、1556、1201、1204 六首共 20 份、19183 条 TARGET。[SCENE](../../PROJECT/media/history/SCENE.md)
 - 〔规则〕换画面只用完整比对通过的转换：逐字保留 0 END、1 TIME、6 TARGET、24 LYRIC、25 MUSIC_PLAY、32 PV_END 和所有 TIME，逐条比对原字节、所属时间与相邻 TARGET，去掉画面后两组目标相邻也拒绝。只在首个 TIME 后加 14(1)、4(0,0)，原 MUSIC_PLAY 后加 67(1)、68(1)；原头 `0x14050921` 与声明 `0x15122517` 不改，单列复核。[SCENE](../../PROJECT/media/history/SCENE.md) · [SCENE_EXPORT](../../PROJECT/media/history/SCENE_EXPORT.md)
-- 〔规则〕26 MODE_SELECT、28 BAR_TIME_SET、58 TARGET_FLYING_TIME、65 PV_BRANCH_MODE、73 SE_EFFECT、83 PV_END_FADEOUT 均受保护，非零分支、单独音效或超出视频子集的处理不准入。67/68 的原影片路径与 106 不自动适配，未知命令不得跳过。[SCENE](../../PROJECT/media/history/SCENE.md)
+- 〔规则〕26 MODE_SELECT、28 BAR_TIME_SET、58 TARGET_FLYING_TIME、65 PV_BRANCH_MODE、73 SE_EFFECT、83 PV_END_FADEOUT 均受保护，非零分支、单独音效或超出视频子集的处理不准入。设备端放得宽一些，见 [charts](charts.md) 的“设备端导入”。67/68 的原影片路径与 106 不自动适配，未知命令不得跳过。[SCENE](../../PROJECT/media/history/SCENE.md)
 - 〔推测〕角色、相机、场景字段、Edit 效果、画面淡化、灯光、后处理等指令可省去，只是本次画面替换的假设；独立验证前不能证明全部上游资源和副作用都可省去。[SCENE](../../PROJECT/media/history/SCENE.md)
 - 〔静态观察〕Edit 效果 43 与独立音效 73 走不同路径，但单凭分派名不能排除画面自身含音轨。1216 未执行 43，其 2D AET 与 1201 所用 Core `aet_gam_eff091.bin` 的音频记录数均为零；记录为零也不证明外部功能无副作用。[SCENE_EXPORT](../../PROJECT/media/history/SCENE_EXPORT.md)
 - 〔规则〕1228、1245、1556、1204 的效果能找到登记但缺 AET 实物，原生场景控制器另有音频播放路径，因此不记为无声、不输出。[SCENE_EXPORT](../../PROJECT/media/history/SCENE_EXPORT.md)
@@ -55,7 +66,9 @@
 
 - [ ] iOS 简中混排歌名与歌词实测、合集 6 个系统字形的实际歌词排版和 U+200B 零宽效果。[MAC_CN](../../PROJECT/media/MAC_CN.md)（M4/M5）
 
-- [ ] 原 USM：先确认源帧数据可合法解码，查清错误是否源于加密、帧边界或 demux，独立核实 chunk 时间语义，之后才做逐帧、时长、音轨、整段解码和真机同步验收。目前缺可无密钥解码的 USM 正例及端到端成品测试。（M6）
+- [ ] 设备端的影片和 3D PV 在 iPad 上还没看过：掉帧、内存、发热、导入时间。
+- [ ] Mac 打包的组合换成原 PV：做法设备端已有，Eden 的原件不在本机，要不要做等用户定。（M6）
+- [ ] 编辑动作（谱面用 27、77、91 号指令播的）在 120 Hz 下慢一半：同一个动作 60 Hz 放 7 秒，120 Hz 放 14 秒，Mac 宿主上量的。是高帧率带来的，官方的编辑曲应当也一样（推测）。要不要修等用户定。
 - [ ] 完整 Steam 曲包未随迁：432 帧封面回查和 F 2nd 独立检查需要的 Steam 原件不在本机。（M2）
 - [ ] 双曲对照 PV 900/901（源 1369、1272）：iOS 播放器对静态 MP4 的支持，静态 DSC tick/秒与实际游戏时序、判定同步，封面与小图显示。（M4）
 - [ ] 144 首的纹理上传、图集命中与渲染，格式 6 在目标运行端的识别和 LOGO 坐标语义。（M5）
@@ -89,7 +102,7 @@
 | 改 `spr_db` 合并、共享小图图集或小图回读时 | [history/COVER.md](../../PROJECT/media/history/COVER.md) |
 | 处理 F 2nd 三首的分支音效、`pv701.dll`、跨包另唱或原号冲突时 | [history/F2ND.md](../../PROJECT/media/history/F2ND.md) |
 | 追加歌曲突破 22 首、核对组号和多格式小图页 | [SPRITE_CAPACITY.md](../../PROJECT/media/SPRITE_CAPACITY.md) |
-| 查原 USM 阻塞证据、静态 MP4 的生成与时长规则、FFmpeg 来源或 432 帧回查方法时 | [history/MEDIA.md](../../PROJECT/media/history/MEDIA.md) |
+| 查早期 USM 首帧失败的记录（原因见上文）、静态 MP4 的生成与时长规则、FFmpeg 来源或 432 帧回查方法时 | [history/MEDIA.md](../../PROJECT/media/history/MEDIA.md) |
 | 改场景替换规则、查 1.0.8 跳表的命令分类或 34 曲筛查结果时 | [history/SCENE.md](../../PROJECT/media/history/SCENE.md) |
 | 处理 Edit 两首的字段取舍、效果 43 与声音，或其余四首缺 AET 时 | [history/SCENE_EXPORT.md](../../PROJECT/media/history/SCENE_EXPORT.md) |
 | 处理 X 七首的映射、逐谱指令保留、模式与淡出或 RGBA8/DXT1 双纹理时 | [history/X_PACK.md](../../PROJECT/media/history/X_PACK.md) |

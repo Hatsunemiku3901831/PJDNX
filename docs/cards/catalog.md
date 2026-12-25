@@ -15,6 +15,7 @@
 - **内核** 歌曲包的检查、转制与合并由 Swift 内核 PJDModKit（[native/modkit](../../native/modkit)）完成，Mac 经 pjdmod 调用，Python 里对应的实现已删。五套真实输入的产物与基准逐字节相同，新生成的静态影片按帧数、时间戳和画面核对（2026-12-22）。
 
 - **衣装包和资源包** 只有“歌姬计划”能导入，由同一个内核里 `Device` 开头的文件分类、转换和合层，Mac 的构建不经过它们。冻结用例里，产物与参考实现逐项相同，只有歌的包与改动前逐项相同，iPad 上也核对过（2026-12-23）。规格见 modules 卡的专题导读。
+- **歌的影片、3D PV 和公共包** 也只在设备端，用同一个内核。导入时给影片换封装，把 3D 素材转好存进库；应用时决定每首放 3D、影片还是封面，3D 的合成单独一层。日版有哪些舞台、动作、特效，写在随应用带着的 `scenes.json` 里，由 `device-base` 生成。`pjdmod` 多了两个给检查用的命令：`device-movie` 给影片换封装，`device-chart` 去掉谱面里的场景指令。产物与参考实现逐项相同，仅 Mac。能收什么、放不了什么见 [media](media.md)。
 
 ## 已定结论与规则
 
@@ -79,7 +80,7 @@
 - PV 号和记录数含原曲补丁、版本差异和重号，不能据此统计可玩新曲。Core 大量采用本体或其他包的数据，“本包不存在”不能推断为缺失。[EDEN](../../PROJECT/catalog/history/EDEN.md) · [ELIGIBILITY](../../PROJECT/catalog/history/ELIGIBILITY.md)
 - 原始审计按每种问题各计一次；严格检查只报每阶段首个错误，解决一个问题后可能出现其他阻塞。[ELIGIBILITY](../../PROJECT/catalog/history/ELIGIBILITY.md)
 
-**边界** 封面、USM 与静态影片见 [media](media.md)，另唱见 [audio](audio.md)，长歌词见 [lyrics](lyrics.md)，衣装见 [modules](modules.md)，成绩与更多歌曲见 [scores](scores.md)，宿主观察点见 [host](host.md)，环境与 Windows 流程见 [workspace](workspace.md)。
+**边界** 封面、影片与 3D PV 见 [media](media.md)，另唱见 [audio](audio.md)，长歌词见 [lyrics](lyrics.md)，衣装见 [modules](modules.md)，成绩与更多歌曲见 [scores](scores.md)，宿主观察点见 [host](host.md)，环境与 Windows 流程见 [workspace](workspace.md)。
 
 ## 未决项
 
@@ -96,7 +97,7 @@
 - [ ] Core 依赖 6 项未在 JP 索引找到：PV032 另唱 OGG 与 encore DSC、PV213 与 PV265 的 `pv_expression`、PV272 与 PV617 另唱 OGG；另 1131 项同路径候选未逐文件重哈希。[CORE](../../PROJECT/catalog/history/CORE.md)（M6）
 - [ ] 三个 DLL 的职责、存档迁移格式和 Module 的三处矛盾未解决。[EDEN](../../PROJECT/catalog/history/EDEN.md)（M6）
 - [ ] PV1308 的 LUK 10454、PV1277 与 PV1598 的 RIN 10451 只保留 `pv_costume`，未登记衣装，不以默认角色代替。[CORE_REQUIREMENTS](../../PROJECT/catalog/history/CORE_REQUIREMENTS.md)（M6）
-- [ ] 147 个原 USM 未通过首帧，正式 PV 仍阻塞，现用静态封面。[EXPERIMENTS](../../PROJECT/catalog/history/EXPERIMENTS.md)（M6）
+- [ ] Mac 打包的组合仍用静态封面，要不要换成原 PV 等用户定，见 [media](media.md)。[EXPERIMENTS](../../PROJECT/catalog/history/EXPERIMENTS.md)（M6）
 
 ## 归属
 
