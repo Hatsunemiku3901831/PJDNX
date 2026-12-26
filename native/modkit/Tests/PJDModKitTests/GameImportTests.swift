@@ -155,6 +155,38 @@ struct GameImportTests {
         #expect(try game.scan([scratch]).refused.map(\.note) == [GameNote(GameText.nothing)])
     }
 
+    @Test func originals() throws {
+        defer { try? FileManager.default.removeItem(at: scratch) }
+        let game = try game(), folder = home.inbox.appendingPathComponent("盘")
+        let seed = DeviceHome(scratch.appendingPathComponent("seed"))
+        try fixture("plain.pkg").writeFile(package)
+        _ = try GameImport(seed, game.records, others: []).run([package], available: { .max })
+        for name in names {
+            let volume = try GameVolume(GameContent.url(seed, name))
+            let root = folder.appendingPathComponent(name)
+            for path in volume.paths { try volume.data(path).writeFile(root.appendingPathComponent(path)) }
+        }
+        let data = try fixture("ticket.pkg"), entries = try members()
+        try fixture("standard.pkg").writeFile(folder.appendingPathComponent("a.xci"))
+        try data.prefix(70_001).writeFile(folder.appendingPathComponent("b.nsp/00"))
+        try data.dropFirst(70_001).writeFile(folder.appendingPathComponent("b.nsp/01"))
+        try entries[0].data.writeFile(folder.appendingPathComponent("loose.nca"))
+        let ticket = entries.first { $0.name.hasSuffix(".tik") }!
+        try ticket.data.writeFile(folder.appendingPathComponent("loose.tik"))
+        try fixture("keys.txt").writeFile(folder.appendingPathComponent("自制.keys"))
+        for path in ["c.zip", "说明.txt", "M/config.toml", "外套/EdenMasochistEditPack/config.toml"] {
+            try Data().writeFile(folder.appendingPathComponent(path))
+        }
+        try data.writeFile(folder.appendingPathComponent("M/x.nsp"))
+        try data.dropLast().writeFile(folder.appendingPathComponent("坏.nsp"))
+        let expected = ["a.xci", "b.nsp/00", "b.nsp/01", "loose.nca", "loose.tik", "romfs", "1", "26"]
+            .map { folder.appendingPathComponent($0).standardizedFileURL }
+        for file in [keys, nil] {
+            let originals = try game.scan([folder], keys: file).originals.map(\.standardizedFileURL)
+            #expect(originals.count == expected.count && Set(originals) == Set(expected))
+        }
+    }
+
     @Test func mismatch() throws {
         defer { try? FileManager.default.removeItem(at: scratch) }
         let game = try game()
@@ -230,6 +262,29 @@ struct GameImportTests {
         let rest = try game.run([package], keys: keys, available: { .max })
         #expect(rest.map(\.name) == ["23", "24", "26"])
         #expect(rest.allSatisfy { $0.ok })
+    }
+
+    @Test func reofferVerifiedBad() throws {
+        defer { try? FileManager.default.removeItem(at: scratch) }
+        let game = try game()
+        try fixture("plain.pkg").writeFile(package)
+        let first = try game.run([package], available: { .max })
+        #expect(first.filter(\.ok).map(\.name) == names)
+        let file = GameContent.url(home, "romfs")
+        var data = try Data(contentsOf: file)
+        data[32] ^= 1
+        try data.write(to: file)
+        let bad = Set(try game.verify().filter { !$0.ok }.map(\.name))
+        #expect(bad == ["romfs"])
+        let rows = try game.scan([package]).rows
+        #expect(rows.map(\.state) == [.installed, .installed, .installed, .installed, .installed])
+        let offered = try game.scan([package], again: bad).rows
+        #expect(offered.map(\.state) == [.found, .installed, .installed, .installed, .installed])
+        #expect(try game.scan([], again: bad).rows[0].state == .missing)
+        let repaired = try game.run([package], names: Array(bad), available: { .max })
+        #expect(repaired.map(\.name) == ["romfs"])
+        #expect(repaired.allSatisfy { $0.ok })
+        #expect(try game.verify().filter(\.ok).map(\.name) == names)
     }
 
     @Test func reinstall() throws {

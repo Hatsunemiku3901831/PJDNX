@@ -1,10 +1,13 @@
 import PJDModKit
 import SwiftUI
 
+private var damaged = Set<String>()
+
 final class PJDGameManager: ObservableObject {
     private let queue = DispatchQueue(label: "pjd.devmods.game")
     private let importer = GameImport(pjdHome)
     private var picked = [URL](), scoped = [URL](), sources = [URL]()
+    private var originalFiles = [URL](), keyFiles = [URL]()
     private var task: PJDLongTask?
     let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as! String
     let app = Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as! String
@@ -16,6 +19,8 @@ final class PJDGameManager: ObservableObject {
     @Published var receiving = false
     @Published var consume = false
     @Published var completed = false
+    @Published var deleted = false
+    @Published var deleteError: String?
     @Published var checked = Set<String>()
     @Published var doing: String?
     @Published var phase: String?
@@ -37,6 +42,9 @@ final class PJDGameManager: ObservableObject {
 
     var selected: Bool { pickedKeys || !sources.isEmpty }
     var installed: [GameScan.Row] { disk.rows.filter { $0.state != .missing } }
+    func bad(_ row: GameScan.Row) -> Bool {
+        row.state == .wrong || (row.state == .installed && damaged.contains(row.name))
+    }
     var base: Bool { installed.contains { $0.name == "romfs" && $0.state == .installed } }
     var content: String {
         GameText.content(version: version, base: base,
@@ -94,7 +102,7 @@ final class PJDGameManager: ObservableObject {
     func look(keys: [URL] = [], keepFailures: Bool = false) {
         if !keepFailures { failed = [] }
         scanning = true
-        queue.async { [self, picked, inbox = pjdInbox] in
+        queue.async { [self, picked, damaged, inbox = pjdInbox] in
             let intake: DeviceIntake
             do {
                 intake = try DeviceIntake(inbox.entries())
@@ -105,16 +113,21 @@ final class PJDGameManager: ObservableObject {
             let urls = picked + intake.game
             do {
                 for key in keys { try importer.storeKeys(key) }
-                var found = try importer.scan(urls)
+                var found = try importer.scan(urls, again: damaged)
                 for key in intake.keys where found.keys != .fine {
                     try importer.storeKeys(key)
-                    found = try importer.scan(urls)
+                    found = try importer.scan(urls, again: damaged)
                 }
-                let disk = urls.isEmpty ? found : try importer.scan([])
+                let disk = try importer.scan([])
                 let space = try Self.capacity()
-                let mods = try Self.size([pjdHome.mods]), originals = try Self.size(intake.game)
-                let stored = importer.hasKeys ? try Self.size([pjdHome.keys]) : 0
                 let inside = pjdHome.inbox.standardizedFileURL.path + "/"
+                var paths = Set<String>()
+                let files = found.originals.filter {
+                    let path = $0.standardizedFileURL.path
+                    return path.hasPrefix(inside) && paths.insert(path).inserted
+                }
+                let mods = try Self.size([pjdHome.mods]), originals = try Self.size(files)
+                let stored = importer.hasKeys ? try Self.size([pjdHome.keys]) : 0
                 let external = urls.contains {
                     (try? $0.resourceValues(forKeys: [.volumeIsInternalKey]).volumeIsInternal) == false
                 }
@@ -123,6 +136,8 @@ final class PJDGameManager: ObservableObject {
                     let old = scan.rows.filter { $0.state == .found }.map(\.name)
                     checked = checked.intersection(names).union(names.subtracting(old))
                     sources = urls
+                    originalFiles = files
+                    keyFiles = intake.keys
                     self.external = external
                     canConsume = !urls.isEmpty && urls.allSatisfy { $0.standardizedFileURL.path.hasPrefix(inside) }
                     if !canConsume { consume = false }
@@ -151,23 +166,15 @@ final class PJDGameManager: ObservableObject {
         doing = GameText.importing
         queue.async { [self, sources, checked, consume] in
             let start = ProcessInfo.processInfo.systemUptime
-            var last = 0.0, offset = 0
+            let report = reporter(job, verb: GameText.write, start: start)
+            var offset = 0
             let results = try? importer.run(sources, names: Array(checked), consume: consume, available: Self.capacity,
                                             progress: { item in
                 if item.bytes == offset + record(item.name)!.bytes {
                     offset = item.bytes
                     pjdLogMemory("gameimport \(item.name)")
                 }
-                let now = ProcessInfo.processInfo.systemUptime
-                guard now - last >= 0.25 || item.bytes == item.total else { return }
-                last = now
-                let title = GameText.item(self.title(item.name), index: item.index, count: item.count)
-                let line = GameText.progress(verb: GameText.write, done: item.bytes, total: item.total,
-                                             seconds: now - start)
-                DispatchQueue.main.async {
-                    self.progress = (title, line, Double(item.bytes) / Double(item.total))
-                    job.update(title, (item.bytes, item.total))
-                }
+                report(item)
             }, cancelled: { job.flag.isCancelled })
             let stopped = results == nil || job.flag.isCancelled
             let success = results?.filter(\.ok) ?? []
@@ -181,6 +188,7 @@ final class PJDGameManager: ObservableObject {
                 job.finish(success: !stopped)
                 task = nil
                 disk = current
+                damaged.subtract(success.map(\.name))
                 failed = results?.filter { !$0.ok } ?? []
                 if base && !stopped {
                     prepare(imported: !success.isEmpty)
@@ -190,6 +198,90 @@ final class PJDGameManager: ObservableObject {
                     doing = nil
                     look(keepFailures: true)
                 }
+            }
+        }
+    }
+
+    private func reporter(_ job: PJDLongTask, verb: String, start: Double) -> (GameProgress) -> Void {
+        var last = 0.0
+        return { item in
+            let now = ProcessInfo.processInfo.systemUptime
+            guard now - last >= 0.25 || item.bytes == item.total else { return }
+            last = now
+            let title = GameText.item(self.title(item.name), index: item.index, count: item.count)
+            let line = GameText.progress(verb: verb, done: item.bytes, total: item.total, seconds: now - start)
+            DispatchQueue.main.async {
+                self.progress = (title, line, Double(item.bytes) / Double(item.total))
+                job.update(title, (item.bytes, item.total))
+            }
+        }
+    }
+
+    func verify() {
+        let job = PJDLongTask(title: "检查游戏内容")
+        task = job
+        progress = nil
+        doing = GameText.checking
+        queue.async { [self] in
+            let start = ProcessInfo.processInfo.systemUptime
+            let result = Result {
+                try importer.verify(progress: reporter(job, verb: GameText.read, start: start),
+                                    cancelled: { job.flag.isCancelled })
+            }
+            DispatchQueue.main.async { [self] in
+                task = nil
+                doing = nil
+                guard !job.flag.isCancelled else { job.finish(success: false); return }
+                switch result {
+                case .success(let results):
+                    job.finish(success: true)
+                    let time = String(format: "%.1f", ProcessInfo.processInfo.systemUptime - start)
+                    fputs("PJDIOS: gameverify \(results.count) images in \(time) s\n", stderr)
+                    damaged = Set(results.filter { !$0.ok }.map(\.name))
+                    message = installed.contains(where: bad) ? nil : GameText.verified(results.count)
+                case .failure(let error):
+                    job.finish(success: false)
+                    message = DeviceText.reason(error)
+                }
+                look()
+            }
+        }
+    }
+
+    func remove(_ name: String) {
+        scanning = true
+        queue.async { [self] in
+            do {
+                try importer.remove([name])
+                let current = try! importer.scan([])
+                DispatchQueue.main.async { [self] in
+                    disk = current
+                    deleted = true
+                    scanning = false
+                    prepare(imported: false)
+                }
+            } catch {
+                DispatchQueue.main.async {
+                    self.deleteError = DeviceText.reason(error)
+                    self.scanning = false
+                }
+            }
+        }
+    }
+
+    func clean(keys: Bool) {
+        scanning = true
+        queue.async { [self, files = keys ? keyFiles : originalFiles] in
+            var failures = [String]()
+            if keys {
+                do { try importer.removeKeys() } catch { failures.append(error.localizedDescription) }
+            }
+            for file in files {
+                do { try FileManager.default.removeItem(at: file) } catch { failures.append(error.localizedDescription) }
+            }
+            DispatchQueue.main.async { [self, failures] in
+                if !failures.isEmpty { deleteError = failures.joined(separator: "\n") }
+                look()
             }
         }
     }
@@ -249,13 +341,13 @@ final class PJDGameManager: ObservableObject {
     private static func size(_ urls: [URL]) throws -> Int {
         var bytes = 0
         for url in urls {
-            let values = try url.resourceValues(forKeys: [.isDirectoryKey, .fileSizeKey])
+            let values = try url.resourceValues(forKeys: [.isDirectoryKey, .fileAllocatedSizeKey])
             if values.isDirectory! {
                 let files = try FileManager.default.contentsOfDirectory(
-                    at: url, includingPropertiesForKeys: [.isDirectoryKey, .fileSizeKey])
+                    at: url, includingPropertiesForKeys: [.isDirectoryKey, .fileAllocatedSizeKey])
                 bytes += try size(files)
             } else {
-                bytes += values.fileSize!
+                bytes += values.fileAllocatedSize!
             }
         }
         return bytes

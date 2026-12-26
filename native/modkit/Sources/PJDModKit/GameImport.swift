@@ -10,6 +10,7 @@ public struct GameScan {
     }
 
     public internal(set) var rows = [Row]()
+    public internal(set) var originals = [URL]()
     public internal(set) var refused = [(source: String, note: GameNote)]()
     public internal(set) var keys = Keys.fine, missingKeys = [String]()
 }
@@ -49,8 +50,8 @@ public struct GameImport {
 
     public func removeKeys() throws { try FileManager.default.removeItem(at: home.keys) }
 
-    public func scan(_ sources: [URL], keys: URL? = nil) throws -> GameScan {
-        try survey(sources, keys, again: []).scan
+    public func scan(_ sources: [URL], keys: URL? = nil, again: Set<String> = []) throws -> GameScan {
+        try survey(sources, keys, again: again).scan
     }
 
     struct Found {
@@ -101,6 +102,7 @@ public struct GameImport {
             let note = GameNote(stray.reason + GameText.discard)
             scan.rows.append(GameScan.Row(name: stray.name, bytes: 0, state: .wrong, note: note))
         }
+        scan.originals = pile.originals
         scan.refused = pile.refused
         scan.missingKeys = keys.missing.sorted { $0.utf8.lexicographicallyPrecedes($1.utf8) }
         if !keys.wrong.isEmpty { scan.keys = .wrong }
@@ -236,6 +238,7 @@ public struct GameImport {
 
 private struct GamePile {
     let records: [GameRecord], others: [GameRecord]
+    private(set) var originals = [URL]()
     private(set) var entries = [GameEntry](), refused = [(source: String, note: GameNote)]()
     private(set) var volumes = [URL: [URL]]()
     private var skipped = 0
@@ -285,6 +288,7 @@ private struct GamePile {
         let size = total + 56, name = Self.name(node.url!)
         if sizes.contains(size) {
             folders.append((node, size))
+            if records.filter({ $0.bytes == size }).count == 1 { originals.append(node.url!) }
         } else if let other = others.first(where: { $0.bytes == size }) {
             // Add-on versions are independent of the game release.
             refuse(name, GameText.otherVersion(other.label, gameVersion(others[0].version),
@@ -302,8 +306,12 @@ private struct GamePile {
         case "nca", "ncz", "tik":
             let file = try GamePackage(url, parts: parts)
             entries.append(GameEntry(name: name, package: file, start: 0, size: file.size))
+            originals.append(url)
         case "nsp", "xci", "nsz", "xcz":
-            do { entries += try gameEntries(GamePackage(url, parts: parts)) } catch let error as ModKitError {
+            do {
+                entries += try gameEntries(GamePackage(url, parts: parts))
+                originals += parts
+            } catch let error as ModKitError {
                 refuse(name, error.message)
             }
         default: break

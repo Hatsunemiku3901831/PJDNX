@@ -66,6 +66,7 @@ struct GameTextTests {
         #expect(GameText.deleteDLC("追加楽曲パック 17th") == "删除“追加楽曲パック 17th”？")
         #expect(GameText.deleteDLCHint(songs: 10, bytes: 3_570_000_000)
             == "里面的 10 首歌会从选曲里消失，以后可以再导回来。能腾出 3.57 GB。")
-        #expect(GameText.deleteOriginalsHint(42_720_000_000) == "已经导好的内容不受影响，能腾出 42.72 GB。")
+        #expect(GameText.deleteOriginalsHint(42_720_000_000)
+            == "认出来的游戏包都删，没导过的也算；歌曲包、密钥和别的文件留着。已经导好的内容不受影响，能腾出 42.72 GB。")
     }
 }

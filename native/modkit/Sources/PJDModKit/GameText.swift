@@ -130,7 +130,9 @@ public enum GameText {
     }
 
     public static let deleteOriginals = "删掉“导入”文件夹里的原文件？"
-    public static func deleteOriginalsHint(_ bytes: Int) -> String { "已经导好的内容不受影响，能腾出 \(size(bytes))。" }
+    public static func deleteOriginalsHint(_ bytes: Int) -> String {
+        "认出来的游戏包都删，没导过的也算；歌曲包、密钥和别的文件留着。已经导好的内容不受影响，能腾出 \(size(bytes))。"
+    }
     public static let deleteKeys = "删除密钥文件？"
     public static let deleteKeysHint = "以后补 DLC 要再选一次。“导入”文件夹里的也一起删。"
     public static let licenses = "第三方许可"

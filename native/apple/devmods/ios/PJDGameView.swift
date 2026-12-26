@@ -16,60 +16,81 @@ struct PJDPage: View {
 struct PJDGameView: View {
     @ObservedObject var game: PJDGameManager
     @State private var entered = false
+    private typealias Deletion = (title: String, hint: String, button: String, action: () -> Void)
+    @State private var deleting: Deletion?
     private var busy: Bool { game.doing != nil || game.receiving || game.scanning }
 
     var body: some View {
         List {
             Section {
                 status
-                if game.completed { Button(GameText.quit) { game.quit() } }
-                if game.prepareError != nil { Button(GameText.retry) { game.prepare() } }
+                if game.deleted || game.completed { Button(GameText.quit) { game.quit() } }
+                if !game.deleted && game.prepareError != nil { Button(GameText.retry) { game.prepare() } }
             }
-            if !game.failed.isEmpty {
-                Section(GameText.failed) {
-                    ForEach(game.failed, id: \.name) { item in
-                        line(game.title(item.name), reason(item.note!)).foregroundStyle(.red)
+            if !game.deleted {
+                if !game.failed.isEmpty {
+                    Section(GameText.failed) {
+                        ForEach(game.failed, id: \.name) { item in
+                            line(game.title(item.name), reason(item.note!)).foregroundStyle(.red)
+                        }
                     }
                 }
-            }
-            Section {
-                Button(GameText.pickFiles) { game.pick(folder: false) }
-                Button(GameText.pickFolder) { game.pick(folder: true) }
-                Button(GameText.rescan) { game.look() }
-                if game.receiving { ProgressView(DeviceText.receiving) }
-                if game.received > 0 {
-                    Text(GameText.received(game.received) +
-                         (pjdBoot.state == .ready ? GameText.openMods : GameText.openModsLater))
+                Section {
+                    Button(GameText.pickFiles) { game.pick(folder: false) }
+                    Button(GameText.pickFolder) { game.pick(folder: true) }
+                    Button(GameText.rescan) { game.look() }
+                    if game.receiving { ProgressView(DeviceText.receiving) }
+                    if game.received > 0 {
+                        Text(GameText.received(game.received) +
+                             (pjdBoot.state == .ready ? GameText.openMods : GameText.openModsLater))
+                    }
+                } header: {
+                    Text(GameText.importSection)
+                } footer: {
+                    Text(GameText.pickHint + "\n" + GameText.inboxHint(game.app))
                 }
-            } header: {
-                Text(GameText.importSection)
-            } footer: {
-                Text(GameText.pickHint + "\n" + GameText.inboxHint(game.app))
-            }
-            if game.scanning {
-                Section(GameText.found) { ProgressView(GameText.scanning) }
-            } else if game.selected {
-                found
-            }
-            if !game.installed.isEmpty { installed }
-            Section(GameText.storage) {
-                space(GameText.title, game.used)
-                space(GameText.mods, game.mods)
-                space(GameText.originals, game.originals)
-                space(GameText.keys, game.keys)
-                space(GameText.available, game.available)
+                if game.scanning {
+                    Section(GameText.found) { ProgressView(GameText.scanning) }
+                } else if game.selected {
+                    found
+                }
+                if !game.installed.isEmpty { installed }
+                Section(GameText.storage) {
+                    space(GameText.title, game.used)
+                    space(GameText.mods, game.mods)
+                    space(GameText.originals, game.originals,
+                          (GameText.deleteOriginals, GameText.deleteOriginalsHint(game.originals), GameText.erase,
+                           { game.clean(keys: false) }))
+                    space(GameText.keys, game.keys,
+                          (GameText.deleteKeys, GameText.deleteKeysHint, GameText.delete, { game.clean(keys: true) }))
+                    space(GameText.available, game.available)
+                }
             }
         }
         .disabled(busy)
         .navigationTitle(GameText.title)
-        .navigationBarBackButtonHidden(busy)
+        .navigationBarBackButtonHidden(busy || game.deleted)
         .toolbar {
-            if pjdBoot.state == .ready && !busy {
+            if pjdBoot.state == .ready && !busy && !game.deleted {
                 Button(GameText.done) { controller!.rootView.mods!.close() }
             }
         }
         .navigationDestination(isPresented: Binding(get: { game.doing != nil }, set: { _ in })) {
             GameProgressView(game: game)
+        }
+        .alert(deleting?.title ?? "", isPresented: Binding(get: { deleting != nil },
+                                                          set: { if !$0 { deleting = nil } }),
+               presenting: deleting) { item in
+            Button(item.button, role: .destructive, action: item.action)
+            Button(GameText.cancel, role: .cancel) {}
+        } message: { item in
+            Text(item.hint)
+        }
+        .alert(DeviceText.cannotDelete, isPresented: Binding(get: { game.deleteError != nil },
+                                                            set: { if !$0 { game.deleteError = nil } })) {
+            Button(DeviceText.ok, role: .cancel) {}
+        } message: {
+            Text(game.deleteError ?? "")
         }
         .alert(DeviceText.cannotReceive, isPresented: Binding(get: { game.refused != nil },
                                                              set: { if !$0 { game.refused = nil } })) {
@@ -85,18 +106,20 @@ struct PJDGameView: View {
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: UIScene.didActivateNotification)) { _ in
-            if !busy && PJDLongTask.current == nil { game.look(keepFailures: true) }
+            if !game.deleted && !busy && PJDLongTask.current == nil { game.look(keepFailures: true) }
         }
     }
 
     @ViewBuilder private var status: some View {
         if game.doing == GameText.preparingTitle {
             line(GameText.preparing, GameText.preparingHint)
+        } else if game.deleted {
+            line(GameText.deleted, GameText.deletedHint)
         } else if game.completed {
             line(GameText.ready, game.message ?? GameText.completed(game.content, missing: game.missing.count))
         } else if let error = game.prepareError {
             line(GameText.prepareFailed, reason(error))
-        } else if game.installed.contains(where: { $0.state == .wrong }) {
+        } else if game.installed.contains(where: game.bad) {
             line(GameText.hasDamage, game.message ?? GameText.damageHint)
         } else if !game.base {
             line(GameText.empty, game.message ?? GameText.emptyHint(version: game.version, package: game.package))
@@ -110,7 +133,9 @@ struct PJDGameView: View {
         let rows = scan.rows.filter { $0.state == .found }
         let dlc = rows.filter { $0.name != "romfs" }
         let songs = dlc.filter { !game.record($0.name)!.songs.isEmpty }
-        let wrong = scan.rows.filter { row in row.state == .wrong && !game.installed.contains { $0.name == row.name } }
+        let wrong = scan.rows.filter { row in
+            row.state == .wrong && !game.installed.contains { $0.name == row.name && $0.note == row.note }
+        }
         return Section(GameText.found) {
             if let base = rows.first(where: { $0.name == "romfs" }) {
                 line(game.title(base.name), GameText.source(bytes: base.bytes, file: base.source))
@@ -159,20 +184,34 @@ struct PJDGameView: View {
 
     private var installed: some View {
         let rows = game.installed, missing = game.missing
-        return Section(GameText.installed) {
+        return Section {
             if let base = rows.first(where: { $0.name == "romfs" }) { item(base) }
-            ForEach(game.sorted(rows.filter { $0.name != "romfs" }), id: \.name) { item($0) }
+            ForEach(game.sorted(rows.filter { $0.name != "romfs" }), id: \.name) { row in
+                item(row).swipeActions(allowsFullSwipe: false) {
+                    Button(GameText.delete, role: .destructive) {
+                        let songs = game.record(row.name)?.songs.count ?? 0
+                        deleting = (GameText.deleteDLC(game.title(row.name)),
+                                    GameText.deleteDLCHint(songs: songs, bytes: row.bytes),
+                                    GameText.delete, { game.remove(row.name) })
+                    }
+                }
+            }
             if !missing.isEmpty {
                 DisclosureGroup(GameText.missingDLC(missing.count)) {
                     ForEach(missing, id: \.name) { Text(game.title($0.name)) }
                 }
             }
+            Button(GameText.verify) { game.verify() }
+        } header: {
+            Text(GameText.installed)
+        } footer: {
+            Text(GameText.verifyHint(game.used))
         }
     }
 
     @ViewBuilder private func item(_ row: GameScan.Row) -> some View {
         let title = game.title(row.name)
-        if row.state == .wrong {
+        if game.bad(row) {
             line(title, GameText.bad).foregroundStyle(.red)
         } else if row.name == "romfs" {
             line(title, GameText.size(row.bytes))
@@ -197,8 +236,15 @@ struct PJDGameView: View {
         }
     }
 
-    @ViewBuilder private func space(_ title: String, _ bytes: Int) -> some View {
-        if bytes > 0 { LabeledContent(title, value: GameText.size(bytes)).monospacedDigit() }
+    @ViewBuilder private func space(_ title: String, _ bytes: Int, _ request: Deletion? = nil) -> some View {
+        if bytes > 0 {
+            HStack {
+                LabeledContent(title, value: GameText.size(bytes)).monospacedDigit()
+                if let request {
+                    Button(request.button, role: .destructive) { deleting = request }.buttonStyle(.borderless)
+                }
+            }
+        }
     }
 }
 
