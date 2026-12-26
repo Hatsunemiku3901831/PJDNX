@@ -38,8 +38,9 @@ static inline int pjd_eden_start_fixed(pjd_eden_session *session, uintptr_t base
         pjd_roster roster;
         int line = pjd_read_roster(layer, pjd_eden_extra, pjd_extra_masks, *attached, &roster);
         if (line) die("PJDIOS: device roster.tsv line %d: read failed", line);
-        int rc = pjd_eden_start(session, base + PJD_EDEN_RECORD_TABLE, database, roster.songs,
-                                roster.count, PJD_EDEN_SCORE_RULES, fatal);
+        int rc = pjd_eden_start(session, base + PJD_EDEN_RECORD_TABLE, database,
+                                roster.count ? roster.songs : NULL, roster.count,
+                                PJD_EDEN_SCORE_RULES, fatal);
         if (rc) die("PJDIOS: device roster.tsv line %zu: session rejected (%d)",
                     pjd_roster_conflict_line(&roster, *attached), rc);
         pjd_ext_chart_masks(roster.masks, pjd_native_masks, sizeof pjd_native_masks);

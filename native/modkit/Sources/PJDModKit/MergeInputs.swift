@@ -130,7 +130,8 @@ package func validateOutput(_ root: URL, expected: String?, profile: URL) throws
 }
 
 func validateContents(_ doc: JSON, profile: String, payload: @autoclosure () throws -> JSON,
-                      rules: @autoclosure () throws -> JSON, songs: @autoclosure () throws -> [JSON]) throws -> JSON {
+                      rules: @autoclosure () throws -> JSON, songs: @autoclosure () throws -> [JSON],
+                      voices: [String] = []) throws -> JSON {
     try require(doc["format"].text == "a1-fixed/1" && doc["target"].matches(jpTarget)
                 && doc["dlc"].strings == dlcIDs && doc["base"].text == baseHash, "target mismatch")
     try require(doc["profile"].text == profile, "stale game profile")
@@ -158,7 +159,7 @@ func validateContents(_ doc: JSON, profile: String, payload: @autoclosure () thr
             accepted.insert("romfs/" + path)
         }
     }
-    for name in try doc.get("voices")?.strings ?? [] {
+    for name in voices {
         accepted.insert("romfs/\(switchRoot)sound/song/" + name)
     }
     if try doc["purpose"].text == "static-cover-core-audio-test" {

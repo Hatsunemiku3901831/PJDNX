@@ -117,9 +117,8 @@ struct DeviceLayer {
         let actual = try parent.merging(payloadFiles(out.path)).merging([
             "catalog/songs.json": catalog, "rules/active.json": overlay.rules.stored.fileRecord,
         ])
-        let doc = try overlay.doc.merging(["voices": .strings(voices)])
-        _ = try validateContents(doc, profile: profileHash, payload: actual,
-                                 rules: overlay.rules, songs: product.songs)
+        _ = try validateContents(overlay.doc, profile: profileHash, payload: actual,
+                                 rules: overlay.rules, songs: product.songs, voices: voices)
     }
 
     func tables(_ identities: [SongIdentity], rows: [JSON], font: FontPlan) throws {
