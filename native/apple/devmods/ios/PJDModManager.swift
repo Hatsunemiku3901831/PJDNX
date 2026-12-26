@@ -60,6 +60,7 @@ func pjdShowMods() {
     }
     awaitingScene = false
     controller = view
+    dm_rotation_set(nil)
     focusGame(0)
     focusGame(1)
     pjdLogMemory("modui open")
@@ -107,6 +108,7 @@ final class PJDModManager: ObservableObject {
         controller!.dismiss(animated: false) {
             controller!.rootView.game.releaseSources()
             controller = nil
+            dm_rotation_set(nil)
             pjdLogMemory("modui close")
             focusGame(2)
             focusGame(3)

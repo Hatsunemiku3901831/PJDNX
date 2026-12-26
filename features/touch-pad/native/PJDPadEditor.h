@@ -111,10 +111,24 @@
 - (void)layoutSubviews {
     [super layoutSubviews];
     CGRect safe = UIEdgeInsetsInsetRect(self.bounds, self.safeAreaInsets);
-    CGFloat w = MIN(500, safe.size.width - 16);
-    CGFloat h = 158;
+    BOOL low = safe.size.height < 500 && safe.size.width >= 700;
+    CGFloat w = MIN(low ? 700 : 500, safe.size.width - 16);
+    CGFloat h = low ? 98 : 158;
     CGFloat y = _atBottom ? CGRectGetMaxY(safe) - h - 8 : CGRectGetMinY(safe) + 8;
     _panel.frame = CGRectMake(CGRectGetMidX(safe) - w/2, y, w, h);
+    if (low) {
+        _cancel.frame = CGRectMake(6, 3, 60, 44);
+        _title.frame = CGRectMake(70, 3, 130, 44);
+        _scope.frame = CGRectMake(206, 9, w-446, 32);
+        _restore.frame = CGRectMake(w-234, 3, 78, 44);
+        _flip.frame = CGRectMake(w-152, 3, 78, 44);
+        _save.frame = CGRectMake(w-70, 7, 60, 36);
+        _sizeCaption.frame = CGRectMake(16, 50, 92, 44);
+        _size.frame = CGRectMake(112, 50, w/2-128, 44);
+        _alphaCaption.frame = CGRectMake(w/2+8, 50, 100, 44);
+        _alpha.frame = CGRectMake(w/2+112, 50, w/2-128, 44);
+        return;
+    }
     _cancel.frame = CGRectMake(6, 3, 60, 44);
     _title.frame = CGRectMake(70, 3, w-140, 44);
     _save.frame = CGRectMake(w-70, 7, 60, 36);

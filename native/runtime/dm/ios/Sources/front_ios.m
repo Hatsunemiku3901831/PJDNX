@@ -297,7 +297,14 @@ static UIInterfaceOrientationMask plist_orientations(void) {
     }
     return m ? m : UIInterfaceOrientationMaskAll;
 }
-UIInterfaceOrientationMask front_ios_app_orientations(void) { return dm_rotation_mask(getenv("DM_ROTATION"), plist_orientations()); }
+UIInterfaceOrientationMask front_ios_app_orientations(void) {
+#if PJD_DEVMODS
+    extern bool pjd_devmods_showing(void);
+    if (pjd_devmods_showing() && UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomPhone)
+        return UIInterfaceOrientationMaskAllButUpsideDown;   // the page is a list and reads better upright; the game behind it stays landscape
+#endif
+    return dm_rotation_mask(getenv("DM_ROTATION"), plist_orientations());
+}
 void dm_rotation_set(const char *value) {
     if (value) setenv("DM_ROTATION", value, 1);
     const char *now = getenv("DM_ROTATION"); if (!now || !*now) now = "auto";

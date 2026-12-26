@@ -4,6 +4,7 @@ import SwiftUI
 struct PJDModView: View {
     @ObservedObject var manager: PJDModManager
     @ObservedObject var game: PJDGameManager
+    @Environment(\.verticalSizeClass) private var height
     @State private var deleting: DevicePack?
     @State private var sorting = false
     @AppStorage("PJDSkipMovies") private var skipMovies = false
@@ -76,18 +77,20 @@ struct PJDModView: View {
             }
         }
         .safeAreaInset(edge: .bottom) {
-            VStack(spacing: 8) {
-                Button(DeviceText.apply) { manager.apply() }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
-                    .disabled(!manager.page.canApply)
-                if !manager.page.canApply {
-                    Text(DeviceText.unchanged).font(.footnote).foregroundStyle(.secondary)
+            if height != .compact {
+                VStack(spacing: 8) {
+                    Button(DeviceText.apply) { manager.apply() }
+                        .buttonStyle(.borderedProminent)
+                        .controlSize(.large)
+                        .disabled(!manager.page.canApply)
+                    if !manager.page.canApply {
+                        Text(DeviceText.unchanged).font(.footnote).foregroundStyle(.secondary)
+                    }
                 }
+                .padding()
+                .frame(maxWidth: .infinity)
+                .background(.bar)
             }
-            .padding()
-            .frame(maxWidth: .infinity)
-            .background(.bar)
         }
         .navigationTitle(DeviceText.title)
         .toolbar {
@@ -98,6 +101,10 @@ struct PJDModView: View {
                     Toggle(DeviceText.skipMovies, isOn: $skipMovies)
                 }
                 .disabled(manager.receiving || manager.importing || manager.applying)
+                if height == .compact {
+                    Button(DeviceText.apply) { manager.apply() }
+                        .disabled(!manager.page.canApply)
+                }
                 Button(DeviceText.done) { manager.close() }
                     .disabled(manager.importing || manager.applying)
             }
