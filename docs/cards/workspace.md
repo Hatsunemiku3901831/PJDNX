@@ -24,9 +24,10 @@ Apple Silicon 上使用 Xcode（含 Swift）、iPhoneOS SDK、Metal Toolchain（
 .venv/bin/python -B tools/build_app.py check
 .venv/bin/python -B tools/build_app.py compile --rebuild
 .venv/bin/python -B tools/build_app.py sign
+.venv/bin/python -B tools/build_app.py ipa
 ```
 
-每版只构建设备端导入应用，歌曲包在设备上导入。三条命令依次检查输入与已有产物、重建代码段和着色器并编译未签名应用、开发签名并将应用放入对应工作区的 `devmods/app/signed/`。
+每版只构建设备端导入应用，歌曲包在设备上导入。`check` 检查输入与已有产物，`compile --rebuild` 重建代码段和着色器并编译未签名应用。`sign` 开发签名后将应用放入对应工作区的 `devmods/app/signed/`。`ipa` 独立重编并核验未签名应用，输出 `devmods/app/public/PJDIOS-<版本>.ipa`，无需先签名。
 
 明文目录只读，拒绝符号链接和额外文件，包括 Finder 生成的隐藏文件。导入器按这一版的挂载锁（[1.0.9](../../profiles/v589824/0100F3100DA46000/content-lock.json)、[1.0.8](../../profiles/v524288/0100F3100DA46000/content-lock.json)）核对每个挂载的文件数、总大小及按相对路径小写排序的规范清单摘要，再核对各角色 build ID 和完整索引。未知挂载、缺件和冲突会停止导入。三份自备件的 SHA-256 如下，两版只有 control.nacp 不同：表里是 1.0.8 的，1.0.9 的是 `3ad582d9f3e296f6b3f7baffb0482932490ff27bc3a72949351842ebcd491029`。
 

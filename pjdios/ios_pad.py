@@ -2,4 +2,4 @@
 
 from .common import VERSION
 
-BUILD_NUMBER = VERSION.replace(".", "") + ".5"
+BUILD_NUMBER = VERSION.replace(".", "") + ".6"

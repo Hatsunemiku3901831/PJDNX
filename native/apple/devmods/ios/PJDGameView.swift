@@ -65,6 +65,9 @@ struct PJDGameView: View {
                           (GameText.deleteKeys, GameText.deleteKeysHint, GameText.delete, { game.clean(keys: true) }))
                     space(GameText.available, game.available)
                 }
+                Section {
+                    NavigationLink(GameText.licenses) { PJDLicenses() }
+                }
             }
         }
         .disabled(busy)

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""检查、编译或开发签名设备端导入版 iOS 应用。"""
+"""检查、编译、开发签名或打包设备端导入版 iOS 应用。"""
 
 import argparse
 import os
@@ -10,7 +10,8 @@ import re
 import shutil
 import subprocess
 import sys
-from zipfile import BadZipFile
+from tempfile import TemporaryDirectory
+from zipfile import BadZipFile, ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
 VENV = ROOT / ".venv"
@@ -35,7 +36,7 @@ APP = Path("derived/Build/Products/Release-iphoneos/DmIOS.app")
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     actions = parser.add_subparsers(dest="action", required=True)
-    for name in ("check", "compile", "sign"):
+    for name in ("check", "compile", "sign", "ipa"):
         command = actions.add_parser(name)
         command.add_argument("--bundle-prefix", default=os.environ.get("PJD_BUNDLE_PREFIX", BUNDLE_PREFIX))
         if name != "check":
@@ -69,6 +70,8 @@ def main():
     ios.compile_app(work, env, sign=sign, provision=sign and args.provision)
     if not sign:
         ios.verify_build(work, arm, bundle, proof, signed=False)
+        if args.action == "ipa":
+            _ipa(work)
         return
     device_file = PRIVATE / "mac/logs/ipad.json"
     udid = read(device_file)["result"]["hardwareProperties"]["udid"] if device_file.is_file() else None
@@ -124,6 +127,24 @@ def _publish(work):
     with stage(work / "signed") as out:
         clone(work / APP, out / APP.name)  # an APFS clone: the next compile rewrites derived/, not this one
         shutil.copyfile(work / "verified.json", out / "verified.json")
+
+
+def _ipa(work):
+    name = f"PJDIOS-{VERSION}.ipa"
+    target = work / "public"
+    with TemporaryDirectory(dir=work) as folder:
+        ipa = Path(folder) / name
+        pack = ROOT / "native/runtime/dm/ios/tools/pack_ipa.py"
+        subprocess.run([sys.executable, "-B", pack, ipa, f"Payload/DmIOS.app={work / APP}"], check=True)
+        with ZipFile(ipa) as archive:
+            files = sorted(item.filename for item in archive.infolist() if not item.is_dir())
+            require(files == sorted(f"Payload/DmIOS.app/{rel}" for rel in ios.CONTENTS), "IPA 文件名单不符")
+            bad = archive.testzip()
+            require(bad is None, f"IPA 内文件损坏 {bad}")
+        with stage(target) as out:
+            ipa.rename(out / name)
+    public = target / name
+    print(f"{public}  {public.stat().st_size} 字节  SHA-256 {digest(public)}")
 
 
 if __name__ == "__main__":

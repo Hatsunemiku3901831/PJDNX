@@ -10,7 +10,7 @@ from pathlib import Path
 
 from . import apple, common, embed, features, ios_pad, mac_session, metal
 from .common import (
-    GAME, JP, LANGUAGE, LOCK, MAC_PIN, MODULES, PACKAGE, ROOT, TITLE, VERSION,
+    GAME, LANGUAGE, LOCK, MAC_PIN, MODULES, PACKAGE, ROOT, TITLE, VERSION,
     digest, inventory, read, require, runtime_id, save, stage, tool_env,
 )
 from .fixed import fingerprint
@@ -18,6 +18,32 @@ from .mac_inputs import export_nx
 
 DIVA = LOCK["app"]
 GRAPHICS = metal.ROOT / "result"
+THIRD_PARTY = common.NX / "dm/third_party"
+VENDOR = ROOT / "native/modkit/Vendor"
+LICENSES = (
+    ("PJDIOS", ROOT / "LICENSE"),
+    ("NXNative", common.NX / "LICENSE"),
+    ("dav1d", THIRD_PARTY / "dav1d/COPYING"),
+    ("libvpx", THIRD_PARTY / "libvpx/LICENSE", THIRD_PARTY / "libvpx/PATENTS"),
+    ("Opus", THIRD_PARTY / "opus/COPYING"),
+    ("stb_vorbis", THIRD_PARTY / "stb_vorbis/LICENSE"),
+    ("SPIRV-Cross", THIRD_PARTY / "spirv-cross/LICENSE",
+     THIRD_PARTY / "spirv-cross/LICENSES/LicenseRef-KhronosFreeUse.txt"),
+    ("Vulkan-Headers", THIRD_PARTY / "vulkan-headers/LICENSE.md", THIRD_PARTY / "spirv-cross/LICENSES/MIT.txt"),
+    ("MacNativeGames", THIRD_PARTY / "macnativegames/LICENSE"),
+    ("libarchive", VENDOR / "CArchive/COPYING"),
+    ("XZ Utils", VENDOR / "CLzma/COPYING", VENDOR / "CLzma/COPYING.0BSD"),
+    ("TOMLDecoder", VENDOR / "TOMLDecoder/LICENSE.md"),
+    ("Open-PD-Script-Editor", ROOT / "native/modkit/LICENSE-DSC.txt"),
+    ("NVN 头文件、deko3d、mtld3d、MikuMikuLibrary", ROOT / "native/apple/NOTICES.txt"),
+)
+LIMIT = 120_000_000
+CONTENTS = {
+    "DmIOS", "Info.plist", "PkgInfo", "Assets.car", "AppIcon60x60@2x.png", "AppIcon76x76@2x~ipad.png",
+    f"msl/b-{metal.CHAIN}.img", "dm/launcher.json", "dm/licenses.txt",
+    *(f"dm/{name}.tsv" for name in ("shader_map", "c1_full", "cb_extent", "shader_pairs", "pso_pairs", "pso_manifest")),
+    *(f"dm/{role}.{table}.tsv" for role in MODULES for table in ("fixups", "cuts", "gates", "obs")),
+}
 
 
 def prepare_project(work, arm, identifier, team):
@@ -32,7 +58,6 @@ def verify_build(work, arm, identifier, proof, *, signed, device=None):
     verify_app(app, arm, identifier, proof, signed)
     if signed:
         proof["provisioning"] = provisioning(app, identifier, device)
-    proof["bytes"] = sum((app / rel).stat().st_size for rel in inventory(app))
     save(work / "verified.json", dict(proof, bundle=identifier, language=LANGUAGE, signed=signed,
                                      executable=digest(app / "DmIOS")))
     print("Verified", app, "signed" if signed else "unsigned", flush=True)
@@ -66,6 +91,7 @@ def inputs(work):
     edits = apple.host_changes()
     edits.update(mac_session.session_sources(ios=True))
     edits[apple.IOS + "PJDBuild.h"] = build_header()
+    edits["dm/pjd/licenses.txt"] = licenses()
     with stage(work / "src") as src:
         export_nx(src)
         project = "dm/ios/project.yml"
@@ -75,6 +101,11 @@ def inputs(work):
             (src / rel).write_text(text, encoding="utf-8", newline="\n")
         save(src / "pjdios.json", dict(upstream=MAC_PIN, runtime=runtime_id(), manifest=manifest,
                                        edits={p: digest(src / p) for p in sorted(edits)}))
+
+
+def licenses():
+    return "\n".join(f"==== {name} ====\n" + "".join(path.read_text(encoding="utf-8") for path in paths)
+                     for name, *paths in LICENSES)
 
 
 def build_header():
@@ -106,7 +137,7 @@ def environment(work, arm, identifier, team):
            and k not in ("PROGRAMS_TSV", "SDKROOT", "V", "IOSOUT", "FONT_PY", "STD_FONT")}
     env.update(GAME=TITLE, W=str(work), DM_GAMES_DIR=str(work / "src/dm/games"), GFXAPI="nvn",
                DM_PYTHON=sys.executable, PATCHED=str(arm), MSL_IOS=str(GRAPHICS / "ios"),
-               ROMFS=str(common.ROMFS), AOC="", DM_COPY_ROMFS="NO", DM_ICON=str(JP / "icon.jpg"),
+               ROMFS=str(common.ROMFS), AOC="", DM_COPY_ROMFS="NO", DM_ICON=str(GAME / "icon.png"),
                DM_XCODE_DERIVED_DATA=str(work / "derived"), DM_APP_VERSION=VERSION, DM_ENTITLEMENTS="",
                DM_DISPLAY_NAME=DIVA,
                DM_BUNDLE_ID=identifier, DM_LANG=LANGUAGE,
@@ -142,6 +173,7 @@ def compile_app(work, env, *, sign, provision=False):
 
 
 def verify_app(app, arm, identifier, proof, signed):
+    proof["bytes"] = check_contents(app, signed)
     info = plistlib.loads((app / "Info.plist").read_bytes())
     require(info.get("CADisableMinimumFrameDurationOnPhone") is True,
             "iPhone ProMotion is disabled")
@@ -158,8 +190,6 @@ def verify_app(app, arm, identifier, proof, signed):
     require(not any((app / rel).exists() for rel in
                     ("mods", "romfs", "dm/env.txt", "dm/variant", "dm/pso_manifest.tsv.gz", "jit")),
             "foreign mount, prewarm or runtime settings")
-    require(not any((app / rel).exists() for rel in ("romfs.img", "aoc", "MOD", "DeviceBase", "dm/control.nacp")),
-            "应用内含游戏内容")
     require(digest(app / f"msl/b-{metal.CHAIN}.img") == proof["shader"], "wrong iOS Metal archive")
     for name in ("shader_map", "c1_full", "cb_extent", "shader_pairs", "pso_pairs"):
         path = app / "dm" / f"{name}.tsv"
@@ -186,3 +216,17 @@ def verify_app(app, arm, identifier, proof, signed):
     if signed:
         require((app / "embedded.mobileprovision").is_file(), "no iOS development profile")
         subprocess.run(["codesign", "--verify", "--strict", "--deep", app], check=True)
+
+
+def check_contents(app, signed):
+    expected = CONTENTS | {"_CodeSignature/CodeResources", "embedded.mobileprovision"} if signed else CONTENTS
+    files = set(inventory(app))
+    require(files == expected, f"应用文件不符，多出 {sorted(files - expected)}，缺少 {sorted(expected - files)}")
+    sizes = {rel: (app / rel).stat().st_size for rel in files}
+    total = sum(sizes.values())
+    require(total <= LIMIT, f"应用共 {total} 字节，超过 {LIMIT} 字节，最大文件为 {max(sizes, key=sizes.get)}")
+    if not signed:
+        for rel in files:
+            require(b"/Users/" not in (app / rel).read_bytes(), f"{rel} 含本机路径")
+    require((app / "dm/licenses.txt").read_bytes() == licenses().encode(), "dm/licenses.txt 与许可原文不符")
+    return total
