@@ -3,6 +3,25 @@ import Testing
 @testable import PJDModKit
 
 struct DevicePackFilesTests {
+    @Test func unusedFiles() {
+        #expect(!unused("rom/logs", movies: true))
+        #expect(!unused("rom/photo_prints/a", movies: true))
+        #expect(unused("rom/Osage_Play_Data/a", movies: true))
+        #expect(unused("photo_print/a", movies: true))
+        #expect(unused("rom/LOGS/a", movies: true))
+
+        #expect(!unused("rom_steam_cn/rom/a", movies: true))
+        #expect(!unused("A/Rom_Switch_EN/rom/a", movies: true))
+        #expect(unused("rom_steam_fr/rom/a", movies: true))
+        #expect(unused("A/ROM_SWITCH_JP/rom/a", movies: true))
+
+        #expect(!unused("rom/movie/a.usm", movies: true))
+        #expect(!unused("rom/movies/a.mp4", movies: false))
+        #expect(!unused("rom/movie/a.txt", movies: false))
+        #expect(unused("rom/MoViE/a.UsM", movies: false))
+        #expect(unused("movie/sub/a.MP4", movies: false))
+    }
+
     @Test func fileOrder() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: folder) }

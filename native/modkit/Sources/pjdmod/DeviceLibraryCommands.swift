@@ -10,7 +10,8 @@ private extension JSON {
 let libraryCommands: [String: Operation] = [
     "device-import": { request in
         try request.library.importSource(request.url("source"), available: request["available"].integer,
-                                         media: request.url("media"), imported: request["imported"].text)
+                                         media: request.url("media"), imported: request["imported"].text,
+                                         movies: request.get("movies")?.boolean ?? true)
     },
     "device-enable": { request in
         try request.library.setEnabled(request["id"].text, enabled: true)

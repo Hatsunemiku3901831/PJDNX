@@ -2,6 +2,17 @@ import Foundation
 import Testing
 @testable import PJDModKit
 
+func testZip(_ root: URL, _ name: String, _ files: [String], store: Bool = false) throws -> URL {
+    let zip = Process()
+    zip.executableURL = URL(fileURLWithPath: "/usr/bin/zip")
+    zip.currentDirectoryURL = root
+    zip.arguments = [store ? "-0qr" : "-qr", name] + files
+    try zip.run()
+    zip.waitUntilExit()
+    try #require(zip.terminationStatus == 0)
+    return root.appendingPathComponent(name)
+}
+
 final class ArchiveTests {
     let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
 
@@ -17,8 +28,40 @@ final class ArchiveTests {
             uselocale(previous)
             freelocale(locale)
         }
-        try extractArchive(file, to: target)
+        try readArchive(file, to: target, want: { _ in true })
         return target
+    }
+
+    @Test func listAndChoose() throws {
+        func check(_ archive: URL, _ sizes: [String: Int], keep: String, bytes: Data) throws {
+            let before = try inventory(root.path)
+            let listed = try readArchive(archive, to: nil, want: { _ in true })
+            #expect(Dictionary(uniqueKeysWithValues: listed.map { ($0.name, $0.bytes) }) == sizes)
+            #expect(try inventory(root.path) == before)
+            let out = root.appendingPathComponent(archive.lastPathComponent + "-out")
+            let chosen = try readArchive(archive, to: out, want: { $0 == keep })
+            #expect(chosen.map(\.name) == [keep])
+            #expect(try inventory(out.path) == [keep])
+            #expect(try Data(contentsOf: out.appendingPathComponent(keep)) == bytes)
+        }
+        try Data([1]).writeFile(root.appendingPathComponent("one"))
+        try Data([2, 3]).writeFile(root.appendingPathComponent("two"))
+        try check(testZip(root, "two.zip", ["one", "two"]), ["one": 1, "two": 2], keep: "two", bytes: Data([2, 3]))
+        let song = root.appendingPathComponent("song.7z"), rar = root.appendingPathComponent("sample.rar")
+        try seven.writeFile(song)
+        try check(song, ["config.toml": 16, "rom/mod_pv_db.txt": 26],
+                  keep: "rom/mod_pv_db.txt", bytes: Data("pv_12345.song_name=Sample\n".utf8))
+        try rar4.writeFile(rar)
+        try check(rar, ["test.txt": 16, "testdir/test.txt": 16, "testshortcut.lnk": 441],
+                  keep: "test.txt", bytes: Data("test text file\r\n".utf8))
+    }
+
+    @Test func rejectsWhenListing() throws {
+        let file = root.appendingPathComponent("package")
+        for bytes in [Data("bad".utf8), encrypted, linkArchive] {
+            try bytes.writeFile(file)
+            #expect(throws: ModKitError.self) { try readArchive(file, to: nil, want: { _ in true }) }
+        }
     }
 
     @Test(arguments: [(utf8, "曲目.txt"), (cp932, "あいう.txt"), (cp936, "歌曲.txt")])
@@ -267,7 +310,7 @@ AAB3aW54cC1kZXYAAAAAAAAA/B5Q+DAd5E277Sy5lcJZObTdVqGzyeARntQIACcOGcX8HlD4MB3kTbvt
 1AgAJw4ZxQAAAADFAXTgkDoAAAAAAAAAAAACAAAAAHVhEj8UMAcAEAAAAHRlc3RkaXLw/8Oaf3FhEj+TUXyBThc/WEEWKqx04JA/
 AAAAAAAAAAAAAgAAAAB5YRI/FDAMABAAAAB0ZXN0ZW1wdHlkaXKw/wPNYnlhEj8DzWKmThc/rRcyxD17AEAHAA==
 """, options: .ignoreUnknownCharacters)!
-private let rar5 = Data(base64Encoded: """
+let rar5 = Data(base64Encoded: """
 UmFyIRoHAQDz4YLrCwEFBwAGAQGAgIAAicZf2iYCAwvpAgSwCaSDAs1wynyABQEIdGVzdC5iaW4KAxOLV6xb+BitHsr0ZQEnZWBU
 H1V2Xb+UknHJz2WWWQxw2WWTGMWSE4ZCSSThkJCSSSQk45JJIQhJJCEJJJCSSEISEs21b3t9Mw6AfR0Drj+eup/3Qf732vfdea86
 X+gAQAEAyCCfn49vX08vHv7uzr6uno5+Xk4+Lh4N/d3NrZ19bV1NPS0M/NzMrJyMfGxcTDwb+9vLu5uLe2tbSzsrGvrq2rqqmnpa

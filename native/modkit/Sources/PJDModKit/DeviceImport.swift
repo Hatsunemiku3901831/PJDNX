@@ -3,43 +3,56 @@ import Foundation
 package typealias DeviceProgress = (String, Int, Int, Int) -> Void
 
 extension DeviceLibrary {
-    package func importSource(_ source: URL, available: Int, media: URL, imported: String,
-                              progress: DeviceProgress = { _,_,_,_ in }, cancelled: () -> Bool = { false }) throws -> JSON {
+    package func importSource(_ source: URL, available: Int, media: URL, imported: String, movies: Bool = true,
+                              progress: DeviceProgress = { _,_,_,_ in },
+                              cancelled: () -> Bool = { false }) throws -> JSON {
         let work = try temporary()
         defer { try? FileManager.default.removeItem(at: work) }
         let name = source.lastPathComponent
+        let output = work.appendingPathComponent(source.deletingPathExtension().lastPathComponent)
         var written = 0, reports = [JSON]()
-        let packages: [URL], origin: JSON
+        let directory: Bool, packages: [DevicePackage], origin: JSON
         do {
-            let directory = try checkPlain(source.path)
-            let size = try deviceSize(source, directory: directory)
-            let unit = 1 << 20
-            try require(available >= size * 3, "剩余空间不足：需要 \((3 * size + unit - 1) / unit) MB，可用 \(available / unit) MB")
-            let folder: URL
+            directory = try checkPlain(source.path)
+            let size: Int
             if directory {
-                folder = source
-            } else {
-                folder = work.appendingPathComponent(source.deletingPathExtension().lastPathComponent)
-                try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
-                try extractArchive(source, to: folder, movies: true) { bytes, count in
-                    written = count
-                    progress("解包", bytes ?? size, size, written)
-                    try require(!cancelled(), "已取消")
+                packages = try deviceFolders(source, name: name).map { folder in
+                    let names = try inventory(folder.path)
+                    var pack = DevicePackage(folder, ready: names.contains("pack.json"))
+                    for path in names where pack.uses(path, movies: movies) {
+                        pack.bytes += try deviceSize(folder.appendingPathComponent(path), directory: false)
+                    }
+                    return pack
                 }
+                size = packages.reduce(0) { $0 + $1.bytes }
+            } else {
+                size = try deviceSize(source, directory: false)
+                packages = try archivePackages(source, size: size, to: output, movies: movies,
+                                               written: &written, cancelled: cancelled)
             }
-            packages = try deviceFolders(folder, name: name)
-            origin = try ["name": .string(name), "bytes": .int(size),
-                          "sha256": directory ? .null : .string(digest(source.path))]
+            let needed = directory ? size : packages.reduce(0) { $0 + $1.bytes } + packages.map(\.bytes).max()!
+            let unit = 1 << 20
+            try require(available >= needed,
+                        "剩余空间不足：需要 \((needed + unit - 1) / unit) MB，可用 \(available / unit) MB")
+            origin = ["name": .string(name), "bytes": .int(size)]
         } catch let error as ModKitError where error.message == "已取消" {
             throw error
         } catch {
             return ["source": .string(name), "rejected": .string(importReason(error)), "packs": .array([])]
         }
         var facts: DeviceFacts?
-        for folder in packages {
-            var pack = DevicePackage(folder: folder)
+        for var pack in packages {
+            defer { if !directory { try? FileManager.default.removeItem(at: output) } }
             do {
-                let songs = try pack.read()
+                if !directory {
+                    let bytes = pack.bytes
+                    try readArchive(source, to: output, want: pack.members.contains) { count in
+                        if bytes > 0 { progress("解包", count, bytes, written + count) }
+                        try require(!cancelled(), "已取消")
+                    }
+                    written += bytes
+                }
+                let songs = try pack.read(movies: movies)
                 let result = try receive(songs, pack: &pack, origin: origin, media: media, imported: imported,
                                          facts: &facts, written: &written, progress: progress, cancelled: cancelled)
                 reports.append(try pack.report.merging(["result": .string(result)]))
@@ -320,19 +333,51 @@ private func deviceSize(_ url: URL, directory: Bool) throws -> Int {
 
 private func deviceFolders(_ root: URL, name: String) throws -> [URL] {
     let found = try folders(root)
-    if found.isEmpty {
-        let dlls = FileManager.default.enumerator(atPath: root.path)!.compactMap { entry -> String? in
-            let file = (entry as! NSString).lastPathComponent
-            return file.lowercased().hasSuffix(".dll") ? file : nil
-        }
-        if !dlls.isEmpty { throw try ModKitError(dllMessage(dlls, name)) }
-        throw ModKitError("\(name) 中找不到 config.toml 或 pack.json")
-    }
+    if found.isEmpty { try noMods(inventory(root.path), name: name) }
     return found.sorted { $0.path.utf8.lexicographicallyPrecedes($1.path.utf8) }
+}
+
+private func noMods(_ names: [String], name: String, archiveSize: Int? = nil) throws -> Never {
+    if let archiveSize, archiveSize <= 1024 {
+        throw ModKitError("\(name)是作者放的占位文件，里面没有 MOD，真正的文件要到作者写的地方下载")
+    }
+    let game = ["nsp", "xci", "nca", "nsz", "xcz"]
+    if names.contains(where: { game.contains(($0 as NSString).pathExtension.lowercased()) }) {
+        throw ModKitError("\(name)里面是游戏文件，先在电脑上解开，再选进来")
+    }
+    let dlls = names.filter { $0.lowercased().hasSuffix(".dll") }.map { ($0 as NSString).lastPathComponent }
+    if !dlls.isEmpty { throw try ModKitError(dllMessage(dlls, name)) }
+    throw ModKitError("\(name) 中找不到 config.toml 或 pack.json")
+}
+
+private func archivePackages(_ source: URL, size: Int, to output: URL, movies: Bool,
+                             written: inout Int, cancelled: () -> Bool) throws -> [DevicePackage] {
+    func check(_ count: Int) throws { try require(!cancelled(), "已取消") }
+    let files = try readArchive(source, to: nil, want: { _ in true }, member: check)
+    let names = files.map(\.name), roots = modRoots(names)
+    if roots.isEmpty { try noMods(names, name: source.lastPathComponent, archiveSize: size) }
+    let configs = Set(roots.map { $0 + "config.toml" })
+    let extracted = try readArchive(source, to: output, want: configs.contains, member: check)
+    written = extracted.reduce(0) { $0 + $1.bytes }
+    defer { if !extracted.isEmpty { try? FileManager.default.removeItem(at: output) } }
+    return roots.map { prefix in
+        let folder = output.appendingPathComponent(prefix)
+        var pack = DevicePackage(folder, ready: names.contains(prefix + "pack.json"))
+        for file in files where file.name.hasPrefix(prefix) {
+            if pack.uses(String(file.name.dropFirst(prefix.count)), movies: movies) {
+                pack.members.insert(file.name)
+                pack.bytes += file.bytes
+            }
+        }
+        return pack
+    }
 }
 
 private struct DevicePackage {
     let folder: URL
+    let config: Result<JSON, Error>?
+    let corePack: Bool
+    var members = Set<String>(), bytes = 0
     var id = ""
     var fields: JSON = [:]
     var files: DevicePackFiles?
@@ -342,6 +387,17 @@ private struct DevicePackage {
     var core: JSON?
     var prepared = [String: (song: DeviceSong, movie: Bool)]()
     var inspected = false
+
+    init(_ folder: URL, ready: Bool) {
+        self.folder = folder
+        // A malformed config must reject only its own MOD.
+        config = ready ? nil : Result { try toml(Data(contentsOf: folder.appendingPathComponent("config.toml"))) }
+        if case .success(let fields) = config { corePack = isCore(fields) } else { corePack = false }
+    }
+
+    func uses(_ path: String, movies: Bool) -> Bool {
+        corePack ? coreUses(path) : !unused(path, movies: movies)
+    }
 
     func sceneSongs(_ files: DevicePackFiles) throws -> [SceneSong] {
         // The game reads the table without a prefix last, and a song in it replaces the earlier entry.
@@ -386,10 +442,10 @@ private struct DevicePackage {
         return .object(info)
     }
 
-    mutating func read() throws -> [DeviceTrack] {
+    mutating func read(movies: Bool) throws -> [DeviceTrack] {
         let declaration = folder.appendingPathComponent("pack.json")
         var songs = [DeviceTrack]()
-        if exists(declaration) {
+        if config == nil {
             fields = try JSON.read(declaration.path)
             id = fields.get("id")?.pythonString ?? ""
             let dlls = try inventory(folder.path).filter { $0.lowercased().hasSuffix(".dll") }.map { ($0 as NSString).lastPathComponent }
@@ -397,15 +453,15 @@ private struct DevicePackage {
             let row = try inspectFolder(folder, declaration: fields)[0]
             songs = try [DeviceTrack(id: id, original: row["pv"].integer, fields: row["song"].fields, source: .ready(row["lock"].text))]
         } else {
-            fields = try toml(Data(contentsOf: folder.appendingPathComponent("config.toml")))
+            fields = try config!.get()
             id = packagePrefix(folder, config: fields)
             let (_, roots) = try sources(folder, config: fields, device: true)
             notes = try packNotes(folder, fields).map(JSON.string)
-            if isCore(fields) {
+            if corePack {
                 inspected = true
                 return []
             }
-            let pack = try DevicePackFiles(folder, config: fields, roots: roots)
+            let pack = try DevicePackFiles(folder, config: fields, roots: roots, movies: movies)
             files = pack
             if try !existingFile(roots, "rom/mod_pv_db.txt").isEmpty {
                 let tracks = try discoverSongs(folder, metadata: (fields,id), device: true) {

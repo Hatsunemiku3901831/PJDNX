@@ -17,15 +17,16 @@ package func discoverInbox(_ mods: URL, scratch: URL) throws -> [JSON] {
             let folder = scratch.appendingPathComponent("archives/" + entry.deletingPathExtension().lastPathComponent)
             try FileManager.default.createDirectory(at: folder.deletingLastPathComponent(), withIntermediateDirectories: true)
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
-            try extractArchive(entry, to: folder)
+            try readArchive(entry, to: folder, want: { !$0.lowercased().hasSuffix(".usm") })
             entries.append((name, folder))
         }
     }
     return try discoverPackages(entries)
 }
 
-func extractArchive(_ file: URL, to root: URL, movies: Bool = false,
-                    member: (Int?, Int) throws -> Void = { _, _ in }) throws {
+@discardableResult
+func readArchive(_ file: URL, to root: URL?, want: (String) -> Bool,
+                 member: (Int) throws -> Void = { _ in }) throws -> [(name: String, bytes: Int)] {
     let input = try FileHandle(forReadingFrom: file)
     defer { try? input.close() }
     let data = try input.read(upToCount: 65536) ?? Data()
@@ -54,10 +55,10 @@ func extractArchive(_ file: URL, to root: URL, movies: Bool = false,
     try input.seek(toOffset: 0)
     guard archive_read_open_fd(reader, input.fileDescriptor, 65536) == ARCHIVE_OK else { throw readError() }
     var index = 0, written = 0, entry: OpaquePointer?
+    var files = [(name: String, bytes: Int)]()
     var block = [UInt8](repeating: 0, count: 65536)
     while true {
         let status = archive_read_next_header(reader, &entry)
-        try member(status == ARCHIVE_EOF ? nil : Int(archive_filter_bytes(reader, -1)), written)
         if status == ARCHIVE_EOF { break }
         guard let entry else { throw readError() }
         try require(archive_entry_is_encrypted(entry) == 0, "不支持加密包 \(file.lastPathComponent)")
@@ -75,9 +76,19 @@ func extractArchive(_ file: URL, to root: URL, movies: Bool = false,
         try require(mode != S_IFLNK && archive_entry_hardlink(entry) == nil, "不支持链接 \(name)")
         try require(mode == S_IFREG || mode == S_IFDIR, "不支持设备或特殊文件 \(name)")
         let directory = mode == S_IFDIR
-        let relative = try safeRelative(directory && (name.hasSuffix("/") || name.hasSuffix("\\")) ? String(name.dropLast()) : name)
-        if directory || relative.hasPrefix("__MACOSX/") { continue }
-        if !movies && relative.lowercased().hasSuffix(".usm") { continue }
+        let trailing = directory && (name.hasSuffix("/") || name.hasSuffix("\\"))
+        let relative = try safeRelative(trailing ? String(name.dropLast()) : name)
+        if directory { continue }
+        if !relative.hasPrefix("__MACOSX/") && want(relative) {
+            files.append((relative, Int(archive_entry_size(entry))))
+            if let root { try extract(relative, to: root) }
+        }
+        try member(written)
+    }
+    if let paths { try require(index == paths.count, "ZIP 中央目录与成员不符") }
+    return files
+
+    func extract(_ relative: String, to root: URL) throws {
         let target = root.appendingPathComponent(relative)
         try FileManager.default.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
         let fd = open(target.path, O_WRONLY | O_CREAT | O_EXCL, 0o666)
@@ -92,7 +103,22 @@ func extractArchive(_ file: URL, to root: URL, movies: Bool = false,
         }
         try out.close()
     }
-    if let paths { try require(index == paths.count, "ZIP 中央目录与成员不符") }
+}
+
+func modRoots(_ names: [String]) -> [String] {
+    var candidates = Set<String>()
+    for name in names {
+        let parts = name.split(separator: "/")
+        guard let file = parts.last, file == "config.toml" || file == "pack.json" else { continue }
+        if parts.dropLast().contains(where: { $0 == "__MACOSX" || $0.hasPrefix(".") }) { continue }
+        candidates.insert(String(name.dropLast(file.count)))
+    }
+    var roots = [String]()
+    for prefix in candidates.sorted(by: { $0.utf8.lexicographicallyPrecedes($1.utf8) }) {
+        if let parent = roots.last, prefix.hasPrefix(parent) { continue }
+        roots.append(prefix)
+    }
+    return roots
 }
 
 // RAR may report a clean end after the first volume. Read the main header's

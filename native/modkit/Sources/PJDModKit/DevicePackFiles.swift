@@ -6,6 +6,18 @@ private let packRoots = [
     "rom_steam_cn/rom/", "rom_switch_cn/rom/", "rom_steam/rom/", "rom_switch/rom/", "rom/",
     "rom_steam_en/rom/", "rom_switch_en/rom/",
 ]
+private let languageRoots = Set(packRoots.map { $0.prefix { $0 != "/" } })
+
+func unused(_ path: String, movies: Bool) -> Bool {
+    let name = path.lowercased()
+    let directories = name.split(separator: "/").dropLast()
+    for dir in directories {
+        if dir == "osage_play_data" || dir == "photo_print" || dir == "logs" { return true }
+        if dir.hasPrefix("rom_") && !languageRoots.contains(dir) { return true }
+        if !movies && dir == "movie" && (name.hasSuffix(".usm") || name.hasSuffix(".mp4")) { return true }
+    }
+    return false
+}
 
 struct DevicePackFiles {
     let id: String, title: String, keys: [String]
@@ -15,7 +27,7 @@ struct DevicePackFiles {
         files["mod_gm_module_tbl.farc"] != nil || files["mod_gm_customize_item_tbl.farc"] != nil
     }
 
-    init(_ folder: URL, config: JSON, roots: [URL]) throws {
+    init(_ folder: URL, config: JSON, roots: [URL], movies: Bool = true) throws {
         id = packagePrefix(folder, config: config)
         if let name = config.get("name"), name.truth {
             title = name.pythonString
@@ -24,8 +36,10 @@ struct DevicePackFiles {
         }
         var found = [String: (path: String, url: URL)]()
         for root in roots {
+            let include = root.path == folder.path ? "" : String(root.path.dropFirst(folder.path.count)) + "/"
             let names = try inventory(root.path).filter { name in
-                !name.split(separator: "/").contains { $0.hasPrefix(".") || $0 == "__MACOSX" }
+                !unused(include + name, movies: movies)
+                    && !name.split(separator: "/").contains { $0.hasPrefix(".") || $0 == "__MACOSX" }
             }
             for prefix in packRoots {
                 for name in names where name.lowercased().hasPrefix(prefix) {

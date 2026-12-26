@@ -193,7 +193,7 @@ final class PJDModManager: ObservableObject {
         }
     }
 
-    func importAll() {
+    func importAll(movies: Bool = true) {
         let task = PJDLongTask(title: "导入 MOD")
         self.task = task
         let items = pending, flag = task.flag
@@ -207,7 +207,7 @@ final class PJDModManager: ObservableObject {
                 if i > 0 {
                     DispatchQueue.main.async { self.beginSource(item, index: i + 1, count: items.count) }
                 }
-                let result = autoreleasepool { self.receive(item, inbox: inbox, flag: flag) }
+                let result = autoreleasepool { self.receive(item, inbox: inbox, flag: flag, movies: movies) }
                 let report = DispatchQueue.main.sync {
                     if flag.isCancelled { return DeviceImportReport(cancelled: item.name) }
                     try! inbox.finish(item, failure: result.failure)
@@ -239,7 +239,8 @@ final class PJDModManager: ObservableObject {
         step = nil
     }
 
-    private func receive(_ item: DevicePending, inbox: DeviceInbox, flag: Progress) -> DeviceImportReport {
+    private func receive(_ item: DevicePending, inbox: DeviceInbox, flag: Progress,
+                         movies: Bool) -> DeviceImportReport {
         let volume = URL(fileURLWithPath: inbox.mods.path, isDirectory: true)
         let values = try! volume.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
         let media = inbox.mods.appendingPathComponent("tmp/" + UUID().uuidString)
@@ -248,7 +249,8 @@ final class PJDModManager: ObservableObject {
         let imported = ISO8601DateFormatter().string(from: Date())
         let start = ProcessInfo.processInfo.systemUptime
         return try! library.importReport(item.url, available: Int(values.volumeAvailableCapacityForImportantUsage!),
-                                         media: media, imported: imported, progress: { stage, done, total, written in
+                                         media: media, imported: imported, movies: movies,
+                                         progress: { stage, done, total, written in
             if ["转制", "试合并", "场景", "衣装", "资源"].contains(stage) {
                 pjdLogMemory("modimport \(stage) \(done)/\(total)")
             }

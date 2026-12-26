@@ -6,6 +6,7 @@ struct PJDModView: View {
     @ObservedObject var game: PJDGameManager
     @State private var deleting: DevicePack?
     @State private var sorting = false
+    @AppStorage("PJDSkipMovies") private var skipMovies = false
 
     var body: some View {
         List {
@@ -33,7 +34,7 @@ struct PJDModView: View {
                                 }
                             }
                     }
-                    Button(DeviceText.importAll) { manager.importAll() }
+                    Button(DeviceText.importAll) { manager.importAll(movies: !skipMovies) }
                 }
             }
             if !manager.page.packs.isEmpty {
@@ -94,6 +95,7 @@ struct PJDModView: View {
                 Menu(DeviceText.receive) {
                     Button(DeviceText.pickFiles) { manager.pick(folder: false, game: game) }
                     Button(DeviceText.pickFolder) { manager.pick(folder: true, game: game) }
+                    Toggle(DeviceText.skipMovies, isOn: $skipMovies)
                 }
                 .disabled(manager.receiving || manager.importing || manager.applying)
                 Button(DeviceText.done) { manager.close() }

@@ -10,6 +10,7 @@ public enum DeviceText {
     public static let receive = "导入"
     public static let pickFiles = "选择文件"
     public static let pickFolder = "选择文件夹"
+    public static let skipMovies = "不要影片"
     public static let receiving = "正在收进来…"
     public static let cannotReceive = "没能收进来"
     public static let done = "完成"
@@ -321,11 +322,12 @@ extension DeviceLibrary {
         try DeviceManagement(list())
     }
 
-    public func importReport(_ source: URL, available: Int, media: URL, imported: String,
-                             progress: (String, Int, Int, Int) -> Void, cancelled: () -> Bool) throws -> DeviceImportReport {
+    public func importReport(_ source: URL, available: Int, media: URL, imported: String, movies: Bool = true,
+                             progress: (String, Int, Int, Int) -> Void,
+                             cancelled: () -> Bool) throws -> DeviceImportReport {
         do {
             let report = try importSource(source, available: available, media: media, imported: imported,
-                                          progress: progress, cancelled: cancelled)
+                                          movies: movies, progress: progress, cancelled: cancelled)
             return try DeviceImportReport(report, pv: list()["pv"])
         } catch let error as ModKitError where error.message == "已取消" {
             return DeviceImportReport(cancelled: source.lastPathComponent)

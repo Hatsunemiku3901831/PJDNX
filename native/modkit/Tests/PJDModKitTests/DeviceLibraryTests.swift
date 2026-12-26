@@ -65,20 +65,92 @@ struct DeviceLibraryTests {
     @Test func mixedArchive() throws {
         let bad = try f.pack("bad", charts: [1], badAudio: 101)
         let good = try f.pack("good", charts: [2])
-        let archive = f.root.appendingPathComponent("mixed.zip")
-        let zip = Process()
-        zip.executableURL = URL(fileURLWithPath: "/usr/bin/zip")
-        zip.currentDirectoryURL = f.root
-        zip.arguments = ["-qr", archive.lastPathComponent, bad.lastPathComponent, good.lastPathComponent]
-        try zip.run()
-        zip.waitUntilExit()
-        try #require(zip.terminationStatus == 0)
+        let outer = f.root.appendingPathComponent("outer")
+        try fm.createDirectory(at: outer, withIntermediateDirectories: false)
+        for folder in [good, bad] {
+            try fm.moveItem(at: folder, to: outer.appendingPathComponent(folder.lastPathComponent))
+        }
+        let archive = try testZip(f.root, "mixed.zip", ["outer"])
 
         let packs = try receive(archive)["packs"].items
         #expect(try packs.map { try $0["name"].text } == ["bad", "good"])
         #expect(try packs.map { try $0["result"].text } == ["rejected", "imported"])
         let stored = try f.library.list()["packs"].items
         #expect(try stored.map { try $0["name"].text } == ["good"])
+        #expect(try fm.contentsOfDirectory(atPath: f.mods.appendingPathComponent("tmp").path).isEmpty)
+    }
+
+    @Test func archiveSpace() throws {
+        let folder = try songWithMovie("small"), unit = 1 << 20
+        let size = try inventory(folder.path).reduce(0) {
+            try $0 + folder.appendingPathComponent($1).resourceValues(forKeys: [.fileSizeKey]).fileSize!
+        }
+        try Data(count: unit - size).writeFile(folder.appendingPathComponent("padding"))
+        try Data(count: 3 * unit).writeFile(folder.appendingPathComponent("rom/osage_play_data/a"))
+        let archive = try testZip(f.root, "small.zip", ["small"])
+        let low = try receive(archive, available: unit)
+        #expect(try low["rejected"].text == "剩余空间不足：需要 2 MB，可用 1 MB")
+        let pack = try #require(receive(archive, available: 2 * unit)["packs"].items.first)
+        #expect(try pack["result"].text == "imported")
+        let doc = try JSON.read(f.mods.appendingPathComponent("Packs/\(pack["id"].text)/pack.json").path)
+        #expect(try doc["source"].pairs.map(\.0).sorted() == ["bytes", "name"])
+        let ready = f.mods.appendingPathComponent("ready/songs")
+        let names = try inventory(ready.path)
+        let archived = try names.map { try Data(contentsOf: ready.appendingPathComponent($0)) }
+        let updated = try #require(receive(folder, available: unit)["packs"].items.first)
+        #expect(try updated["result"].text == "updated")
+        #expect(try inventory(ready.path) == names)
+        for (name, bytes) in zip(names, archived) {
+            #expect(try Data(contentsOf: ready.appendingPathComponent(name)) == bytes)
+        }
+    }
+
+    private func songWithMovie(_ name: String) throws -> URL {
+        let folder = try f.pack(name, charts: [1]), rom = folder.appendingPathComponent("rom")
+        let out = f.root.appendingPathComponent("clip")
+        _ = try prepareMovie(rom.appendingPathComponent("2d/spr_sel_pv101.farc"),
+                             ogg: rom.appendingPathComponent("sound/song/pv_101.ogg"), endTicks: 100000,
+                             out: out, repeatStill: false)
+        try fm.createDirectory(at: rom.appendingPathComponent("movie"), withIntermediateDirectories: false)
+        try fm.moveItem(at: out.appendingPathComponent("movie.mp4"), to: rom.appendingPathComponent("movie/pv_101.mp4"))
+        return folder
+    }
+
+    @Test func skipMovies() throws {
+        let folder = try songWithMovie("video")
+        let movie = try #require(receive(folder)["packs"].items.first?["songs"].items.first)
+        #expect(try movie["pv"]["base"].text == "movie")
+        let report = try f.library.importSource(folder, available: .max, media: f.media, imported: imported,
+                                                movies: false)
+        let cover = try #require(report["packs"].items.first?["songs"].items.first)
+        #expect(try cover["status"].text == "ok")
+        #expect(try cover["pv"]["base"].text == "cover")
+        #expect(try cover["revision"].text == movie["revision"].text)
+    }
+
+    @Test func archivesWithoutMods() throws {
+        let placeholder = f.root.appendingPathComponent("sample.rar")
+        try rar5.writeFile(placeholder)
+        let small = try receive(placeholder)
+        #expect(try small["rejected"].text == "sample.rar是作者放的占位文件，里面没有 MOD，真正的文件要到作者写的地方下载")
+        try Data(count: 1300).writeFile(f.root.appendingPathComponent("a.nsp"))
+        let game = try receive(testZip(f.root, "game.zip", ["a.nsp"], store: true))
+        #expect(try game["rejected"].text == "game.zip里面是游戏文件，先在电脑上解开，再选进来")
+    }
+
+    @Test func emptyConfig() throws {
+        try Data().writeFile(f.root.appendingPathComponent("config.toml"))
+        let archive = try testZip(f.root, "empty.zip", ["config.toml"])
+        var unpacked = false
+        let report = try f.library.importSource(archive, available: .max, media: f.media, imported: imported,
+                                                progress: { stage, done, total, written in
+            _ = DeviceText.progress(stage, done: done, total: total, written: written, seconds: 1)
+            if stage == "解包" { unpacked = true }
+        })
+        #expect(!unpacked)
+        let pack = try #require(report["packs"].items.first)
+        #expect(try pack["result"].text == "rejected")
+        #expect(try pack["reason"].text == "没有可以使用的文件")
     }
 
     @Test func updateReplacesSong() throws {
@@ -107,8 +179,8 @@ struct DeviceLibraryTests {
         let folder = try f.pack("space", charts: [1])
         let unit = 1 << 20
         try Data(count: unit).write(to: folder.appendingPathComponent("padding"))
-        let report = try receive(folder, available: 3 * unit + 1)
-        #expect(try report["rejected"].text == "剩余空间不足：需要 4 MB，可用 3 MB")
+        let report = try receive(folder, available: unit + 1)
+        #expect(try report["rejected"].text == "剩余空间不足：需要 2 MB，可用 1 MB")
         try expectEmptyLibrary()
     }
 
