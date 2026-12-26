@@ -22,12 +22,14 @@ func unused(_ path: String, movies: Bool) -> Bool {
 struct DevicePackFiles {
     let id: String, title: String, keys: [String]
     let files: [String: (path: String, url: URL)]
+    let movies: Bool
 
     var costumes: Bool {
         files["mod_gm_module_tbl.farc"] != nil || files["mod_gm_customize_item_tbl.farc"] != nil
     }
 
     init(_ folder: URL, config: JSON, roots: [URL], movies: Bool = true) throws {
+        self.movies = movies
         id = packagePrefix(folder, config: config)
         if let name = config.get("name"), name.truth {
             title = name.pythonString

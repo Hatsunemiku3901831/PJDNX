@@ -45,12 +45,16 @@ extension DeviceLibrary {
             defer { if !directory { try? FileManager.default.removeItem(at: output) } }
             do {
                 if !directory {
-                    let bytes = pack.bytes
+                    let bytes = pack.bytes, start = written
+                    for path in pack.directories.sorted(by: { $0.utf8.lexicographicallyPrecedes($1.utf8) }) {
+                        try FileManager.default.createDirectory(at: output.appendingPathComponent(path),
+                                                                withIntermediateDirectories: true)
+                    }
                     try readArchive(source, to: output, want: pack.members.contains) { count in
-                        if bytes > 0 { progress("解包", count, bytes, written + count) }
+                        written = start + count
+                        if bytes > 0 { progress("解包", count, bytes, written) }
                         try require(!cancelled(), "已取消")
                     }
-                    written += bytes
                 }
                 let songs = try pack.read(movies: movies)
                 let result = try receive(songs, pack: &pack, origin: origin, media: media, imported: imported,
@@ -364,6 +368,7 @@ private func archivePackages(_ source: URL, size: Int, to output: URL, movies: B
         let folder = output.appendingPathComponent(prefix)
         var pack = DevicePackage(folder, ready: names.contains(prefix + "pack.json"))
         for file in files where file.name.hasPrefix(prefix) {
+            pack.directories.insert((file.name as NSString).deletingLastPathComponent)
             if pack.uses(String(file.name.dropFirst(prefix.count)), movies: movies) {
                 pack.members.insert(file.name)
                 pack.bytes += file.bytes
@@ -377,7 +382,7 @@ private struct DevicePackage {
     let folder: URL
     let config: Result<JSON, Error>?
     let corePack: Bool
-    var members = Set<String>(), bytes = 0
+    var members = Set<String>(), directories = Set<String>(), bytes = 0
     var id = ""
     var fields: JSON = [:]
     var files: DevicePackFiles?
@@ -396,7 +401,8 @@ private struct DevicePackage {
     }
 
     func uses(_ path: String, movies: Bool) -> Bool {
-        corePack ? coreUses(path) : !unused(path, movies: movies)
+        if config == nil { return true }
+        return corePack ? coreUses(path) : !unused(path, movies: movies)
     }
 
     func sceneSongs(_ files: DevicePackFiles) throws -> [SceneSong] {
@@ -503,7 +509,10 @@ private struct DeviceTrack {
         case .dml(let item):
             let files = files!, movies = work.appendingPathComponent("movies")
             let out = work.appendingPathComponent("ready/songs/" + id)
-            var (movie, notes) = try deviceBackground(item, files: files, out: movies.appendingPathComponent(id))
+            var movie: (file: URL, info: JSON)?, notes = [String]()
+            if files.movies {
+                (movie, notes) = try deviceBackground(item, files: files, out: movies.appendingPathComponent(id))
+            }
             // These two are converted as they always were, so that their scores carry over.
             let song = [dingzhen, doatz].contains(item.sourceHash) ? nil
                 : try DeviceSong(item, files: files, movie: movie != nil,

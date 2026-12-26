@@ -128,6 +128,89 @@ struct DeviceLibraryTests {
         #expect(try cover["revision"].text == movie["revision"].text)
     }
 
+    @Test func skipMoviesKeepsReadyPack() throws {
+        let id = try importSong("single", chart: 1)["id"].text
+        let path = "ready/songs/" + id, folder = f.root.appendingPathComponent("ready")
+        try fm.copyItem(at: f.mods.appendingPathComponent(path), to: folder)
+        let names = try inventory(folder.path)
+        let bytes = try names.map { try Data(contentsOf: folder.appendingPathComponent($0)) }
+        let archive = try testZip(f.root, "ready.zip", ["ready"])
+        for source in [folder, archive] {
+            let target = try DeviceFixture()
+            let report = try target.library.importSource(source, available: .max, media: target.media,
+                                                         imported: imported, movies: false)
+            let pack = try #require(report["packs"].items.first)
+            try #require(pack["result"].text == "imported")
+            let stored = target.mods.appendingPathComponent(path)
+            #expect(try inventory(stored.path) == names)
+            for (name, expected) in zip(names, bytes) {
+                #expect(try Data(contentsOf: stored.appendingPathComponent(name)) == expected)
+            }
+            if source == folder {
+                let doc = try JSON.read(target.mods.appendingPathComponent("Packs/\(id)/pack.json").path)
+                #expect(try doc["source"]["bytes"].integer == bytes.reduce(0) { $0 + $1.count })
+            }
+        }
+    }
+
+    @Test func archiveKeepsFilteredIncludes() throws {
+        let main = try songWithMovie("Main"), video = f.root.appendingPathComponent("Video/rom")
+        try fm.createDirectory(at: video, withIntermediateDirectories: true)
+        try fm.moveItem(at: main.appendingPathComponent("rom/movie"), to: video.appendingPathComponent("movie"))
+        try Data([1]).writeFile(video.appendingPathComponent("osage_play_data/a"))
+        let config = "id = \"split\"\ninclude = [\"Main\", \"Video\"]\n"
+        try Data(config.utf8).writeFile(f.root.appendingPathComponent("config.toml"))
+        let files = ["config.toml", "Main/rom"]
+        for (directory, movies) in [("movie", false), ("osage_play_data", true)] {
+            let archive = try testZip(f.root, directory + ".zip", files + ["Video/rom/" + directory])
+            let target = try DeviceFixture()
+            let report = try target.library.importSource(archive, available: .max, media: target.media,
+                                                         imported: imported, movies: movies)
+            let pack = try #require(report["packs"].items.first)
+            #expect(try pack["result"].text == "imported")
+            if !movies { #expect(try pack["songs"].items.first?["pv"]["base"].text == "cover") }
+        }
+        let missing = try testZip(f.root, "missing.zip", files)
+        #expect(try receive(missing)["packs"].items.first?["result"].text == "rejected")
+    }
+
+    @Test func skipMoviesOutsideMovieDirectory() throws {
+        let folder = try songWithMovie("outside"), rom = folder.appendingPathComponent("rom")
+        try fm.moveItem(at: rom.appendingPathComponent("movie"), to: rom.appendingPathComponent("video"))
+        let db = rom.appendingPathComponent("mod_pv_db.txt")
+        let table = try String(contentsOf: db, encoding: .utf8)
+        try Data(table.replacing("rom/movie/pv_101.usm", with: "rom/video/pv_101.mp4").utf8).write(to: db)
+        let movie = try #require(receive(folder)["packs"].items.first?["songs"].items.first)
+        #expect(try movie["pv"]["base"].text == "movie")
+        let archive = try testZip(f.root, "outside.zip", ["outside"])
+        for source in [archive, folder] {
+            let report = try f.library.importSource(source, available: .max, media: f.media, imported: imported,
+                                                    movies: false)
+            let cover = try #require(report["packs"].items.first?["songs"].items.first)
+            #expect(try cover["pv"]["base"].text == "cover")
+            #expect(try cover["revision"].text == movie["revision"].text)
+        }
+    }
+
+    @Test func archiveProgressAfterDuplicateMember() throws {
+        let archive = f.root.appendingPathComponent("duplicate.zip")
+        let bytes = Data(base64Encoded: """
+        UEsDBBQAAAAAAAAAIQBMh4ViBgAAAAYAAAANAAAAQS9jb25maWcudG9tbGlkPSJhIlBLAwQUAAAAAAAAACEAo+DjmwQAAAAEAAAA
+        AwAAAEEvZjEyMzRQSwMEFAAAAAAAAAAhAAdWUn4EAAAABAAAAAMAAABBL2Y1Njc4UEsDBBQAAAAAAAAAIQCP1KhJBgAAAAYAAAAN
+        AAAAQi9jb25maWcudG9tbGlkPSJiIlBLAQIUAxQAAAAAAAAAIQBMh4ViBgAAAAYAAAANAAAAAAAAAAAAAACAAQAAAABBL2NvbmZp
+        Zy50b21sUEsBAhQDFAAAAAAAAAAhAKPg45sEAAAABAAAAAMAAAAAAAAAAAAAAIABMQAAAEEvZlBLAQIUAxQAAAAAAAAAIQAHVlJ+
+        BAAAAAQAAAADAAAAAAAAAAAAAACAAVYAAABBL2ZQSwECFAMUAAAAAAAAACEAj9SoSQYAAAAGAAAADQAAAAAAAAAAAAAAgAF7AAAA
+        Qi9jb25maWcudG9tbFBLBQYAAAAABAAEANgAAACsAAAAAAA=
+        """, options: .ignoreUnknownCharacters)!
+        try bytes.writeFile(archive)
+        var totals = [Int]()
+        _ = try f.library.importSource(archive, available: .max, media: f.media, imported: imported,
+                                       progress: { stage, _, _, written in
+            if stage == "解包" { totals.append(written) }
+        })
+        #expect(totals == [18, 22, 22, 22, 22, 28])
+    }
+
     @Test func archivesWithoutMods() throws {
         let placeholder = f.root.appendingPathComponent("sample.rar")
         try rar5.writeFile(placeholder)
