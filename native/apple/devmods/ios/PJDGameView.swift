@@ -106,7 +106,10 @@ struct PJDGameView: View {
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: UIScene.didActivateNotification)) { _ in
-            if !game.deleted && !busy && PJDLongTask.current == nil { game.look(keepFailures: true) }
+            if !game.deleted && !busy && PJDLongTask.current == nil {
+                deleting = nil
+                game.look(keepFailures: true)
+            }
         }
     }
 

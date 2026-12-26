@@ -194,7 +194,6 @@ final class PJDGameManager: ObservableObject {
                     prepare(imported: !success.isEmpty)
                 } else {
                     if stopped { message = GameText.stopped }
-                    completed = !stopped && !success.isEmpty
                     doing = nil
                     look(keepFailures: true)
                 }
