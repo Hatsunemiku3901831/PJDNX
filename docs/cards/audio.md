@@ -27,6 +27,7 @@
 - 〔规则〕只增加 `another_song.*`，不覆盖已有同名键；新增键逐个用二分查找定位，移除新行后的数据库须与父版完整字节一致。保持原记录字段、普通与 Extra Extreme 谱面、Mix Mode、GM 目录和选曲 PV ID。[CORE_AUDIO](../../PROJECT/audio/history/CORE_AUDIO.md) · [VOICE](../../PROJECT/audio/history/VOICE.md)
 - 〔规则〕JP 已有的另唱逐字段保留：PV621、PV637 的原槽 1 不纳入新资源覆盖，也不因 Core 缺这两个文件而删掉，追加 Core 槽 2 须单独审核。[VOICE](../../PROJECT/audio/history/VOICE.md)
 - 〔规则〕曲包原有另唱作为原始资源保留，与从 Core 加到原版歌曲的另唱分开筛查。[MEDIA](../../PROJECT/media/history/MEDIA.md)
+- 〔规则〕设备端只收 [core-voices.tsv](../../profiles/0100F3100DA46000/core-voices.tsv) 登记的 7 首原版歌的 10 条 Core 另唱。按曲号和文件名在 Core 歌曲表里查找，音频的 SHA-256 与登记值一致才收，应用时按登记顺序编号。其他另唱没有核对过节奏，可能影响判定，因此不收。
 - 〔规则〕Core 另唱按 [core-voices.tsv](../../profiles/0100F3100DA46000/core-voices.tsv) 钉住文件与 SHA-256，保持源顺序：065 ハジメテノオト 1 条、219 深海少女 1 条（Nobunaga）、221 ネコミミアーカイブ 1 条、257 shake it！ 3 条、265 ヒビカセ 1 条、268 Catch the Wave 1 条（Old ver.）、724 エンヴィキャットウォーク 2 条。`ensemble` 用全部 7 组，`eden` 和 `integrated` 只保留初筛的 219、268。[CORE_AUDIO](../../PROJECT/audio/history/CORE_AUDIO.md)
 - 〔规则〕PV265 英文显示 Resonate、原题 Hibikase，只对这份钉住表及该日文名接受该对应。新增字段不覆盖原题名、音频、其他语言的主表字段、PV 号或谱面。[CORE_AUDIO](../../PROJECT/audio/history/CORE_AUDIO.md)
 - 〔静态观察〕普查：本体同号范围内 71 个 Core 曲目声明另唱，62 曲的 121 个引用在 Core 中找到 Vorbis 头，Core 槽 0 都没有另唱文件，与原有另唱及本体/DLC 同路径无碰撞；按本体与本地 DLC 的 ID 并集为 103 条声明、92 曲 164 轨齐全。两组都只是覆盖和文件静态检查。[VOICE](../../PROJECT/audio/history/VOICE.md)

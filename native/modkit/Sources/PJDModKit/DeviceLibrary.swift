@@ -171,7 +171,7 @@ extension DeviceLibrary {
                 return try ["id": pack["id"], "part": part]
             }
         }
-        let core = try choices.isEmpty ? nil : coreSelection(packs)
+        let core = try coreSelection(packs, needsVoices: choices.isEmpty)
         if let core {
             var cores = try parts("core")
             cores[0] = try cores[0].merging(["songs": .strings(core.songs)])
@@ -184,10 +184,11 @@ extension DeviceLibrary {
         return try (songs, plan, [choices, scenes, costumes, parts("resources")], tracks, core)
     }
 
-    private func coreSelection(_ packs: [JSON]) throws -> CoreSelection? {
+    private func coreSelection(_ packs: [JSON], needsVoices: Bool) throws -> CoreSelection? {
         guard let pack = try packs.first(where: {
             try $0["enabled"].boolean && $0.get("parts")?.get("core") != nil
         }) else { return nil }
+        if needsVoices && pack.get("core")?.get("voices")?.truth != true { return nil }
         let author = try pack["author"].text
         let tracks = try enabledSongs(packs.filter { try $0["author"].text == author })
         let ids = try tracks.filter { try $0["status"].text == "ok" }.map { try $0["id"].text }

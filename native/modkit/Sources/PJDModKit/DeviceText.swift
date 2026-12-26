@@ -146,6 +146,7 @@ private struct PackCount {
         let hair = try items.filter { try $0["parts"].text == "KAMI" }.count
         var counts = try [
             (pack.get("core")?["lyrics"].integer ?? 0, "首歌的歌词"),
+            (pack.get("core")?.get("voices")?.integer ?? 0, "条另唱"),
             (songs, "首"), (pack.rows("costumes", "ok").count, "套衣装"), (hair, "个发型"),
             (items.count - hair, "件配饰"), (pack.rows("resources").count, "个文件"),
         ]

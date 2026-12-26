@@ -98,4 +98,94 @@ struct EdenCoreTests {
         let db = f.mods.appendingPathComponent("Layers/1/romfs/" + databasePath)
         #expect(try parsePV(Data(contentsOf: db), "db").songs[slot]?["lyric.001"] == "乙")
     }
+
+    private let pins: [CorePin] = [
+        (500, "pv_500_a.ogg", "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"),
+        (500, "pv_500_b.ogg", "4bdd0bbfe3f4c52cc2c8ff02f1fef29663dd9938f230304915805af1fa71e968"),
+    ]
+    private let original = """
+    # keep
+    pv_500.performer.0.chara=MIK
+    pv_500.song_name=甲
+    pv_500.song_name_en=A
+    """
+
+    private func voicePart(_ f: DeviceFixture, first: String = "abc") throws -> (URL, JSON, [String]) {
+        let folder = try f.folder("core"), out = f.mods.appendingPathComponent("ready/core/core")
+        let db = """
+        pv_500.another_song.1.name=丙
+        pv_500.another_song.1.song_file_name=rom/sound/song/pv_500_b.ogg
+        pv_500.another_song.2.song_file_name=rom/sound/song/pv_500_other.ogg
+        pv_500.another_song.3.name=乙
+        pv_500.another_song.3.song_file_name=ROM/SOUND/SONG/PV_500_A.OGG
+        pv_500.another_song.3.vocal_chara_num=RIN
+        pv_500.another_song.3.other=ignored
+        """
+        try Data(db.utf8).writeFile(folder.appendingPathComponent("rom/mod_pv_db.txt"))
+        try Data(first.utf8).writeFile(folder.appendingPathComponent("rom/sound/song/pv_500_a.ogg"))
+        try Data("abc2".utf8).writeFile(folder.appendingPathComponent("rom/sound/song/pv_500_b.ogg"))
+        let (counts, notes) = try convertCore(folder, to: out, pins: pins)
+        return (out, counts, notes)
+    }
+
+    @Test func voicesFollowPins() throws {
+        let f = try DeviceFixture()
+        let (out, counts, notes) = try voicePart(f)
+        #expect(try counts["voices"].integer == 2)
+        #expect(notes == ["另有 1 条原版歌的另唱没有核对过节奏，没有收"])
+        let core = try EdenCore(out, songs: [])
+        #expect(core.voices.map(\.file) == ["pv_500_a.ogg", "pv_500_b.ogg"])
+        #expect(core.voices.map(\.fields) == [["name": "乙", "vocal_chara_num": "RIN"], ["name": "丙"]])
+    }
+
+    @Test func changedVoiceNotImported() throws {
+        let f = try DeviceFixture()
+        let (out, _, _) = try voicePart(f, first: "abd")
+        let core = try EdenCore(out, songs: [])
+        #expect(core.voices.map(\.file) == ["pv_500_b.ogg"])
+        #expect(!exists(out.appendingPathComponent("pv_500_a.ogg")))
+    }
+
+    @Test func voicesOnlyAddRows() throws {
+        let f = try DeviceFixture()
+        let (out, _, _) = try voicePart(f)
+        let core = try EdenCore(out, songs: [])
+        let expected = """
+        # keep
+        pv_500.another_song.0.name=甲
+        pv_500.another_song.0.name_en=A
+        pv_500.another_song.0.vocal_chara_num=MIK
+        pv_500.another_song.1.name=乙
+        pv_500.another_song.1.song_file_name=rom/sound/song/pv_500_a.ogg
+        pv_500.another_song.1.vocal_chara_num=RIN
+        pv_500.another_song.2.name=丙
+        pv_500.another_song.2.song_file_name=rom/sound/song/pv_500_b.ogg
+        pv_500.another_song.length=3
+        pv_500.performer.0.chara=MIK
+        pv_500.song_name=甲
+        pv_500.song_name_en=A
+        """
+        #expect(try core.addVoices(to: Data(original.utf8)) == Data(expected.utf8))
+    }
+
+    @Test func voicesWithoutSongPacks() throws {
+        let f = try DeviceFixture()
+        let (out, counts, _) = try voicePart(f)
+        let hash = try digest(out.appendingPathComponent("part.json").path)
+        let pack: JSON = ["id": .string("core"), "author": .string("甲"), "songs": .array([]),
+                          "core": counts, "parts": ["core": .string(hash)]]
+        try pack.save(f.mods.appendingPathComponent("Packs/core/pack.json").path)
+        try Data(original.utf8).write(to: f.library.catalog.product.rom.appendingPathComponent(databasePath))
+        try f.library.apply(mounted: [])
+        let rom = f.mods.appendingPathComponent("Layers/1/romfs")
+        let db = try parsePV(Data(contentsOf: rom.appendingPathComponent(databasePath)), "db")
+        #expect(db.songs[500]?["another_song.length"] == "3")
+        let audio = rom.appendingPathComponent("rom_switch/rom/sound/song")
+        #expect(try Data(contentsOf: audio.appendingPathComponent("pv_500_a.ogg")) == Data("abc".utf8))
+        #expect(try Data(contentsOf: audio.appendingPathComponent("pv_500_b.ogg")) == Data("abc2".utf8))
+        try f.library.setEnabled("core", enabled: false)
+        try f.library.apply(mounted: [])
+        #expect(try DeviceLibrary.layerRecords(f.mods)[0] == nil)
+        #expect(!exists(rom))
+    }
 }

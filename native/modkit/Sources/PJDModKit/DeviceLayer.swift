@@ -32,6 +32,16 @@ extension DeviceCatalog {
                  core: EdenCore? = nil, sources: [String:URL] = [:],
                  missing: ([Unicode.Scalar]) -> Void = { _ in }) throws -> String {
         let layer = try DeviceLayer(out, base: manifest, files: product.doc["files"])
+        let voices = core?.voices ?? []
+        let audio = Dictionary(uniqueKeysWithValues: voices.map {
+            (switchRoot + "sound/song/" + $0.file, ($0.source, $0.sha256))
+        })
+        if choices.isEmpty, let core {
+            let db = try Data(contentsOf: product.rom.appendingPathComponent(databasePath))
+            try layer.write([databasePath: core.addVoices(to: db)], media: audio, romfs: romfs)
+            try layer.tables([], rows: [], font: FontPlan(raw: nil, cells: [], extra: []))
+            return try layer.finish()
+        }
         var merged = product
         let sorted = try choices.sorted { try $0["slot"].integer < $1["slot"].integer }
         var additions = try inputs.collect(root, product: &merged, choices: sorted, bindings: bindings, labels: labels,
@@ -43,9 +53,13 @@ extension DeviceCatalog {
         }
         var patch = try inputs.mergedTables(merged, additions, wide: true)
         if let lyrics { patch.merge(lyrics.charts) { _, chart in chart } }
+        if let core, !voices.isEmpty {
+            patch[databasePath] = try core.addVoices(to: patch[databasePath]!)
+            additions.media.merge(audio) { _, voice in voice }
+        }
         try layer.write(patch, media: additions.media, romfs: romfs)
         let plan = try font.plan(out, catalog: merged.songs, chartURL: chart, lenient: true, later: lyrics?.slots ?? [])
-        try layer.localize(self, product: merged, choices: sorted, font: plan)
+        try layer.localize(self, product: merged, choices: sorted, font: plan, voices: voices.map(\.file))
         _ = try checkExtension(out.appendingPathComponent("romfs"), slots: additions.identities.map(\.slot),
                                wide: true, fromJP: true)
         missing(plan.missing)
@@ -84,7 +98,7 @@ struct DeviceLayer {
         }
     }
 
-    func localize(_ base: DeviceCatalog, product: Product, choices: [JSON], font: FontPlan) throws {
+    func localize(_ base: DeviceCatalog, product: Product, choices: [JSON], font: FontPlan, voices: [String]) throws {
         let inputs = base.inputs, romfs = base.romfs
         let parent = try product.doc["files"]
         let catalog = try JSON.array(product.songs).stored.fileRecord
@@ -103,7 +117,8 @@ struct DeviceLayer {
         let actual = try parent.merging(payloadFiles(out.path)).merging([
             "catalog/songs.json": catalog, "rules/active.json": overlay.rules.stored.fileRecord,
         ])
-        _ = try validateContents(overlay.doc, profile: profileHash, payload: actual,
+        let doc = try overlay.doc.merging(["voices": .strings(voices)])
+        _ = try validateContents(doc, profile: profileHash, payload: actual,
                                  rules: overlay.rules, songs: product.songs)
     }
 

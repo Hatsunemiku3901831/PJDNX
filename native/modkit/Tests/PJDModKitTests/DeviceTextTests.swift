@@ -167,6 +167,8 @@ struct DeviceTextTests {
         let sections = try page([core]).sections
         #expect(sections.map(\.title) == ["歌曲"])
         #expect(sections.first?.packs.first?.subtitle == "347 首歌的歌词")
+        let voices = try core.merging(["core": ["lyrics": .int(347), "voices": .int(10)]])
+        #expect(try page([voices]).packs[0].subtitle == "347 首歌的歌词、10 条另唱")
     }
 
     @Test func packSections() throws {

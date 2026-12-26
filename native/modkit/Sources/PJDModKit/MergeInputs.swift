@@ -158,6 +158,9 @@ func validateContents(_ doc: JSON, profile: String, payload: @autoclosure () thr
             accepted.insert("romfs/" + path)
         }
     }
+    for name in try doc.get("voices")?.strings ?? [] {
+        accepted.insert("romfs/\(switchRoot)sound/song/" + name)
+    }
     if try doc["purpose"].text == "static-cover-core-audio-test" {
         try require(doc["coreAudio"]["target"].matches(jpTarget), "alternate track target mismatch")
         for item in try voiceFiles(doc.get("assets") != nil) {
