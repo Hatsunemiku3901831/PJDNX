@@ -2,7 +2,9 @@
 
 import argparse
 import json
+import re
 import shutil
+import struct
 import subprocess
 import sys
 from collections import Counter
@@ -13,7 +15,6 @@ from .common import (
     GAME, MAC_PIN, NX, TITLE, WORK, digest, read, require, save, stage, tool_env,
     validate_mac_nx,
 )
-from .shader_probe import INPUTS, checked_inputs, records
 
 ROOT = WORK / "mac/graphics"
 TOOLS = NX / "dm/gfx/tools"
@@ -25,6 +26,66 @@ PAIR_TABLES = {
     "shader_pairs.tsv": "1c84a21f4425bf83e4c10270afd3c48d3371961779ff28c0829f06de210177ff",
 }
 VARIANTS = {"alpha": "bx", "pull": "bp", "fetch": "bf", "vin": "bv"}
+
+
+INPUTS = {
+    "pkg/ps_shader.bin": "24884ab87336680177f9956aad25b478fc42b700627e3464f77cf110cbb5cfdf",
+    "pkg/vs_shader.bin": "b5b4fa6e29cb67ce6e7d827352894fb9ff204bc61abbd6b471c97eeb5823daf2",
+    "tables/shader_map.tsv": "fe95f1ce407ec738ef7c3f7d1d7eac87ab3f0f0908e3ee7cb10f9dccf02b8db9",
+    "tables/shader_facts.tsv": "ac50e302bec693d63dff93495805764852109994aa76783bd5de2bd46b0f7a59",
+}
+
+
+def checked_inputs(split):
+    inputs = {}
+    for name, expected in INPUTS.items():
+        data = (split / name).read_bytes()
+        require(sha256(data).hexdigest() == expected, f"unexpected JP shader input: {name}")
+        inputs[name] = data
+    require(
+        all(not row or row.startswith(b"#") for row in inputs["tables/shader_facts.tsv"].splitlines()),
+        "non-empty shader query table requires new handling",
+    )
+    return inputs
+
+
+def records(package, stage):
+    """Only the single-program Maxwell graphics layout present in this JP split."""
+    offsets = [m.start() for m in re.finditer(b"BTCDBTCD", package)]
+    require(offsets and offsets[0] == 0, "bad package start")
+    for index, (start, stop) in enumerate(zip(offsets, offsets[1:] + [len(package)])):
+        raw = package[start:stop]
+        key = raw[8:16].hex()
+        where = f"{stage}[{index}] {key}"
+        marker = raw.find(b"\x34\x12\x76\x98", 0x38)
+        require(marker >= 0x38 + 0x80 and len(raw) - marker >= 0x719, f"{where}: missing control")
+        code, ctl = raw[0x38:marker], raw[marker:]
+        require(code[:4] == b"\x78\x56\x34\x12", f"{where}: invalid Maxwell header")
+        sph = struct.unpack_from("<I", code, 0x30)[0]
+        require(
+            (sph & 31, (sph >> 10) & 15) == {"vs": (1, 1), "ps": (2, 5)}[stage],
+            f"{where}: unsupported program or stage",
+        )
+        require(not any(ctl[0x6DC:0x6E4]), f"{where}: unsupported transform feedback")
+        fixed, total = struct.unpack_from("<II", ctl, 0x700)
+        require(
+            0x80 <= fixed <= total == len(code) and total - fixed in (0, 256), f"{where}: bad c1 bounds"
+        )
+        job = {
+            "key": key,
+            "stage": stage,
+            "c1": code[fixed:total].hex(),
+            "tex": {},
+            "img": {},
+            "attr": {},
+            "fout": {},
+            "debug": True,
+            "reduced": True,
+            "no_facts": True,
+        }
+        if stage == "ps" and ctl[0x718] and not (struct.unpack_from("<I", code, 0x7C)[0] & 2):
+            job["early_fragment_tests"] = True
+        yield job, code[0x30:]
 
 
 def main():

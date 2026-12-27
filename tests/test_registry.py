@@ -84,14 +84,6 @@ def check(app, ctx):
         with self.assertRaisesRegex(ValueError, "不支持"):
             self.registry()
 
-    def test_dml_diagnostics(self):
-        with patch.object(features, "MODS", {}):
-            with self.assertRaisesRegex(ValueError, "未启用.*song-id"):
-                features.dependency("SongIDPatch")
-        with self.assertRaisesRegex(ValueError, "Missing.*song-limit"):
-            features.dependency("Missing")
-        self.assertIn("song-id", features.dll_message(["SongIDPatch.dll"], "sample"))
-
     def test_content_and_parameters(self):
         self.add("test-width", kind="content", when={"spriteSetBits": 13})
         docs = features.discover(self.root)
@@ -99,8 +91,6 @@ def check(app, ctx):
         self.assertIn("test-width", features.Registry(docs, {}, 13).active)
         with self.assertRaisesRegex(ValueError, "自动启用"):
             self.registry()
-        with self.assertRaisesRegex(ValueError, "vsync"):
-            features.presentation(dict(version="1.4.7", vsync=1, framerate=120))
 
     def test_device_content(self):
         folder = self.add("names", kind="content", when={"device": True}, gates=[19])
@@ -154,8 +144,3 @@ def check(app, ctx):
                 mac_arm.verify_lock(report | dict(clang="reference"), stamp)
             with self.assertRaisesRegex(ValueError, "main.patched.bin"):
                 mac_arm.verify_lock(report, stamp | dict(main="unexpected"))
-
-    def test_versioned_dependency(self):
-        features.dependency("SongLimitPatch 1.1")
-        with self.assertRaisesRegex(ValueError, "SongLimitPatch 2.0"):
-            features.dependency("SongLimitPatch 2.0")

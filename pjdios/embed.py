@@ -3,10 +3,9 @@
 import os
 import shutil
 import struct
-import subprocess
 
-from .common import MODULES, digest, read, require, save, stage
-from .nx import EXE, OUT, run, setup
+from .common import MODULES, digest, require
+from .nx import EXE
 
 PAGE = 0x4000
 
@@ -106,40 +105,3 @@ def clang_path():
     if compiler:
         return compiler
     raise FileNotFoundError("clang missing from PATH, set PJD_CLANG")
-
-
-def main():
-    setup()
-    folder = OUT / "patched"
-    expected = read(folder / "pjd-output.json")
-    require(
-        {p.name: digest(p) for p in folder.iterdir() if p.name != "pjd-output.json"} == expected,
-        "stale or modified rewrite",
-    )
-    compiler = clang_path()
-    with stage(OUT / "embed") as dest:
-        result = {name: check_role(folder, name) for name in MODULES}
-        asm, obj = dest / "modules.S", dest / "modules.o"
-        flags = run("embed", "dm/ios/tools/gen_embed.py", folder, asm, *MODULES)
-        asm.write_text(asm.read_text("utf-8").replace("\\", "/"), "utf-8", newline="\n")
-        subprocess.run(
-            [compiler, "--target=arm64-apple-ios26.0", "-c", "-x", "assembler", asm, "-o", obj],
-            check=True,
-        )
-        parts = sections(obj.read_bytes())
-        for name in MODULES:
-            pieces = [
-                ("__TEXT", f"__dm{name}x0"),
-                (f"__DM{name}W", "__img"),
-                ("__TEXT", f"__dm{name}x1"),
-            ]
-            embedded = b"".join(parts.pop(pair) for pair in pieces)
-            raw = (folder / f"{name}.patched.bin").read_bytes()
-            require(embedded == raw + bytes(-len(raw) % PAGE), f"Mach-O bytes differ for {name}")
-        require(not parts, f"unexpected sections: {list(parts)}")
-        save(dest / "report.json", dict(modules=result, sha256=digest(obj), flags=flags.strip()))
-        print(f"iOS arm64 object, {len(result) * 3} sections verified. {obj.stat().st_size} bytes")
-
-
-if __name__ == "__main__":
-    main()

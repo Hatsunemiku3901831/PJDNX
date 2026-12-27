@@ -46,11 +46,3 @@ class LyricHookTests(unittest.TestCase):
         for invalid in ([], rows, rows * 2):
             with self.assertRaises(ValueError):
                 lyric.check_replay(image, layout, invalid, plan)
-
-    def test_no_event_collapse_for_repeated_or_zero_id(self):
-        events = [(8, 0, 1, -1), (24, 0, 1, -2), (40, 1, 0, -1)]
-        report = lyric.long_events(events, {1, 0})
-        self.assertEqual([e["ticks"] for e in report], [0, 0, 1])
-        self.assertEqual([e["color"] for e in report], [-1, -2, -1])
-        self.assertEqual([e["next_index"] for e in report], [1, 0, None])
-        self.assertEqual([e["operand"] for e in report], [8, 24, 40])

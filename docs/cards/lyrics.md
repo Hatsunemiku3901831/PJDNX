@@ -7,7 +7,7 @@
 - **新增歌词** MODS 两个追加包已按用户授权单独记录 6 个缺失的歌词编号，使用透明零宽占位。旧 14 包的未决项不适用此例外。[逐曲记录](../../PROJECT/catalog/BUILD_EDAN.md#两个追加包)
 
 - **真实输入检查** 14 个 Eden 曲包的 182 个包内 PV 已逐包、逐活动谱面核对内联与外置歌词。131 曲满足内联 JP 字段静态条件，45 曲需复核，6 曲在已解析谱面没有非零歌词事件，这些都不等于可播放。[LYRIC_SOURCES](../../PROJECT/lyrics/history/LYRIC_SOURCES.md)
-- **真实输入检查** 缺日文键的六首 1208、1212、1222、1220、1298、1215 已逐事件定位缺号，仍在[待处理清单](../../profiles/0100F3100DA46000/held-songs.tsv)。144 首组合里有 20 首另带同号外置行，当前沿用 JP 内嵌日文路径，两源身份与已引用差异记在[逐曲对照](../../private/probe/source-parity.json)。[LYRIC_GAPS](../../PROJECT/lyrics/history/LYRIC_GAPS.md) · [LYRIC_SOURCES](../../PROJECT/lyrics/history/LYRIC_SOURCES.md)
+- **真实输入检查** 缺日文键的六首 1208、1212、1222、1220、1298、1215 已逐事件定位缺号，仍在`git show 63077bc:profiles/0100F3100DA46000/held-songs.tsv`。144 首组合里有 20 首另带同号外置行，当前沿用 JP 内嵌日文路径，两源身份与已引用差异记在[逐曲对照](../../private/probe/source-parity.json)。[LYRIC_GAPS](../../PROJECT/lyrics/history/LYRIC_GAPS.md) · [LYRIC_SOURCES](../../PROJECT/lyrics/history/LYRIC_SOURCES.md)
 - **改写与接入** OBS 17 的 7 个事件门以 main 的 SHA-256、build ID 和每处的原指令为依据，地址写在每版的 `hooks.tsv`，下面列的是 1.0.8 的。整合版 22 个观察点已装入 Mac 运行宿主并链接到 iOS。原版和双曲保留原路径。[接入](../../PROJECT/scores/MAC_SESSION.md)
 - **局部测试** [features/long-lyrics/native](../../features/long-lyrics/native) 的 C 适配器用自制夹具覆盖 75/76/255/256 字节、跨界多字节 UTF-8、非法编码、清空、对象隔离、32 对象满载和不完整复制，`-Wall -Wextra -Werror` 与 ASan/UBSan 通过。[LYRIC_RUNTIME](../../PROJECT/lyrics/history/LYRIC_RUNTIME.md)
 - **真实输入检查** 用真实歌词和谱面做模拟回放。文本拷贝模型逐字节回放 555 条原始发现，其中 439 条超过 75 字节，最长 138 字节。七门回放 14 首、33 张谱共 1747 个 LYRIC 事件，含 75 个长行和 157 个 0 号清空。最终组合 332 张谱共 20,089 次日文路径歌词事件，224 次长行，最长 122 字节，3,141 次清空，见 [product.json](../../private/lyric-runtime/product.json)。注册器是模拟的，指针都是测试程序内存，不按刻度等待。[LYRIC_RUNTIME](../../PROJECT/lyrics/history/LYRIC_RUNTIME.md)
@@ -58,16 +58,16 @@
 - [ ] `rom/lyrics.txt` 的实际装载及其与 `mod_pv_db.txt` 的优先级未知，20 首同号外置歌词是否采用待定。（M6）
 - [ ] PV1114 引用 150–153，超出 149，需要高编号处理，仍在待处理清单。（M6）
 - [ ] Mac 打包用的单曲提取器尚不支持 Edit 1171 的 `edit` 和 1521 的 `disp2d.set_name`，设备端导入已经收这两个字段。（M6）
-- [ ] 在 Mac 上重跑 [run.sh](../../tests/lyric_runtime/run.sh) 和依赖原始曲包的来源、缺键扫描，需先让 `PJD_MODS` 指向真实 Steam 原件。（M2）
+- [ ] 在 Mac 上重跑 `git show 63077bc:tests/lyric_runtime/run.sh` 和依赖原始曲包的来源、缺键扫描，需先让 `PJD_MODS` 指向真实 Steam 原件。（M2）
 
 ## 归属
 
 | 类别 | 路径 |
 | --- | --- |
 | 构建与扩展 | [long-lyrics](../../features/long-lyrics) |
-| 代码 | [lyrics.py](../../pjdios/lyrics.py) · [lyric_hooks.py](../../pjdios/lyric_hooks.py) |
+| 代码 | [lyric_hooks.py](../../pjdios/lyric_hooks.py) |
 | 原生 | [lyrics/](../../features/long-lyrics/native) |
-| 测试 | [test_lyrics.py](../../tests/test_lyrics.py) · [test_lyric_hooks.py](../../tests/test_lyric_hooks.py) · [lyric_runtime/](../../tests/lyric_runtime) |
+| 测试 | [test_lyric_hooks.py](../../tests/test_lyric_hooks.py) |
 | 证据 | [private/lyrics](../../private/lyrics) · [private/lyric-sources](../../private/lyric-sources) · [private/lyric-gaps](../../private/lyric-gaps) · [private/lyric-hooks](../../private/lyric-hooks) · [private/lyric-runtime](../../private/lyric-runtime) |
 
 ## 专题导读

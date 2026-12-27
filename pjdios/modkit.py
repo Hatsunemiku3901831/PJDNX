@@ -1,11 +1,8 @@
 """调用本机的 PJDModKit 命令行程序。"""
 
-from contextlib import contextmanager
 import json
 import os
-from pathlib import Path
 import subprocess
-from tempfile import TemporaryDirectory
 
 from .common import PACKAGE, ROOT, canonical
 
@@ -18,9 +15,3 @@ def call(op, request=None):
     if process.returncode:
         raise ValueError(process.stderr.decode().removesuffix("\n"))
     return json.loads(process.stdout)
-
-
-@contextmanager
-def scratch():
-    with TemporaryDirectory() as folder:
-        yield Path(folder)

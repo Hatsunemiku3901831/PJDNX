@@ -2,7 +2,7 @@
 
 import unittest
 
-from pjdios import features, fixed
+from pjdios import common, features
 from pjdios.common import hook_rows
 from pjdios import ios
 
@@ -10,16 +10,9 @@ from pjdios import ios
 class FunctionalMods(unittest.TestCase):
     def test_ensemble_presentation_and_controls(self):
         header = ios.build_header()
-        self.assertIn(fixed.fingerprint(features.MODS), header)
-        frame = dict(version="1.4.7", vsync=True, framerate=120)
-        self.assertEqual(features.presentation(frame), dict(DM_PRESENT_HZ=120, DM_PRESENT_LINK=2,
-                         DM_PRESENT_INTERVAL="display", DM_PRESENT_FIFO=1, DM_FPS_TARGET=0, DM_FRAMEGEN=0))
+        self.assertIn(common.fingerprint(features.MODS), header)
         for key, value in features.PRESENTATION.items():
             self.assertIn(f'#define PJD_{key} "{value}"', header)
-        self.assertEqual(features.presentation(dict(frame, framerate=60))["DM_PRESENT_LINK"], 1)
-        for key, value in (("vsync", False), ("framerate", 0), ("framerate", 144)):
-            with self.assertRaises(ValueError):
-                features.presentation(frame | {key: value})
 
 
 class NativeFrameClock(unittest.TestCase):

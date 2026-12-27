@@ -66,7 +66,6 @@
 
 | 类别 | 路径 |
 | --- | --- |
-| 代码 | [voice_selection.py](../../pjdios/voice_selection.py) · [core_audio.py](../../pjdios/core_audio.py) |
 | 配置 | [core-voices.tsv](../../profiles/0100F3100DA46000/core-voices.tsv) |
 | 证据 | [private/voices](../../private/voices) · [private/echo-alignment](../../private/echo-alignment) |
 

@@ -3,20 +3,11 @@
 import re
 from collections import defaultdict
 
-from . import modkit
-from .features import HOOKS
 from .common import DLC, INDEX, INDEX_HASH, LOCK, VERSION, source, digest, read, require
-from .songs.catalog import DATABASE
 
-RULE = HOOKS["chartAccess"]
+DATABASE = "rom_switch/rom/pv_db.txt"
 FIELD = re.compile(r"pv_(\d+)\.difficulty\.extreme\.(length|\d+\.(?:edition|version|script_file_name))=(.*)")
 DLC_DB = re.compile(r"dlc/([^/]+)/romfs/rom_switch_dlc/[^/]+/rom/[^/]+_pv_db\.txt")
-
-
-def extra_masks(rows):
-    # pjdmod answers with sorted keys; verify_linked reads the masks in row order.
-    masks = modkit.call("chart-access-extra-masks", dict(rows=rows))["masks"]
-    return {row["key"]: masks[row["key"]] for row in rows}
 
 
 def native_masks():
@@ -68,13 +59,3 @@ def _editions(path):
 
 def coverage(masks):
     return tuple(sum(bool(m & bit) for m in masks.values()) for bit in (1, 2))
-
-
-def verify_linked(mod, executable):
-    """Read both tables back from the release binary before publishing the IPA."""
-    require(read(mod / "rules/active.json")["chartAccess"] == RULE, "wrong EX policy")
-    native = native_masks()
-    extra = extra_masks(read(mod / "catalog/songs.json"))
-    require(bytes(native.get(i, 0) for i in range(max(native) + 1)) in executable and
-            bytes(extra.values()) in executable, "linked EX tables differ from the official or EDAN charts")
-    return dict(rule=RULE, native=coverage(native), extra=coverage(extra))

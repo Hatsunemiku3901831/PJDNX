@@ -39,20 +39,6 @@ class ImportTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "symlink"):
             inputs.identify(exe, rom, [a, b, c], self.locks)
 
-    def test_bad_piece_keeps_last_import(self):
-        from pjdios import common
-
-        private = self.root / "private"
-        target = private / "jp108"
-        target.mkdir(parents=True)
-        (target / "inputs.json").write_text("previous")
-        atlas = self.root / "wrong.bin"
-        atlas.write_bytes(b"fixture")
-        with patch.object(inputs, "JP", target), patch.object(common, "PRIVATE", private):
-            with self.assertRaisesRegex(ValueError, "wrong.bin"):
-                inputs.import_inputs(*self.folders[:2], self.folders[2:], atlas, self.root)
-        self.assertEqual((target / "inputs.json").read_text(), "previous")
-
     def test_virtual_paths(self):
         from pjdios import common
 

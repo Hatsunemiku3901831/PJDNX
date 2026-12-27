@@ -1,7 +1,6 @@
 """Workspace invariants shared by the offline and Apple stages."""
 
 from functools import cache
-import gzip
 import hashlib
 import json
 import os
@@ -16,11 +15,8 @@ ROOT = Path(__file__).resolve().parent.parent
 PRIVATE = ROOT / "private"
 MACOS = sys.platform == "darwin"
 INPUTS = PRIVATE / "inputs"
-# Historical probes alone still accept the old tree.
-NS = INPUTS / "NSPJDRE"
 NX = ROOT / "native/runtime"
 MAC_PIN = "703b16ba735652f06755226043f0536a67afbe63"
-PIN = "77c6b875b1cc80837d0b0037dfac2903ef96f58a"  # Historical Windows reports only.
 TITLE = "0100F3100DA46000"
 PACKAGES = {"v524288": "1.0.8", "v589824": "1.0.9"}
 PACKAGE = os.environ.get("PJD_PACKAGE", "v589824")
@@ -38,8 +34,6 @@ PROFILE = ROOT / "profiles" / TITLE  # 两版共用
 GAME = ROOT / "profiles" / PACKAGE / TITLE  # 这一版的
 MODULES = ("main", "subsdk0", "subsdk1", "subsdk2", "sdk")
 ROLES = ("rtld", *MODULES)
-DEFAULT_MODS = INPUTS / "mods"
-STEAM = Path(os.environ.get("PJD_MODS", DEFAULT_MODS)).resolve()
 
 
 def require(condition, error):
@@ -52,10 +46,8 @@ def digest(path):
         return hashlib.file_digest(handle, "sha256").hexdigest()
 
 
-def farc_gzip(raw):
-    # The Eden manifest pins the Windows gzip OS byte. Python 3.12 inherits it from zlib.
-    data = gzip.compress(raw, compresslevel=9, mtime=0)
-    return data[:9] + b"\x0a" + data[10:]
+def fingerprint(data):
+    return hashlib.sha256(canonical(data)).hexdigest()
 
 
 def canonical(obj):

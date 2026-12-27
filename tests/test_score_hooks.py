@@ -1,7 +1,7 @@
 import struct
 import unittest
 
-from pjdios.score_hooks import GATE, direct_calls, sites, verify_words
+from pjdios.score_hooks import direct_calls, sites, verify_words
 
 
 class HookTests(unittest.TestCase):
@@ -13,7 +13,7 @@ class HookTests(unittest.TestCase):
         plan = sites()
         self.assertEqual(len({row[0] for row in plan}), 15)
         self.assertEqual([oid >> 8 for _, oid, _, _ in plan], list(range(1, 16)))
-        self.assertEqual({oid & 255 for _, oid, _, _ in plan}, {GATE})
+        self.assertEqual({oid & 255 for _, oid, _, _ in plan}, {18})
 
     def test_no_unverified_image(self):
         with self.assertRaisesRegex(ValueError, "main"):

@@ -11,9 +11,8 @@ from pathlib import Path
 from . import apple, common, embed, features, ios_pad, mac_session, metal
 from .common import (
     GAME, LANGUAGE, LOCK, MAC_PIN, MODULES, PACKAGE, ROOT, TITLE, VERSION,
-    digest, inventory, read, require, runtime_id, save, stage, tool_env,
+    digest, fingerprint, inventory, read, require, runtime_id, save, stage, tool_env,
 )
-from .fixed import fingerprint
 from .mac_inputs import export_nx
 
 DIVA = LOCK["app"]

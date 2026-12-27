@@ -93,9 +93,6 @@
 | --- | --- |
 | 构建与扩展 | [wide-sprites](../../features/wide-sprites) · [zh-hans](../../features/zh-hans) · [edit-motion-stop](../../features/edit-motion-stop) · [motion-step](../../features/motion-step) · [dlc-patch](../../features/dlc-patch) |
 | 原生字体 | [features/zh-hans/native](../../features/zh-hans/native) |
-| 代码 | [cn_art.py](../../pjdios/cn_art.py) · [cn_font.py](../../pjdios/cn_font.py) · [media.py](../../pjdios/media.py) · [cover.py](../../pjdios/cover.py) · [backdrop.py](../../pjdios/backdrop.py) · [scene_probe.py](../../pjdios/scene_probe.py) · [scene_export.py](../../pjdios/scene_export.py) · [xpack.py](../../pjdios/xpack.py) |
-| 测试 | [test_media.py](../../tests/test_media.py) · [test_scene_probe.py](../../tests/test_scene_probe.py) · [test_scene_export.py](../../tests/test_scene_export.py) · [test_xpack.py](../../tests/test_xpack.py) |
-| 配置 | [backdrop.tsv](../../profiles/0100F3100DA46000/backdrop.tsv) · [eden-x.tsv](../../profiles/0100F3100DA46000/eden-x.tsv) |
 | 证据 | [private/media](../../private/media) · [private/cover](../../private/cover) · [private/art-variants](../../private/art-variants) · [private/scenes](../../private/scenes) · [private/edit-review](../../private/edit-review) |
 
 ## 专题导读

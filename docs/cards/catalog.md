@@ -97,11 +97,11 @@
 | 类别 | 路径 |
 | --- | --- |
 | 构建与扩展 | [song-id](../../features/song-id) |
-| 功能与预设 | [features.py](../../pjdios/features.py) · [features.json](../../profiles/0100F3100DA46000/features.json) · [eden_preset.py](../../pjdios/eden_preset.py) · [eden144.tsv](../../profiles/0100F3100DA46000/eden144.tsv) · [eden.tsv](../../profiles/0100F3100DA46000/eden.tsv) · [test_features.py](../../tests/test_features.py) |
-| 代码 | [edan_mods.py](../../pjdios/edan_mods.py) · [device.py](../../pjdios/device.py) · [song_import.py](../../pjdios/song_import.py) · [import_fields.py](../../pjdios/import_fields.py) · [mac_product.py](../../pjdios/mac_product.py) · [eden.py](../../pjdios/eden.py) · [eligibility.py](../../pjdios/eligibility.py) · [fixed.py](../../pjdios/fixed.py) · [adaptations.py](../../pjdios/adaptations.py) · [reviewed.py](../../pjdios/reviewed.py) · [songs/](../../pjdios/songs) · [modkit.py](../../pjdios/modkit.py) · [modkit/](../../native/modkit) |
-| 测试 | [test_eden.py](../../tests/test_eden.py) · [test_eligibility.py](../../tests/test_eligibility.py) · [test_fixed.py](../../tests/test_fixed.py) · [test_parity.py](../../tests/test_parity.py) · [test_windows_integration.py](../../tests/test_windows_integration.py) · [test_modkit.py](../../tests/test_modkit.py) |
-| 配置 | [rules.json](../../profiles/0100F3100DA46000/rules.json) · [reviewed.tsv](../../profiles/0100F3100DA46000/reviewed.tsv) · [held-songs.tsv](../../profiles/0100F3100DA46000/held-songs.tsv) |
-| 工具 | [build_edan.py](../../tools/build_edan.py) · [compare_content.py](../../tools/compare_content.py) · [dump_tables.py](../../tools/dump_tables.py) |
+| 功能与预设 | [features.py](../../pjdios/features.py) · [features.json](../../profiles/0100F3100DA46000/features.json) · [eden.tsv](../../profiles/0100F3100DA46000/eden.tsv) · [test_features.py](../../tests/test_features.py) |
+| 代码 | [modkit.py](../../pjdios/modkit.py) · [modkit/](../../native/modkit) |
+| 测试 | [test_modkit.py](../../tests/test_modkit.py) |
+| 配置 | [rules.json](../../profiles/0100F3100DA46000/rules.json) |
+| 工具 | [dump_tables.py](../../tools/dump_tables.py) |
 | 证据 | [Mac 计数](../../private/mac/counts) · [简中固定组合](../../private/mac/products) · [private/MOD](../../private/MOD) · [private/products](../../private/products) · [private/eden](../../private/eden) · [private/eligibility](../../private/eligibility) · [private/core](../../private/core) · [private/core-review](../../private/core-review) · [private/adapted](../../private/adapted) · [private/songs](../../private/songs) · [private/probe](../../private/probe) · [private/windows-report](../../private/windows-report) |
 
 ## 专题导读

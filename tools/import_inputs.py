@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""从只读的 JP 明文、这一版的全部 DLC 和三份自备件生成本机定位文件与索引。"""
+"""从只读的 JP 明文、这一版的全部 DLC生成本机定位文件与索引。"""
 import argparse
 import sys
 from pathlib import Path
@@ -10,7 +10,7 @@ from pjdios.inputs import import_inputs
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    for key in ("romfs", "exefs", "atlas", "control"):
+    for key in ("romfs", "exefs"):
         parser.add_argument("--" + key, required=True, type=Path)
     parser.add_argument("--dlc", required=True, type=Path, nargs="+")
     import_inputs(**vars(parser.parse_args()))

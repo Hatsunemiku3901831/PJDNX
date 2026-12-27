@@ -21,7 +21,7 @@
 - 规则：输出经临时目录整体发布，失败时保留上一份 result。报告记录输入、工具和输出的 SHA-256，以及转换器提示和反射信息。[SHADERS](../../PROJECT/graphics/history/SHADERS.md)
 - 规则：离线转译通过不能代替 Apple 编译签名或真实渲染的验收，各级分别验收。[A1](../../PROJECT/IOS_A1_INTEGRATION.md)
 - 静态观察：按 NXNative 77c6b875 的 dmsh_build.py 单程序 Maxwell 布局核对包、索引、阶段、键、SPH、c1 和 early_fragment_tests。dmsh_xlate 与 Ryujinx 1.3.2 子集（MIT）在副本中以 PublishAot=false 编译，使用 debug、reduced 和默认查询。原始 MSL 交给同一上游的 dmsh_reflect 读取绑定与驱动段。[SHADERS](../../PROJECT/graphics/history/SHADERS.md)
-- 静态观察：SPIRV-Tools v2022.4（`12f5c853`，Apache-2.0）的 spirv-val 逐文件使用默认通用环境，未指定 Vulkan 平台。SPIRV-Cross `41c2648c`（Apache-2.0，部分头 MIT）取 NXNative 内含的六份 C++ 源码编译，由自制入口 [cross.cpp](../../tools/shader_probe/cross.cpp) 以 MSL 3.2、argument buffers、native texture buffers 和 pad fragment output 调用。[SHADERS](../../PROJECT/graphics/history/SHADERS.md)
+- 静态观察：SPIRV-Tools v2022.4（`12f5c853`，Apache-2.0）的 spirv-val 逐文件使用默认通用环境，未指定 Vulkan 平台。SPIRV-Cross `41c2648c`（Apache-2.0，部分头 MIT）取 NXNative 内含的六份 C++ 源码编译，由自制入口 `git show 63077bc:tools/shader_probe/cross.cpp` 以 MSL 3.2、argument buffers、native texture buffers 和 pad fragment output 调用。[SHADERS](../../PROJECT/graphics/history/SHADERS.md)
 - 规则：上游源树许可保留，翻译工具不复制到整合包。[SHADERS](../../PROJECT/graphics/history/SHADERS.md)
 - 静态观察：提前深度测试属性按控制位逐个匹配。首次复跑遇到带该属性的入口后改为此法，完整复跑成功。[SHADERS](../../PROJECT/graphics/history/SHADERS.md)
 
@@ -48,9 +48,8 @@
 
 | 类别 | 路径 |
 | --- | --- |
-| 代码 | [metal.py](../../pjdios/metal.py) · [shader_probe.py](../../pjdios/shader_probe.py) |
-| 测试 | [test_metal.py](../../tests/test_metal.py) · [test_shader_probe.py](../../tests/test_shader_probe.py) |
-| 工具 | [shader_probe/](../../tools/shader_probe) |
+| 代码 | [metal.py](../../pjdios/metal.py) |
+| 测试 | [test_metal.py](../../tests/test_metal.py) |
 | 证据 | [private/mac/graphics](../../private/mac/graphics) · [private/shader-probe](../../private/shader-probe) · [private/shader-review](../../private/shader-review) |
 
 ## 专题导读

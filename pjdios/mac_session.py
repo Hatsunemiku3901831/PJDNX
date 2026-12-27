@@ -22,10 +22,6 @@ def rewrite(variant, *, expansion=None):
     return ARM / "baseline"
 
 
-def ensemble_sites(bits=12):
-    return features.REGISTRIES[bits].arm(score_hooks.load_main())[0]
-
-
 def check_rewrite(arm, variant):
     combined = variant == "ensemble"
     report = read(arm / "report.json")

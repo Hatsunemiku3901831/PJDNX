@@ -6,7 +6,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from pjdios import chart_access, cn_art, cn_font, cover, embed, mac_product, mac_run, mac_session
+from pjdios import embed, mac_run, mac_session
 from pjdios.common import MAC_PIN, MODULES, digest, save
 
 
@@ -66,44 +66,6 @@ class MacRunTests(unittest.TestCase):
         save(arm / "report.json", report)
         with self.assertRaisesRegex(ValueError, "observers"):
             mac_session.check_rewrite(arm, "baseline")
-
-    def test_apple_payload_is_derived_from_fixed_rules(self):
-        source = {"files": {str(cn_art.JP / name): {"bytes": 4, "sha256": "test"}
-                            for name in (cn_art.DB, cn_art.TMB)}}
-        active = dict(mode="standard", judgment="unchanged", autoplay=False, scoreHook=False,
-                      requires=[mac_product.LONG_LYRIC], offlineTestOnly=True)
-        with patch.object(cn_font, "files", return_value={str(cn_font.FONTMAP): b"new"}):
-            rules, apple = mac_product.localized("ensemble", source, active)
-            control, _ = mac_product.localized("selected", source, active)
-        self.assertEqual(len(source["files"]), 2)
-        self.assertEqual(len(apple["files"]), 6 + len(cover.SPRITES["copies"]))
-        self.assertEqual(rules["language"], "zh-Hans")
-        self.assertEqual(rules["scoreHook"], "jp108-records-v1")
-        self.assertEqual(rules["lyricHook"], mac_product.LONG_LYRIC)
-        self.assertEqual(rules["chartAccess"], "jp108-expatch-2.2-all-volatile-v1")
-        self.assertNotIn("chartAccess", control)
-        self.assertIs(control["scoreHook"], False)
-        self.assertIs(active["scoreHook"], False)
-        for change in (dict(mode="practice"), dict(autoplay=True), dict(judgment="changed"),
-                       dict(scoreHook=True), dict(requires=[]), dict(offlineTestOnly=False)):
-            with self.subTest(change=change), self.assertRaises(ValueError):
-                mac_product.localized("ensemble", source, dict(active, **change))
-
-    def test_all_real_ex_editions_without_hard_prerequisite(self):
-        def row(key, *charts):
-            return dict(key=key, charts={i: dict(difficulty=d, edition=e)
-                                         for i, (d, e) in enumerate(charts)})
-        ex = ("extreme", 0)
-        extra = ("extreme", 1)
-        records = [row("single", ex), row("both", extra, ex),
-                   row("ordinary", ("hard", 0), ex, extra), row("new", extra),
-                   row("easy", ("easy", 0))]
-        masks = chart_access.extra_masks(records)
-        self.assertEqual(masks, {"single": 1, "both": 3, "ordinary": 3, "new": 2, "easy": 0})
-        self.assertEqual(chart_access.coverage(masks), (3, 3))
-        for charts in ([], [ex, ex], [ex, ("extreme", 2)]):
-            with self.subTest(charts=charts), self.assertRaisesRegex(ValueError, "unknown-song"):
-                chart_access.extra_masks([row("unknown-song", *charts)])
 
     def test_measured_apple_sections(self):
         # Synthetic Mach-O load commands, one 16 KiB page per guest section.

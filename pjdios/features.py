@@ -6,7 +6,6 @@ import inspect
 import re
 from pathlib import Path
 
-from . import modkit
 from .common import PROFILE, ROOT, TITLE, VERSION, canonical, read, require
 
 INTERFACES = {"cuts", "observers", "host_sources", "content", "check"}
@@ -192,26 +191,8 @@ FRAME = MODS["High Frame Rate"]
 PRESENTATION = DEFAULT.env
 
 
-def presentation(frame):
-    spec = AVAILABLE["high-frame-rate"]
-    require(frame.get("version") == spec["version"], "unexpected frame adapter")
-    values = {k: v for k, v in frame.items() if k != "version"}
-    parameters(spec, values)
-    return environment(spec, values)
-
-
-# The v1 selection digest is persisted in existing song locks. Keep its logical
-# source names independent of the new on-disk paths.
 CORE = ["eden/eden.c", "eden/eden.h", "eden/fixed.h", "eden/host.h"]
 CONFIG = dict(format="pjdios-features/1", target=dict(title=TITLE, version=VERSION), play=PLAY,
               hooks=HOOKS, scoreLayout="jp-108-11f4", reservedSlots=AVAILABLE["song-id"]["reservedSlots"],
               sources=["extension/extension.c", "extension/extension.h", "lyrics/lyrics.c",
                        "lyrics/lyrics.h", "lyrics/observer.c", "lyrics/observer.h", *CORE])
-
-
-def dependency(name):
-    modkit.call("features-dependency", dict(name=name, enabled=sorted(MODS)))
-
-
-def dll_message(names, package):
-    return modkit.call("features-dll-message", dict(names=names, package=package))["message"]

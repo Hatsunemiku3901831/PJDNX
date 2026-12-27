@@ -61,9 +61,9 @@
 | 类别 | 路径 |
 | --- | --- |
 | 构建与扩展 | [song-limit](../../features/song-limit) · [chart-unlock](../../features/chart-unlock) |
-| 代码 | [mac_session.py](../../pjdios/mac_session.py) · [chart_access.py](../../pjdios/chart_access.py) · [mac_records.py](../../pjdios/mac_records.py) · [score_hooks.py](../../pjdios/score_hooks.py) · [score_backup.py](../../pjdios/score_backup.py) · [binding.py](../../pjdios/binding.py) |
+| 代码 | [mac_session.py](../../pjdios/mac_session.py) · [chart_access.py](../../pjdios/chart_access.py) · [score_hooks.py](../../pjdios/score_hooks.py) · [score_backup.py](../../pjdios/score_backup.py) · [binding.py](../../pjdios/binding.py) |
 | 原生 | [scores/](../../features/song-limit/scores) · [extension/](../../features/song-limit/native) · [eden/](../../native/eden) |
-| 测试 | [test_mac_records.py](../../tests/test_mac_records.py) · [test_score_hooks.py](../../tests/test_score_hooks.py) · [test_score_backup.py](../../tests/test_score_backup.py) · [scores/](../../tests/scores) · [extension/](../../tests/extension) · [score_catalog/](../../tests/score_catalog) · [upgrade/](../../tests/upgrade) · [binding/](../../tests/binding) |
+| 测试 | [test_score_hooks.py](../../tests/test_score_hooks.py) · [test_score_backup.py](../../tests/test_score_backup.py) · [scores/](../../tests/scores) · [extension/](../../tests/extension) · [upgrade/](../../tests/upgrade) |
 | 证据 | [private/scores](../../private/scores) · [private/extension](../../private/extension) · [private/score-catalog](../../private/score-catalog) · [private/score-backup](../../private/score-backup) · [private/upgrade](../../private/upgrade) · [private/binding](../../private/binding) · [private/save-backups](../../private/save-backups) |
 
 ## 专题导读

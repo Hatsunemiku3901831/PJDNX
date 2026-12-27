@@ -3,8 +3,24 @@
 import hashlib
 from concurrent.futures import ThreadPoolExecutor
 
-from .common import (DLC, GAME, INDEX, INDEX_HASH, JP, LOCATOR, LOCK, PACKAGE, TITLE, VERSION,
-                     canonical, check_plain, digest, inventory, require, save, stage)
+from .common import (
+    DLC,
+    GAME,
+    INDEX,
+    INDEX_HASH,
+    JP,
+    LOCATOR,
+    LOCK,
+    PACKAGE,
+    TITLE,
+    VERSION,
+    canonical,
+    digest,
+    inventory,
+    require,
+    save,
+    stage,
+)
 
 
 def scan(root, pool):
@@ -61,18 +77,8 @@ def builds():
     return dict((part.split("=") for part in row.split("\t")[3:]), rtld=LOCK["rtld"])
 
 
-def import_inputs(exefs, romfs, dlc, atlas, control):
-    from . import apple, cover
-
-    check_plain(control)
-    pieces = [(atlas, "spr_sel_pvtmb.bin", cover.TMB_SHA)]
-    pieces.extend((control / name, *spec) for name, spec in apple.CONTROLS.items())
+def import_inputs(exefs, romfs, dlc):
     with stage(JP) as out:
-        for path, name, expected in pieces:
-            check_plain(path)
-            data = path.read_bytes()
-            require(hashlib.sha256(data).hexdigest() == expected, f"自备件摘要不符 {path}")
-            (out / name).write_bytes(data)
         roots, raw = rebuild(exefs, romfs, dlc)
         save(out / LOCATOR.name, roots)
         (out / INDEX.name).write_bytes(raw)
@@ -80,7 +86,7 @@ def import_inputs(exefs, romfs, dlc, atlas, control):
 
 
 def restore_index(mounts):
-    """A locator plus the three small assets suffices on a fresh checkout."""
+    """A locator suffices on a fresh checkout."""
     if not INDEX.exists():
         roots, raw = rebuild(mounts["code/updated/exefs"], mounts["game/romfs"],
                              [mounts[f"dlc/{key}/romfs"] for key in DLC])
