@@ -6,6 +6,7 @@
 
 > PJDIOS is a personal, offline iOS port of the Japanese Nintendo Switch release of *Hatsune Miku: Project DIVA MEGA39's* (v1.0.9 with up to 27 DLC by default, or v1.0.8 with up to 20 DLC), built on the NXNative runtime. This repository holds build tools, host adapters and configuration only. No game files, keys or songs are included here or in the app. You import your own game, DLC and song packs on the device. Documentation is in Chinese.
 
+**下载最新版** [歌姬计划M（1.0.9）](https://github.com/Hatsunemiku3901831/PJDNX/releases/latest/download/PJDIOS-1.0.9.ipa) · [歌姬计划（1.0.8）](https://github.com/Hatsunemiku3901831/PJDNX/releases/latest/download/PJDIOS-1.0.8.ipa) · [发布说明](https://github.com/Hatsunemiku3901831/PJDNX/releases/latest)。IPA 没有签名，要自己重签才能装。
 
 ## 功能
 
