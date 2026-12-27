@@ -84,14 +84,6 @@ final class ArchiveTests {
         #expect(try Data(contentsOf: out.appendingPathComponent(name)) == Data("sample\n".utf8))
     }
 
-    @Test func rootConfig() throws {
-        let mods = root.appendingPathComponent("mods")
-        try seven.writeFile(mods.appendingPathComponent("Sample.7Z"))
-        let entries = try discoverInbox(mods, scratch: root)
-        #expect(try entries.map { try $0["label"].text } == ["Sample.7Z"])
-        #expect(try entries.first?["pv"].integer == 12345)
-    }
-
     @Test func rar4Files() throws {
         let out = try unpack(rar4)
         let names = try inventory(out.path)

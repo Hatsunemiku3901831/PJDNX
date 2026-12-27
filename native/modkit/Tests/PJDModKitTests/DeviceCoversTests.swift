@@ -56,7 +56,7 @@ struct DeviceCoversTests {
         let rows = [SpriteRow(42, "SPR_TEST_1_A", 1 << 16)]
         let db = try SpriteDB(SpriteDB(groups, rows).serialized())
         let base = spriteData((0..<4).map { ("MERGE_D5COMP_\($0)", tex) }, (0..<258).map { ("old\($0)", rect) })
-        let out = try appendArt(db, base, [(7, 900, made.cover, made.thumbs)], jpShape, wide: false)
+        let out = try appendArt(db, base, [(7, 900, made.cover, made.thumbs)])
         let atlas = try #require(out.first { $0.0.hasSuffix("spr_sel_pvtmb.farc") }).1
         let (w, h, image) = try Artwork(atlas).decode("900")
         #expect(w == 128 && h == 64)

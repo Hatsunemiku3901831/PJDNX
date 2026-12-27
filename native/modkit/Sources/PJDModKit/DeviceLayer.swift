@@ -1,11 +1,5 @@
 import Foundation
 
-extension DeviceBase {
-    package func compose(_ root: URL, mod: URL, out: URL, choices: [JSON], bindings: JSON, labels: [String:String]) throws -> String {
-        try DeviceCatalog(self, mod: mod).compose(root, out: out, choices: choices, bindings: bindings, labels: labels)
-    }
-}
-
 // A whole import uses the same signed catalog for every trial.
 struct DeviceCatalog {
     let inputs: MergeInputs
@@ -20,7 +14,7 @@ struct DeviceCatalog {
 extension DeviceCatalog {
     init(_ base: DeviceBase, mod: URL) throws {
         let inputs = base.inputs, data = try Data(contentsOf: mod.appendingPathComponent("manifest.json"))
-        let parent = try Product(parent: nil, rom: inputs.rom, assets: [:],
+        let parent = try Product(rom: inputs.rom,
                                  doc: JSON.parse(data, name: "manifest.json"),
                                  rules: packRules["RULES"].merging(["offlineTestOnly": .bool(true)]), songs: [])
         let paths = try JSON.read(base.files.appendingPathComponent("romfs.json").path).strings
@@ -51,7 +45,7 @@ extension DeviceCatalog {
             let name = "romfs/" + path
             return (layer.original[Data(name.utf8)] == nil ? out : mod).appendingPathComponent(name)
         }
-        var patch = try inputs.mergedTables(merged, additions, wide: true)
+        var patch = try inputs.mergedTables(merged, additions)
         if let lyrics { patch.merge(lyrics.charts) { _, chart in chart } }
         if let core, !voices.isEmpty {
             patch[databasePath] = try core.addVoices(to: patch[databasePath]!)
@@ -60,8 +54,7 @@ extension DeviceCatalog {
         try layer.write(patch, media: additions.media, romfs: romfs)
         let plan = try font.plan(out, catalog: merged.songs, chartURL: chart, lenient: true, later: lyrics?.slots ?? [])
         try layer.localize(self, product: merged, choices: sorted, font: plan, voices: voices.map(\.file))
-        _ = try checkExtension(out.appendingPathComponent("romfs"), slots: additions.identities.map(\.slot),
-                               wide: true, fromJP: true)
+        _ = try checkExtension(out.appendingPathComponent("romfs"), slots: additions.identities.map(\.slot))
         missing(plan.missing)
         try layer.tables(additions.identities, rows: merged.songs, font: plan)
         return try layer.finish()
@@ -106,8 +99,7 @@ struct DeviceLayer {
         let source = try product.doc.merging(["files": merged, "packs": .array(product.doc["packs"].items + choices)])
         let files = try font.files()
         let overlay = try localized("ensemble", source: source, active: product.rules, parent: sha256(source.stored), font: files)
-        _ = try base.sprites.apply(out, rom: inputs.rom, jp: inputs.jp, sprites: inputs.sprites,
-                                   wide: true, fromJP: true) { archive in
+        _ = try base.sprites.apply(out, rom: inputs.rom, jp: inputs.jp, sprites: inputs.sprites) { archive in
             let path = "romfs/" + switchRoot + "2d/" + archive
             return !romfs.contains(Data(("rom_switch_cn/rom/2d/" + archive).utf8)) && merged.get(path) != nil
         }

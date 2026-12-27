@@ -1,17 +1,10 @@
 import Foundation
 
 let packRules = try! tables["fixed"]
-let reviewed = try! tables["review"]
 let capabilities = try! packRules["CAPABILITIES"].strings
 let longLyric = try! packRules["LONG_LYRIC"].text
 let jpTarget = try! packRules["TARGET"]
 let packTarget = try! packRules["PACK_TARGET"]
-let policy = try! reviewed["POLICY"].fields
-let byPack = try! reviewed["BY_PACK"].fields
-let controlsByHash = try! reviewed["CONTROLS"].fields
-let geometryRevisions = Set(try! reviewed["REVISIONS"].strings)
-private let xRevisions = Set(try! reviewed["X_REVISIONS"].strings)
-private let xReview = Set(try! reviewed["X_REVIEW"].strings)
 private let mismatch = try! packRules["MISMATCH"].text
 let allowedFiles = Dictionary(uniqueKeysWithValues: try! packRules["ALLOWED"].pairs.map { role, spec in
     (role, try (suffix: spec.items[0].text, limit: spec.items[1].integer))
@@ -34,10 +27,8 @@ func needsLongLyrics(_ fields: SongFields) -> Bool {
 }
 
 package func analyzeCharts(_ entries: Properties, files: [String: URL], name: String, longLyrics: Bool = false,
-                           geometry: Bool = false, controls: Bool = false, relaxed: Bool = false) throws -> JSON {
+                           relaxed: Bool = false) throws -> JSON {
     let pack = String(name.prefix { $0 != "/" })
-    let xCover = try !relaxed && byPack[pack] == reviewed["X_COVER"].text
-    let rewind = try !relaxed && policy[pack] == reviewed["REWIND"].text
     var lyrics = Set<Int>()
     for (key, text) in entries where key.hasPrefix("lyric.") {
         guard let match = key.wholeMatch(of: #/lyric\.([0-9]{3})/#) else {
@@ -57,16 +48,10 @@ package func analyzeCharts(_ entries: Properties, files: [String: URL], name: St
         let data = try Data(contentsOf: path)
         let source = "\(name)/\(ref)"
         let info = relaxed || pack.hasPrefix("mods-") ? try inspectImport(data, declared, source: source)
-            : try inspectDSC(data, declared, source: source, movieOnly: true, reviewedTime: rewind ? timePins : [])
+            : try inspectDSC(data, declared, source: source, movieOnly: true)
         let revision = sha256(data)
-        if xCover { try require(xRevisions.contains(revision), "\(name): X chart not in the reviewed output set") }
-        if controls { try require(controlsByHash[revision] != nil, "\(name): unreviewed control revision") }
-        if geometry { try require(geometryRevisions.contains(revision), "\(name): unknown geometry revision") }
         let accepted = info.review.allSatisfy { notice in
             notice.hasSuffix(": " + mismatch) || info.approved.contains(notice) ||
-                (geometry && notice.hasSuffix(": " + geometryNotice)) ||
-                (controls && notice.hasSuffix(": " + controlsByHash[revision]!)) ||
-                (xCover && xReview.contains(notice.components(separatedBy: ": ").last!)) ||
                 (relaxed && relaxedNotices.contains(notice.components(separatedBy: ": ").last!))
         }
         try require(accepted, "\(name) \(ref): \(JSON.strings(info.review).pythonString)")

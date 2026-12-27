@@ -32,7 +32,7 @@ private final class SpriteFixture {
         for (i, kind) in ["BG","JK","LOGO"].enumerated() {
             rows.append(SpriteRow(i+2, "SPR_SEL_PV900_SONG_\(kind)900", (3916 << 16) | i))
         }
-        try SpriteDB(groups, rows).serialized().writeFile(source.appendingPathComponent("spr_db.bin"))
+        try SpriteDB(groups, rows).wideSerialized().writeFile(source.appendingPathComponent("spr_db.bin"))
         try farcPack("spr_sel_pvtmb.bin", extra).writeFile(source.appendingPathComponent("spr_sel_pvtmb.farc"))
         try Data("cover".utf8).writeFile(source.appendingPathComponent("spr_sel_pv900.farc"))
     }
@@ -40,8 +40,7 @@ private final class SpriteFixture {
     deinit { try? FileManager.default.removeItem(at: root) }
 
     func apply() throws -> Set<String> {
-        try Set(sprites.apply(mod, rom: rom, jp: root, sprites: rom.appendingPathComponent(spritePath),
-                              wide: false, fromJP: true))
+        try Set(sprites.apply(mod, rom: rom, jp: root, sprites: rom.appendingPathComponent(spritePath)))
     }
 }
 
@@ -85,8 +84,8 @@ struct ChineseArtTests {
     @Test func wrongThumbnailIndex() throws {
         let f = try SpriteFixture()
         let file = f.source.appendingPathComponent("spr_db.bin")
-        var db = try SpriteDB(Data(contentsOf: file))
-        db.rows[1] = SpriteRow(1,"SPR_SEL_PVTMB_900",3915 << 16)
+        var db = try SpriteDB(Data(contentsOf: file), wide: true)
+        db.rows[1] = SpriteRow(1,"SPR_SEL_PVTMB_900",3915 << 15)
         try db.serialized().write(to: file)
         try expectRejection("thumbnail reference") { _ = try f.apply() }
     }

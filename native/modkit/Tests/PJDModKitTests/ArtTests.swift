@@ -95,8 +95,6 @@ struct ArtTests {
     }
 
     @Test func groupWidthBoundary() throws {
-        #expect(!wideSprites(22))
-        #expect(wideSprites(23))
         let rows = [SpriteRow(1,"last",textureFlag | (4095 << 16) | 8)]
         #expect(try wideRows(rows)[0].info == (textureFlag | (4095 << 15) | 8))
         let groups = (0..<4097).map { SpriteGroup($0+1,"SPR_TEST_\($0)","s\($0).bin",$0) }
@@ -140,21 +138,14 @@ struct ArtTests {
         let source = spriteData([("TEX",texture(132,68,9,Data(count:132*68)))],
                                 [("123",rectangle(0,2,2,128,64,132,68))])
         let item: CoverInput = (123,900,try farcPack("spr_sel_pv123.bin",fake),try farcPack("spr_sel_pvtmb.bin",source))
-        let out = try Dictionary(uniqueKeysWithValues: appendArt(db,base,[item],jpShape,wide:false))
-        let result = try SpriteDB(out["rom_switch/rom/2d/spr_db.bin"]!)
+        let out = try Dictionary(uniqueKeysWithValues: appendArt(db,base,[item]))
+        let result = try SpriteDB(out["rom_switch/rom/2d/spr_db.bin"]!, wide: true)
         #expect(result.groups.starts(with: groups))
-        #expect(result.rows.starts(with: rows))
+        #expect(try result.rows.starts(with: wideRows(rows)))
         #expect(result.rows[result.rows.count-3].name == "SPR_SEL_PV900_SONG_LOGO900")
         #expect(result.rows.last?.name == "SPR_SEL_PVTMB_900")
         #expect(try farcUnpack(out["rom_switch/rom/2d/spr_sel_pv900.farc"]!).1 == fake)
-        #expect(throws: ModKitError.self) { try appendArt(db,base,[item,item],jpShape,wide:false) }
-    }
-
-    @Test func readerWidthDependsOnActualBase() {
-        for (jp,last) in [(true,170),(false,22)] {
-            #expect(!wideSprites(last,fromJP:jp))
-            #expect(wideSprites(last+1,fromJP:jp))
-        }
+        #expect(throws: ModKitError.self) { try appendArt(db,base,[item,item]) }
     }
 
     @Test func bc3SheetBlockPosition() throws {

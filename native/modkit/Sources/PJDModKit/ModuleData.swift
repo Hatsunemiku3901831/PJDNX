@@ -69,39 +69,3 @@ package func propertyRows(_ entries: Properties, _ group: String, _ field: Strin
     }
     return result
 }
-
-package func propertyRecord(_ entries: Properties, _ group: String, _ index: Int) -> Properties {
-    let prefix = "\(group).\(index)."
-    return entries.compactMap { key, value in
-        key.utf8.starts(with: prefix.utf8) ? (String(decoding: key.utf8.dropFirst(prefix.utf8.count), as: UTF8.self), value) : nil
-    }
-}
-
-package func costumeData(_ entries: Properties, _ id: Int) throws -> [JSON] {
-    let indices = propertyRows(entries, "item", "no")
-    var sets = [JSON]()
-    func number(_ s: String?) throws -> Int {
-        guard let s, let n = Int(s) else { throw ModKitError("invalid COS \(id) item number") }
-        return n
-    }
-    for (index, field) in propertyRows(entries, "cos", "id") {
-        if try number(field) != id { continue }
-        let cos = propertyRecord(entries, "cos", index)
-        func item(_ key: String) throws -> Int {
-            try number(cos.first { $0.0.utf8.elementsEqual(key.utf8) }?.1)
-        }
-        let length = try item("item.length")
-        let numbers = try (0..<max(0,length)).map { try item("item.\($0)") }
-        var items = [JSON]()
-        for n in numbers {
-            let matches = try indices.filter { try number($0.1) == n }
-            try require(matches.count == 1, "COS \(id): missing or ambiguous item \(n)")
-            let i = matches[0].0
-            let fields = propertyRecord(entries, "item", i)
-            items.append(["index": .int(i), "number": .int(n), "fields": .object(fields.map { ($0.0,.string($0.1)) })])
-        }
-        sets.append(["index": .int(index), "items": .array(items)])
-    }
-    try require(sets.count < 2, "ambiguous COS \(id)")
-    return sets
-}

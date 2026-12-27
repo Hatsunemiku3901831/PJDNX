@@ -2,7 +2,6 @@ import Foundation
 
 let maxSourcePV = try! featureMods["SongIDPatch"]["maxSourcePV"].integer
 private let reservedSlots = Set(try! featureConfig["reservedSlots"].items.map { try $0.integer })
-let edenPacks = try! baseTables["EDEN"].items
 
 func folders(_ root: URL) throws -> [URL] {
     try checkPlain(root.path)
@@ -41,42 +40,6 @@ func inspectFolder(_ folder: URL, declaration: JSON? = nil) throws -> [JSON] {
     return try [["pid": .string(pid), "pv": pv, "song": .fields(song), "lock": .string(fingerprint(docs))]]
 }
 
-package func discoverPackages(_ entries: [(String,URL)]) throws -> [JSON] {
-    var pending = [JSON](), previous = [String:String]()
-    for (title, root) in entries {
-        let packages = try folders(root)
-        if packages.isEmpty {
-            let dlls = FileManager.default.enumerator(atPath: root.path)!.compactMap { entry -> String? in
-                let name = (entry as! NSString).lastPathComponent
-                return name.lowercased().hasSuffix(".dll") ? name : nil
-            }
-            if !dlls.isEmpty { throw try ModKitError(dllMessage(dlls, title)) }
-            throw ModKitError("\(title) 中找不到 config.toml 或 pack.json")
-        }
-        for folder in packages {
-            let label = title + folder.path.dropFirst(root.path.count)
-            let songs: [JSON]
-            do {
-                songs = try inspectFolder(folder)
-                try require(!songs.isEmpty, "歌曲包没有可导入的歌曲")
-            } catch {
-                let reason = (error as? ModKitError)?.message ?? error.localizedDescription
-                throw ModKitError("\(label) 无法读取歌曲包，\(reason)")
-            }
-            for song in songs {
-                let pv = try song["pv"], id = try song["pid"].text
-                guard case .int(let n) = pv, n > 0 && n <= maxSourcePV else {
-                    throw ModKitError("\(label) 封面编号无效 PV\(pv.pythonString)")
-                }
-                if let first = previous[id] { throw ModKitError("同一歌曲重复放入 \(first) 与 \(label)，PV\(n)") }
-                previous[id] = label
-                pending.append(try song.merging(["label": .string(String(label)), "folder": .string(folder.path)]))
-            }
-        }
-    }
-    return pending
-}
-
 package func convertReady(_ folder: URL, pid: String, root: URL, slot: Int, lock: String) throws -> JSON {
     let target = root.appendingPathComponent("ready/songs/" + pid)
     try FileManager.default.createDirectory(at: target, withIntermediateDirectories: true)
@@ -97,39 +60,6 @@ package func convertReady(_ folder: URL, pid: String, root: URL, slot: Int, lock
         }
     }
     return ["id": .string(pid), "slot": .int(slot), "lock": .string(lock)]
-}
-
-package func songPlan(_ pending: [(String,JSON)], previous: [JSON], preset: String, occupied: Set<Int>, artSpace: Int)
-    throws -> (plan: JSON, notices: [String]) {
-    let fromJP = preset == "jp"
-    var used = occupied, space = artSpace
-    if !fromJP {
-        let taken = Set(try edenPacks.map { try $0["id"].text })
-        let conflicts = pending.map(\.0).filter(taken.contains).sorted { $0.utf8.lexicographicallyPrecedes($1.utf8) }
-        try require(conflicts.isEmpty, "与 Eden 预设曲包身份冲突：\(JSON.strings(conflicts).pythonString)")
-        used.formUnion(try edenPacks.map { try $0["slot"].integer })
-        space = wideCapacity - edenSets
-    }
-    var bindings = [(String,JSON)](), songs = [String:JSON]()
-    for (id, item) in pending {
-        let label = try item["label"].text, pv = try item["pv"].integer
-        let fields = try item["song"].pairs.map { ($0.0, try $0.1.text) }
-        let refs = try costumeBindings(fields, source: "\(label) PV\(pv)")
-        if refs.truth { bindings.append((id, refs)) }
-        songs[id] = ["id": .string(id), "original": .int(pv), "source": .string(label)]
-    }
-    let previews = fromJP && !bindings.isEmpty ? previewGroups.count : 0
-    let bits = wideSprites(songs.count + previews, fromJP: fromJP) ? 13 : 12
-    let (rows, capacity, notices) = try allocate(songs, previous: previous, occupied: used, artSpace: space - previews)
-    var plan: JSON = [
-        "format": .string("pjdios-mods-plan/3"), "preset": .string(preset),
-        "parent": .string(fromJP ? baseHash : edenManifest), "capacity": .int(capacity), "spriteSetBits": .int(bits),
-        "songs": .array(rows), "moduleBindings": .object(bindings), "functionMods": featureMods,
-    ]
-    if songs.isEmpty && fromJP {
-        plan = try plan.merging(["customSongs": .int(0), "previousSongs": .array(previous)])
-    }
-    return (plan, notices)
 }
 
 func allocate(_ songs: [String:JSON], previous: [JSON], occupied: Set<Int>, artSpace: Int)

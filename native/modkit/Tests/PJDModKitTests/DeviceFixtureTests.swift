@@ -30,7 +30,7 @@ final class DeviceFixture {
                              mounts: ["romfs"], manifest: manifest,
                              costumes: ["MIK": .array([.int(1)]), "LUK": .array([.int(1)])])
         let base = try DeviceBase(folder), inputs = base.inputs
-        let product = try Product(parent: nil, rom: inputs.rom, assets: [:],
+        let product = try Product(rom: inputs.rom,
                                   doc: JSON.read(mod.appendingPathComponent("manifest.json").path),
                                   rules: packRules["RULES"].merging(["offlineTestOnly": .bool(true)]), songs: [])
         let romfs = try inventory(inputs.rom.path)

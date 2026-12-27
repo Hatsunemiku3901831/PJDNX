@@ -22,42 +22,6 @@ private func bytes(_ s: String) -> Data { Data(s.utf8) }
 private let original = bytes("# comment\r\npv_005.new_key=A\npv_005.new_key=B")
 private let rows = bytes("# synthetic\npv_list.0.id=8\npv_list.0.unknown=A\npv_list.0.unknown=B\n")
 
-private final class Fixture {
-    let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-    var rom: URL { root.appendingPathComponent("romfs") }
-    var dlc: URL { root.appendingPathComponent("dlc") }
-    let one: Data
-    let two: Data
-    let refs: [String: String]
-
-    init(large: Bool = false) throws {
-        (one, refs) = try extractSong(bytes(song), 111, 10)
-        two = try extractSong(bytes(song), 111, 11).0
-        try FileManager.default.createDirectory(at: dlc, withIntermediateDirectories: true)
-        let list = large ? bytes("pv_list.0.id=10\n") : rows
-        for (name, data) in [
-            (databasePath, large ? bytes(base) : original),
-            (fieldPath, bytes(large ? "pv_010.field.length=0\n" : "pv_006.unknown=1")),
-            (listPath, try packList(list + bytes("pv_list.data_list.length=1\n"))),
-        ] {
-            let path = rom.appendingPathComponent(name)
-            try FileManager.default.createDirectory(at: path.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try data.write(to: path)
-        }
-        if !large {
-            try bytes("pv_007.bpm=130\n").write(to: dlc.appendingPathComponent("sample_pv_db.txt"))
-            let stream: [Int32] = [0x14050921, 1,0,25,67,1,68,1,58,1200,6,1,120000,86000,-360,220000,500,-2,1,100000,32,0]
-            try stream.withUnsafeBytes { try Data($0).write(to: rom.appendingPathComponent("pv_009_easy.dsc")) }
-        }
-    }
-
-    deinit { try? FileManager.default.removeItem(at: root) }
-
-    func merge(_ db: [Data], _ fields: [Data] = [], list: Bool = false) throws -> [String: Data] {
-        try mergeCatalog(rom, [dlc], display: dlc.path, db: db, fields: fields, includeList: list)
-    }
-}
-
 struct CatalogTests {
     @Test func skipsBadPVRowsAndUsesLastValue() throws {
         let data = bytes("pv_005.song_name=A\npv_005.bpm\npv_5.bpm=120\npv_009.song_name=")
@@ -72,45 +36,14 @@ struct CatalogTests {
         #expect(error?.message == "sample:2: malformed PV record")
     }
 
-    @Test func mergeAndLosslessPrefix() throws {
-        let f = try Fixture()
-        #expect(try reservedIDs(f.rom, [f.dlc], display: f.dlc.path) == Set(5..<10))
-        #expect(f.one.range(of: bytes("pv_010.song_name=Demo pv_111=A")) != nil)
-        #expect(f.refs["rom/movie/pv_111.usm"] == "rom/movie/pv_010.mp4")
-        let out = try f.merge([f.one, f.two], [bytes("pv_010.field.length=0")], list: true)
-        #expect(out[databasePath] == original + bytes("\r\n") + f.one + bytes("\r\n") + f.two)
-        #expect(out[fieldPath] == bytes("pv_006.unknown=1\npv_010.field.length=0"))
-        let raw = try unpackList(out[listPath]!)
-        #expect(raw.starts(with: rows))
-        #expect(try listIDs(raw) == [8, 10, 11])
-        #expect(raw.range(of: bytes("pv_list.2.easy.0.edition=0\n")) != nil)
-        #expect(try Data(contentsOf: f.rom.appendingPathComponent(databasePath)) == original)
-        #expect(try Set(f.merge([f.one]).keys) == [databasePath])
-    }
-
-    @Test func rejectReservedDuplicateAndFieldConflicts() throws {
-        let f = try Fixture()
-        for parts in [[try extractSong(bytes(song), 111, 7).0], [f.one, f.one], [bytes(song)]] {
-            #expect(throws: ModKitError.self) { try f.merge(parts) }
-        }
-        for field in ["pv_010.field.01.stage=FOO", "pv_011.field.length=0"] {
-            #expect(throws: ModKitError.self) { try f.merge([f.one], [bytes(field)]) }
-        }
-        #expect(try Data(contentsOf: f.rom.appendingPathComponent(databasePath)) == original)
-    }
-
     @Test func lowPVInsertAndUnorderedInput() throws {
-        let f = try Fixture()
+        let one = try extractSong(bytes(song), 111, 10).0
+        let two = try extractSong(bytes(song), 111, 11).0
         let low = try extractSong(bytes(song), 111, 4).0
         let fragment = Data(low.lines().reversed().joined(separator: [10])) + Data([10])
-        let result = try f.merge([f.two, fragment, f.one])[databasePath]!
+        let result = try extendPV(original, [two, fragment, one])
         #expect(result.range(of: low + bytes("\npv_005.new_key=A\npv_005.new_key=B")) != nil)
-        #expect(result.suffix(f.one.count + f.two.count + 2) == f.one + bytes("\r\n") + f.two)
-        let invalid = try extractSong(bytes(song), 111, 1000).0
-        do {
-            _ = try f.merge([invalid])
-            Issue.record("accepted PV1000")
-        } catch let error as ModKitError { #expect(error.message.contains("enumeration")) }
+        #expect(result.suffix(one.count + two.count + 2) == one + bytes("\r\n") + two)
     }
 
     @Test func strictExtraction() throws {
@@ -127,8 +60,7 @@ struct CatalogTests {
     }
 
     @Test func rejectCorruptLegacyMember() throws {
-        let f = try Fixture()
-        let good = try Data(contentsOf: f.rom.appendingPathComponent(listPath))
+        let good = try packList(rows + bytes("pv_list.data_list.length=1\n"))
         for bad in [good.dropLast(), good + bytes("x"), bytes("FARC") + good.dropFirst(4), good.dropLast() + Data([255])] {
             #expect(throws: ModKitError.self) { try unpackList(bad) }
         }
@@ -171,14 +103,15 @@ struct CatalogTests {
     }
 
     @Test func moreThan300ListRecords() throws {
-        let f = try Fixture(large: true)
         let extra = 330..<680
         let db = try extra.map { try extractSong(bytes(base), 10, $0).0 }
-        let out = try f.merge(db, list: true)
-        #expect(try out == f.merge(db.reversed(), list: true))
-        #expect(try listIDs(unpackList(out[listPath]!)) == Set(extra).union([10]))
-        #expect(try parsePV(out[databasePath]!, "merged").songs.count == 351)
-        #expect(try Data(contentsOf: f.rom.appendingPathComponent(databasePath)) == bytes(base))
+        let merged = try extendPV(bytes(base), db)
+        #expect(try merged == extendPV(bytes(base), db.reversed()))
+        var songs = try parsePV(merged, "merged").songs
+        #expect(songs.count == 351)
+        songs[10] = nil
+        let list = try packList(bytes("pv_list.0.id=10\npv_list.data_list.length=1\n"))
+        #expect(try listIDs(unpackList(appendList(list, songs))) == Set(extra).union([10]))
     }
 
     @Test func edenArchiveHeadersMatchTheLockedPreset() throws {
@@ -216,8 +149,9 @@ struct CatalogTests {
 
 extension CatalogTests {
     @Test func longSourceNumbers() throws {
-        let f = try Fixture(large: true)
-        let mods = f.root.appendingPathComponent("mods")
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let mods = root.appendingPathComponent("mods")
         let ids = [12345, 12345678]
         let tex = texture(4, 4, 2, Data.words(Array(repeating: 0xff0000ff, count: 16)))
         let rect = rectangle(0, 0, 0, 4, 4, 4, 4)
@@ -236,26 +170,25 @@ extension CatalogTests {
                                     [(String(pv),rectangle(0,2,2,128,64,132,68))])
             try farcPack("spr_sel_pvtmb.bin", thumbs).writeFile(dir.appendingPathComponent("rom/2d/spr_sel_pvtmb.farc"))
         }
-        let inbox = try discoverInbox(mods, scratch: f.root)
-        #expect(try inbox.map { try $0["pv"].integer } == ids)
+        let inbox = try folders(mods)
+        #expect(try inbox.flatMap { try inspectFolder($0).map { try $0["pv"].integer } } == ids)
         var loaded = [LoadedPack]()
-        for (i, entry) in inbox.enumerated() {
-            let folder = try URL(fileURLWithPath: entry["folder"].text)
+        for (i, folder) in inbox.enumerated() {
             let item = try #require(discoverSongs(folder).first)
-            let job = try SongConversion(item, slot: .int(983+i), root: f.root, bindings: [:])
-            let choice = try job.convert(media: f.root.appendingPathComponent("media"),
-                                         movies: f.root.appendingPathComponent("movies"),
-                                         out: f.root.appendingPathComponent("ready/songs/\(item.pid)"))
-            loaded.append(try loadPack(f.root, choice: choice))
+            let job = try SongConversion(item, slot: .int(983+i), root: root, bindings: [:])
+            let choice = try job.convert(media: root.appendingPathComponent("media"),
+                                         movies: root.appendingPathComponent("movies"),
+                                         out: root.appendingPathComponent("ready/songs/\(item.pid)"))
+            loaded.append(try loadPack(root, choice: choice))
         }
-        let catalog = try f.merge(loaded.map(\.part), list: true)
-        let songs = try parsePV(catalog[databasePath]!, "merged").songs
+        let catalog = try extendPV(bytes(base), loaded.map(\.part))
+        let songs = try parsePV(catalog, "merged").songs
         var groups = (0..<3916).map { SpriteGroup($0+1, "SPR_TEST_\($0)", "s\($0).bin", $0) }
         groups[3915] = SpriteGroup(3916, "SPR_SEL_PVTMB", "spr_sel_pvtmb.bin", 3915)
         let db = SpriteDB(groups, [SpriteRow(42, "SPR_TEST_1_A", 1 << 16)])
         let atlas = spriteData((0..<4).map { ("MERGE_D5COMP_\($0)",tex) }, (0..<258).map { ("old\($0)",rect) })
-        let files = try Dictionary(uniqueKeysWithValues: appendArt(db, atlas, loaded.map(\.art), jpShape, wide: false))
-        let sprites = try SpriteDB(files["rom_switch/rom/2d/spr_db.bin"]!)
+        let files = try Dictionary(uniqueKeysWithValues: appendArt(db, atlas, loaded.map(\.art)))
+        let sprites = try SpriteDB(files["rom_switch/rom/2d/spr_db.bin"]!, wide: true)
         for (i, source) in ids.enumerated() {
             let slot = 983+i
             #expect(songs[slot]?["difficulty.easy.0.script_file_name"] == "rom/script/pv_\(slot)_easy.dsc")

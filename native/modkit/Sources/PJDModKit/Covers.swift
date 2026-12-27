@@ -2,7 +2,6 @@ import Foundation
 
 package typealias CoverInput = (source: Int, target: Int, archive: Data, thumbnail: Data)
 private let sharedGroup = try! tables["thumbnail_group"].integer
-private let edenEntries = try! tables["eden_entries"].integer
 private let artRoot = "rom_switch/rom/2d/"
 private let spriteFile = artRoot + "spr_db.bin"
 private let album = artRoot + "spr_sel_pvtmb.farc"
@@ -33,41 +32,19 @@ package func jpAtlas(_ jp: URL) throws -> Data {
     try Data(contentsOf: jp.appendingPathComponent("spr_sel_pvtmb.bin"))
 }
 
-package func mergeArt(_ sprites: URL, _ art: [CoverInput], jp: URL, wide: Bool = false,
-                      spriteDB: Data? = nil) throws -> [(String, Data)] {
+package func mergeArt(_ sprites: URL, _ art: [CoverInput], jp: URL) throws -> [(String, Data)] {
     let raw = try Data(contentsOf: sprites)
     let thumb = try jpAtlas(jp)
-    return try appendArt(SpriteDB(spriteDB ?? raw), thumb, art, jpShape, wide: wide)
+    return try appendArt(SpriteDB(raw), thumb, art)
 }
 
-package func artLimits(_ rom: URL, fromJP: Bool = false) throws -> (Set<Int>, Int) {
-    let db = try SpriteDB(Data(contentsOf: rom.appendingPathComponent(spriteFile)))
-    try require(db.groups.count == (fromJP ? jpSets : edenSets), "基础精灵组数有变化")
-    var reserved = Set<Int>()
-    for (names,prefix) in [(db.groups.map(\.name),"SPR_SEL_PV"),(db.rows.map(\.name),"SPR_SEL_PVTMB_")] {
-        for name in names where name.hasPrefix(prefix) {
-            if let number = Data(name.utf8.dropFirst(prefix.utf8.count)).decimal { reserved.insert(number) }
-        }
-    }
-    return (reserved, wideCapacity - db.groups.count)
-}
-
-package func extendArt(_ rom: URL, _ art: [CoverInput], wide: Bool) throws -> [(String, Data)] {
-    let db = try SpriteDB(Data(contentsOf: rom.appendingPathComponent(spriteFile)))
-    try require(db.groups.count == edenSets && db.rows.count == edenEntries, "spr_db.bin 与 EDAN 144 首衣装母版布局不符")
-    let (member, thumb) = try farcUnpack(Data(contentsOf: rom.appendingPathComponent(album)))
-    try require(member == "spr_sel_pvtmb.bin", "EDAN 母版小图成员名不符：\(member)")
-    return try appendArt(db, thumb, art, edenShape, wide: wide)
-}
-
-package func checkExtension(_ rom: URL, slots: [Int], wide: Bool, fromJP: Bool = false, previews: Int = 0) throws -> JSON {
-    let db = try SpriteDB(Data(contentsOf: rom.appendingPathComponent(spriteFile)), wide: wide)
+package func checkExtension(_ rom: URL, slots: [Int]) throws -> JSON {
+    let db = try SpriteDB(Data(contentsOf: rom.appendingPathComponent(spriteFile)), wide: true)
     let atlas = try Atlas(farcUnpack(Data(contentsOf: rom.appendingPathComponent(album))).1)
-    let shape = fromJP ? jpShape : edenShape
-    let pages = shape[0], oldCount = shape[1], base = fromJP ? jpSets+previews : edenSets
+    let pages = jpShape[0], oldCount = jpShape[1], base = jpSets
     try require(db.groups.count == base + slots.count && (slots.isEmpty ? atlas.nt == pages : atlas.nt > pages)
                 && atlas.sprites.dropFirst(oldCount).elementsEqual(slots.map(label)), "扩展封面组、曲号或缩略图页数不符")
-    let shift = wide ? 15 : 16
+    let shift = 15
     let refs = Dictionary(uniqueKeysWithValues: db.rows.map { ($0.name,$0.info) })
     try require(Set(refs.values).count == db.rows.count, "扩展表内存在重叠索引")
     for page in pages..<atlas.nt {
@@ -89,12 +66,12 @@ package func checkExtension(_ rom: URL, slots: [Int], wide: Bool, fromJP: Bool =
             "pages": .int(atlas.nt), "thumbnails": .int(atlas.ns)]
 }
 
-func appendArt(_ base: SpriteDB, _ thumb: Data, _ art: [CoverInput], _ shape: [Int], wide: Bool) throws -> [(String, Data)] {
-    let shift = wide ? 15 : 16, capacity = wide ? wideCapacity : setCapacity
+func appendArt(_ base: SpriteDB, _ thumb: Data, _ art: [CoverInput]) throws -> [(String, Data)] {
+    let shift = 15, capacity = wideCapacity
     let available = capacity - base.groups.count
     try require(!art.isEmpty, "未指定新增封面")
     try require(art.count <= available, "spr_db.bin 的组索引最多容纳 \(capacity) 组，已用 \(base.groups.count) 组，还可新增 \(available) 首，本批需要 \(art.count) 首")
-    let oldRows = wide ? try wideRows(base.rows) : base.rows
+    let oldRows = try wideRows(base.rows)
     var db = SpriteDB(base.groups, oldRows)
     try require(db.groups.count > sharedGroup && db.groups[sharedGroup].name == "SPR_SEL_PVTMB", "shared atlas index differs")
     var groupID = db.groups.map(\.id).max()! + 1
@@ -133,7 +110,7 @@ func appendArt(_ base: SpriteDB, _ thumb: Data, _ art: [CoverInput], _ shape: [I
         output.append((artRoot+"spr_sel_pv\(code).farc", try farcPack(filename, payload)))
     }
     let original = try Atlas(thumb)
-    let atlas = try original.adding(thumbs, sources: shared, shape: shape)
+    let atlas = try original.adding(thumbs, sources: shared, shape: jpShape)
     let count = try atlas.word(8)
     for page in original.nt..<count {
         add("SPRTEX_SEL_PVTMB_MERGE_D5COMP_\(page)", textureFlag | sharedGroup << shift | page)
@@ -141,8 +118,8 @@ func appendArt(_ base: SpriteDB, _ thumb: Data, _ art: [CoverInput], _ shape: [I
     for (i, entry) in thumbs.enumerated() { add("SPR_SEL_PVTMB_\(label(entry.1))", sharedGroup << shift | (original.ns+i)) }
     output.append((album, try farcPack("spr_sel_pvtmb.bin", atlas)))
     let encoded = try db.serialized()
-    let check = try SpriteDB(encoded, wide: wide)
-    if wide { try require(Set(check.rows.map(\.info)).count == db.rows.count, "扩展精灵和纹理索引重复") }
+    let check = try SpriteDB(encoded, wide: true)
+    try require(Set(check.rows.map(\.info)).count == db.rows.count, "扩展精灵和纹理索引重复")
     try require(check.groups.starts(with: base.groups) && check.rows.starts(with: oldRows), "original records changed")
     try require(check == db, "sprite DB roundtrip differs")
     output.append((spriteFile, encoded))

@@ -6,7 +6,6 @@ private let headers = Set(try! dsc["_HEADERS"].items.map { try $0.integer })
 private let buttons = Set(try! dsc["_BUTTONS"].items.map { try $0.integer })
 private let movieCommands = Set(try! dsc["_MOVIE_COMMANDS"].items.map { try $0.integer })
 let geometryNotice = try! dsc["NOTICE"].text
-let timePins = Set(try! dsc["PINS"].fields.values)
 private let flightNotice = "TARGET_FLYING_TIME outside observed range"
 private let movieNotice = "missing or ambiguous movie playback"
 

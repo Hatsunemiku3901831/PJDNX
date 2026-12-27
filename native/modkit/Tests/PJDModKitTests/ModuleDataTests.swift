@@ -44,18 +44,6 @@ struct ModuleDataTests {
         }
     }
 
-    @Test func lookupFollowsItemNumber() throws {
-        let fields = try properties(Data("cos.6.id=10\ncos.6.item.length=1\ncos.6.item.0=52\nitem.1.no=52\nitem.1.objset.0=face_alias\n".utf8))
-        #expect(try costumeData(fields,11).isEmpty)
-        let row = try costumeData(fields,10)[0]["items"].items[0]
-        let expected: JSON = ["index": .int(1), "number": .int(52), "fields": ["no": .string("52"), "objset.0": .string("face_alias")]]
-        #expect(try row.canonical() == expected.canonical())
-        do {
-            _ = try costumeData(fields + [("item.7.no","52")],10)
-            Issue.record("accepted ambiguous item")
-        } catch let error as ModKitError { #expect(error.message.contains("ambiguous item")) }
-    }
-
     @Test func byteSortedTablesAndArchives() throws {
         let raw = "# prefix\n" + (0..<10).map { "item.\($0).no=\($0)\n" }.joined() + "item.length=10\n"
         func fixture(_ value: String) throws -> Data {

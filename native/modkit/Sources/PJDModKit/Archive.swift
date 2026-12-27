@@ -1,29 +1,6 @@
 import CArchive
 import Foundation
 
-package func discoverInbox(_ mods: URL, scratch: URL) throws -> [JSON] {
-    try require(checkPlain(mods.path), "歌曲输入目录无效：\(mods.path)")
-    let names = try FileManager.default.contentsOfDirectory(atPath: mods.path)
-    var entries = [(String,URL)]()
-    for name in names.sorted(by: { $0.utf8.lexicographicallyPrecedes($1.utf8) }) {
-        if [".DS_Store", ".gitkeep", "__MACOSX"].contains(name) || name.hasPrefix("._") { continue }
-        let entry = mods.appendingPathComponent(name), suffix = entry.pathExtension.lowercased()
-        let directory = try checkPlain(entry.path)
-        if suffix == "dll" { throw try ModKitError(dllMessage([name], name)) }
-        if directory {
-            entries.append((name, entry))
-        } else {
-            try require(["zip", "7z", "rar"].contains(suffix), "\(name) 需要先解压成完整歌曲包目录")
-            let folder = scratch.appendingPathComponent("archives/" + entry.deletingPathExtension().lastPathComponent)
-            try FileManager.default.createDirectory(at: folder.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
-            try readArchive(entry, to: folder, want: { !$0.lowercased().hasSuffix(".usm") })
-            entries.append((name, folder))
-        }
-    }
-    return try discoverPackages(entries)
-}
-
 @discardableResult
 func readArchive(_ file: URL, to root: URL?, want: (String) -> Bool,
                  member: (Int) throws -> Void = { _ in }) throws -> [(name: String, bytes: Int)] {

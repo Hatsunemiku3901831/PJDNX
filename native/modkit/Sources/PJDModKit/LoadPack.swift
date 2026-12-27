@@ -31,16 +31,11 @@ package func loadPack(_ root: URL, choice: JSON, bindings: [String:Int] = [:], c
     let extra = [relaxedDSC, sourceMovie].filter(requestedFeatures.compactMap { try? $0.text }.contains)
     let relaxed = extra.contains(relaxedDSC)
     let fixed = Set(song.keys.filter { $0.hasSuffix(".costume") })
-    let module = try !relaxed && byPack[pid] == reviewed["MODULE"].text
-    try require(module ? !fixed.isEmpty : fixed.isSubset(of: bindings.keys), "\(pid): missing module binding")
+    try require(fixed.isSubset(of: bindings.keys), "\(pid): missing module binding")
     let alts = try alternateFiles(song)
     let wide = needsLongLyrics(song)
-    let marker = try reviewed["GEOMETRY"].text
-    let geometry = requestedFeatures.contains {
-        if case .string(let name) = $0 { return name == marker }
-        return false
-    }
-    let special = try specialRequirements(pack, pid, pv, blobs, wide, geometry, relaxed)
+    let special = wide ? [longLyric] : []
+    try require(pack.get("adaptation") == nil, "unknown source transformation")
     let required = capabilities + (alts.isEmpty ? [] : ["another-song"]) + special + extra
     try require(pack["requires"].canonical() == JSON.strings(required).canonical(), "\(pid): unimplemented capability")
     try require(Set(resources.map { Data($0.0.utf8) }) == Set((Array(refs.keys) + ["db","cover","thumbs"]).map { Data($0.utf8) }),
@@ -53,10 +48,8 @@ package func loadPack(_ root: URL, choice: JSON, bindings: [String:Int] = [:], c
     }
     let alternates = item.get("alternates") ?? [:]
     try require(alternates.canonical() == audioInfo(song,files:blobs).canonical(), "\(pid): alternate fingerprint")
-    let controls = try !relaxed && [reviewed["HEADER"].text,reviewed["MODE"].text].contains(policy[pid] ?? "")
     let ordered = uniqueKeys(parsed.rows).map { ($0,song[$0]!) }
-    let charts = try analyzeCharts(ordered, files: blobs, name: pid, longLyrics: wide, geometry: geometry,
-                                   controls: controls, relaxed: relaxed)
+    let charts = try analyzeCharts(ordered, files: blobs, name: pid, longLyrics: wide, relaxed: relaxed)
     let declared = try item["charts"]
     let plain = try JSON.object(declared.pairs.map { ($0.0, .object(try $0.1.pairs.filter { $0.0 != "source" })) })
     try require(charts.canonical() == plain.canonical() &&
@@ -113,23 +106,4 @@ private func declarations(_ root: URL, _ path: URL, _ pid: String, _ lock: Strin
         try require(declaration.canonical() == expected.canonical(), "\(pid): bad file \(name)")
     }
     return (pack,item,Dictionary(uniqueKeysWithValues:files),resources)
-}
-
-private func specialRequirements(_ pack: JSON, _ pid: String, _ pv: Int, _ blobs: [String:URL],
-                                 _ wide: Bool, _ geometry: Bool, _ relaxed: Bool) throws -> [String] {
-    var special = wide ? [longLyric] : []
-    if geometry { special.append(try reviewed["GEOMETRY"].text) }
-    if !relaxed, let value = policy[pid] { special.append(value) }
-    if !relaxed, let method = byPack[pid] {
-        let extra = try pack["adaptation"]
-        try require(extra["method"].text == method && extra["source"].text == pack["sourceSha256"].text &&
-                    extra["pv"].integer == pv && digest(blobs["db"]!.path) == extra["part"].text, "bad adaptation proof")
-        for (key, sha) in try extra["replacement"].pairs {
-            guard let file = blobs[key], try digest(file.path) == sha.text else { throw ModKitError("bad adaptation proof") }
-        }
-        special.append(method)
-    } else {
-        try require(pack.get("adaptation") == nil, "unknown source transformation")
-    }
-    return special
 }

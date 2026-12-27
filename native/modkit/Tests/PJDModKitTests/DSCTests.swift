@@ -66,7 +66,7 @@ struct DSCTests {
 
     @Test func emptyTimeRequiresExactBytes() throws {
         let data = rewind()
-        try rejectsRewind(data, pins: timePins)
+        try rejectsRewind(data, pins: [sha256(rewind([24, 1, -1]))])
         let pins: Set<String> = [sha256(data)]
         try rejectsRewind(data, pins: [])
         let info = try inspectDSC(data, movieOnly: true, reviewedTime: pins)

@@ -13,7 +13,7 @@ struct SharedSprites {
     static let jp = try! SharedSprites(databaseHash: coverTables["DB_SHA"].text, archiveHash: baseTables["ARCHIVE_SHA"].text,
                                       atlasHash: coverTables["TMB_SHA"].text)
 
-    func apply(_ mod: URL, rom: URL, jp: URL, sprites: URL, wide: Bool, fromJP: Bool,
+    func apply(_ mod: URL, rom: URL, jp: URL, sprites: URL,
                archiveAvailable: ((String) -> Bool)? = nil) throws -> [String] {
         let original = rom.appendingPathComponent(cnArt)
         let source = mod.appendingPathComponent("romfs/" + jpArt)
@@ -26,8 +26,8 @@ struct SharedSprites {
             try require(!fm.fileExists(atPath: destination.appendingPathComponent(name).path), "existing CN overlay: \(name)")
         }
         let old = try SpriteDB(Data(contentsOf: sprites))
-        let db = try SpriteDB(Data(contentsOf: source.appendingPathComponent(dbFile)), wide: wide)
-        let rows = wide ? try wideRows(old.rows) : old.rows
+        let db = try SpriteDB(Data(contentsOf: source.appendingPathComponent(dbFile)), wide: true)
+        let rows = try wideRows(old.rows)
         try require(db.groups.starts(with: old.groups) && db.rows.starts(with: rows), "original CN sprite DB changed")
         let added = db.groups.dropFirst(old.groups.count)
         for group in added {
@@ -37,13 +37,13 @@ struct SharedSprites {
                         && (try? file.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true),
                         "shadowed or missing sprite archive: \(archive)")
         }
-        let labels = try thumbnailLabels(source, jp: jp, fromJP: fromJP)
+        let labels = try thumbnailLabels(source, jp: jp)
         try require(added.map(\.name).filter { $0.hasPrefix("SPR_SEL_PV") } == labels.map { "SPR_SEL_PV" + $0 },
                     "cover and thumbnail order differs")
         let refs = Dictionary(uniqueKeysWithValues: db.rows.dropFirst(rows.count).map { ($0.name, $0.info) })
         let group = try tables["thumbnail_group"].integer
         for (i, label) in labels.enumerated() {
-            try require(refs["SPR_SEL_PVTMB_" + label] == (group << (wide ? 15 : 16) | (i + jpShape[1])),
+            try require(refs["SPR_SEL_PVTMB_" + label] == (group << 15 | (i + jpShape[1])),
                         "thumbnail reference differs: \(label)")
         }
         for (name, copy) in spriteCopies {
@@ -55,17 +55,16 @@ struct SharedSprites {
         return spriteCopies.map(\.1)
     }
 
-    private func thumbnailLabels(_ source: URL, jp: URL, fromJP: Bool) throws -> [String] {
+    private func thumbnailLabels(_ source: URL, jp: URL) throws -> [String] {
         let raw = try Data(contentsOf: jp.appendingPathComponent("spr_sel_pvtmb.bin"))
         try require(sha256(raw) == atlasHash, "JP decoded shared atlas hash differs")
         let (name, merged) = try farcUnpack(Data(contentsOf: source.appendingPathComponent(thumbFile)))
         try require(name == "spr_sel_pvtmb.bin", "unexpected thumbnail member")
         let base = try Atlas(raw), atlas = try Atlas(merged)
-        let shape = fromJP ? jpShape : edenShape
-        let extra = max(0, atlas.ns - shape[1])
-        let pages = shape[0] + (extra + tilesPerPage - 1) / tilesPerPage
+        let extra = max(0, atlas.ns - jpShape[1])
+        let pages = jpShape[0] + (extra + tilesPerPage - 1) / tilesPerPage
         try require(pages <= atlas.nt && atlas.nt <= pages + (extra > 0 ? 1 : 0)
-                    && (atlas.ns > jpShape[1] || (fromJP && merged == raw))
+                    && (atlas.ns > jpShape[1] || merged == raw)
                     && atlas.blocks.prefix(jpShape[0]).elementsEqual(base.blocks)
                     && atlas.textures.prefix(jpShape[0]).elementsEqual(base.textures)
                     && atlas.sprites.prefix(jpShape[1]).elementsEqual(base.sprites), "original CN thumbnails changed")
@@ -78,11 +77,6 @@ struct SharedSprites {
 }
 
 extension MergeInputs {
-    @discardableResult
-    package func applySprites(_ mod: URL, wide: Bool, fromJP: Bool) throws -> [String] {
-        try SharedSprites.jp.apply(mod, rom: rom, jp: jp, sprites: sprites, wide: wide, fromJP: fromJP)
-    }
-
     package func chineseFont() throws -> ChineseFont { try ChineseFont(source: font) }
 }
 

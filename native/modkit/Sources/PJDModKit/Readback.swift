@@ -122,7 +122,6 @@ package func scorePolicy(_ active: JSON, deployed: Bool = false) throws -> Strin
 
 package struct SongIdentity: Equatable {
     package let slot: Int, key: String, revision: String
-    package var array: JSON { .array([.int(slot), .string(key), .string(revision)]) }
 
     package init(_ row: JSON) throws {
         key = try row["key"].text
@@ -137,27 +136,4 @@ package struct SongIdentity: Equatable {
         revision = try fingerprint(.array(charts.map { .array([.string($0.0), .int($0.1), .string($0.2)]) }))
         slot = try row["slot"].integer
     }
-}
-
-package func deploymentCatalog(_ mod: URL, manifest: String, original: URL, index: URL, indexHash: String)
-    throws -> (JSON, [SongIdentity], String) {
-    let path = mod.appendingPathComponent("manifest.json").path
-    let doc = try JSON.read(path)
-    try require(digest(path) == manifest, "unexpected deployment manifest")
-    let rules = try JSON.read(mod.appendingPathComponent("rules/active.json").path)
-    let catalog = mod.appendingPathComponent("catalog/songs.json").path
-    let rows = try JSON.read(catalog)
-    try require(doc["files"]["catalog/songs.json"]["sha256"].text == digest(catalog)
-                && doc["rules"].text == fingerprint(rules), "changed catalog or hooks")
-    let songs = try rows.items.map(SongIdentity.init)
-    let slots = Set(songs.map(\.slot))
-    try require((!songs.isEmpty || (doc.get("extension")?.get("base")?.text == "jp" && doc["packs"].items.isEmpty))
-                && slots.count == songs.count && Set(songs.map(\.key)).count == songs.count, "empty or duplicate song registration")
-    try require(digest(index.path) == indexHash && digest(original.path) == JSON.read(index.path)["files"].items.first {
-        try $0["path"].text == "game/romfs/" + listPath
-    }?["sha256"].text, "JP selection table changed")
-    let (_, count) = try checkMenu(Data(contentsOf: original), Data(contentsOf: mod.appendingPathComponent("romfs/" + listPath)),
-                                   additions: slots)
-    try require(count == 221, "wrong JP roster")
-    return try (rows, songs, scorePolicy(rules, deployed: true))
 }

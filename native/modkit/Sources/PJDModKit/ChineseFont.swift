@@ -43,14 +43,13 @@ private func selectedText(_ mod: URL, catalog: [JSON]?, chartURL: ((String) -> U
     var slots = [Int:Set<Int>]()
     for song in try catalog ?? JSON.read(mod.appendingPathComponent("catalog/songs.json").path).items {
         let key = try song["key"].text
-        let rewind = try policy[String(key.prefix { $0 != "/" })] == reviewed["REWIND"].text
         var ids = Set<Int>()
         for (name, chart) in try song["charts"].pairs {
             let path = try song["resources"][name].text
             let file = chartURL?(path) ?? rom.appendingPathComponent(path)
             let data = try Data(contentsOf: file), declared = try chart["declared_format"].integer
             let info = key.hasPrefix("mods-") ? try inspectImport(data, declared, source: name)
-                : try inspectDSC(data, declared, source: name, reviewedTime: rewind ? timePins : [])
+                : try inspectDSC(data, declared, source: name)
             ids.formUnion(info.lyrics)
         }
         slots[try song["slot"].integer] = ids
@@ -82,12 +81,6 @@ package struct ChineseFont {
         let archive = try Data(contentsOf: source)
         try require(sha256(archive) == fontHash, "unknown JP \(try! baseTables["VERSION"].text) fontmap")
         try self.init(farcInflate(archive.dropFirst(60), archive.word(archive.count - 4)))
-    }
-
-    package func audit(_ mod: URL, catalog: [JSON]? = nil, chartURL: ((String) -> URL)? = nil) throws -> JSON {
-        let entries = JSON.object(tables.map { (String($0.key), .int($0.value.count)) })
-        let coverage = try selectedText(mod, catalog: catalog, chartURL: chartURL).map { ($0.key, try fontCoverage($0.value, tables: tables)) }
-        return ["fontmap": .string(fontHash), "entries": entries, "coverage": .object(coverage)]
     }
 
     package func plan(_ mod: URL, catalog: [JSON]? = nil, chartURL: ((String) -> URL)? = nil,

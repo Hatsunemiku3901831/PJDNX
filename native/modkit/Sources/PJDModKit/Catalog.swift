@@ -3,7 +3,6 @@ import Foundation
 package typealias SongFields = [String: String]
 
 package let databasePath = try! tables["DATABASE"].text
-package let fieldPath = try! tables["FIELD"].text
 package let listPath = try! tables["LIST"].text
 
 package func pvName(_ id: Int) throws -> String {

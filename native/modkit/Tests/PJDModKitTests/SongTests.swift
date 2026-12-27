@@ -81,18 +81,5 @@ struct SongTests {
                 Issue.record("accepted invalid lyric")
             } catch let error as ModKitError { #expect(error.message.contains("JP lyric")) }
         }
-        let fields = [("difficulty.hard.length","1"), ("difficulty.hard.0.script_file_name","chart.dsc"),
-                      ("difficulty.hard.0.script_format","0x14050921"), ("difficulty.hard.0.edition","0"), ("lyric.007","ok")]
-        let words: [Int32] = [0x14050921,1,0,14,1,4,0,0,25,67,1,68,1,58,1200,1,123456,6,1,240000,90000,
-                              0,300000,500,1,24,7,-1,1,200000,24,-1,-1,32,0]
-        let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        try words.withUnsafeBytes { try Data($0).write(to:file) }
-        defer { try? FileManager.default.removeItem(at: file) }
-        for controls in [true,false] {
-            do {
-                _ = try analyzeCharts(fields,files:["chart.dsc":file],name:"test",geometry:!controls,controls:controls)
-                Issue.record("accepted unknown revision")
-            } catch let error as ModKitError { #expect(error.message.contains("revision")) }
-        }
     }
 }

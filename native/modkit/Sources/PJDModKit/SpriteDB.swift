@@ -5,14 +5,8 @@ let textureFlag = try! coverTables["TEXTURE"].integer
 let setCapacity = try! coverTables["SET_CAPACITY"].integer
 let wideCapacity = try! coverTables["WIDE_CAPACITY"].integer
 let jpSets = try! coverTables["JP_SETS"].integer
-let edenSets = try! coverTables["EDAN_SETS"].integer
 let jpShape = try! coverTables["JP_ATLAS"].items.map { try $0.integer }
-let edenShape = try! coverTables["EDAN_ATLAS"].items.map { try $0.integer }
 let tilesPerPage = try! coverTables["TILES_PER_PAGE"].integer
-
-package func wideSprites(_ count: Int, fromJP: Bool = false) -> Bool {
-    (fromJP ? jpSets : edenSets) + count > setCapacity
-}
 
 func require(_ ok: Bool, _ message: @autoclosure () -> String) throws {
     if !ok { throw ModKitError(message()) }
