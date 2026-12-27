@@ -4,7 +4,7 @@
 
 ## 输入准备
 
-Apple Silicon 上使用 Xcode（含 Swift）、iPhoneOS SDK、Metal Toolchain（最低 32023.920）、XcodeGen 和 Python 3.12；FFmpeg 只在全部回归和内容对照工具里用。本机验证组合为 macOS 26.7.4、Xcode 27.3 (27C47)、SDK 27.3、Metal 32023.928、XcodeGen 2.49.1、FFmpeg 9.0.2 和 Python 3.12.0。[环境安装与入口](../../Harness.md)
+Apple Silicon 上使用 Xcode（含 Swift）、iPhoneOS SDK、Metal Toolchain（最低 32023.920）、XcodeGen 和 Python 3.12；FFmpeg 只有内容对照工具用。本机验证组合为 macOS 26.7.4、Xcode 27.3 (27C47)、SDK 27.3、Metal 32023.928、XcodeGen 2.49.1、FFmpeg 9.0.2 和 Python 3.12.0。[环境安装与入口](../../Harness.md)
 
 使用自己已经解包的 JP 明文，整套 1.0.9（589824）或整套 1.0.8（524288）。不设 `PJD_PACKAGE` 按 1.0.9 导入，导入 1.0.8 时下面的命令前面写 `PJD_PACKAGE=v524288`。以下路径是示例，可分别位于不同目录。
 
@@ -37,12 +37,12 @@ Apple Silicon 上使用 Xcode（含 Swift）、iPhoneOS SDK、Metal Toolchain（
 | control.nacp | `10e57ccd422670976e205d88ea87e032971352136160fb3feec807e041c46b42` |
 | icon_Japanese.dat | `53ed3434cbb351d25af6f584fd1310376a5db6f10997dc582ac9487dbc2b7320` |
 
-导入产物 1.0.9 放 `private/v589824/jp109/`，1.0.8 放 `private/jp108/`，那里不放别的。导入成功会替换这一版的目录，写入三份自备件（图标保存为 `icon.jpg`）、记录绝对路径的 `inputs.json` 和重新生成的 `pjd-content.index.json`。明文移动后重新导入。构建从原始 FArC 在内存读取 mot_db.bin。空 MODS 生成原版加内置功能，自选包规则见 [catalog](catalog.md)。
+导入产物 1.0.9 放 `private/v589824/jp109/`，1.0.8 放 `private/jp108/`，那里不放别的。导入成功会替换这一版的目录，写入三份自备件（图标保存为 `icon.jpg`）、记录绝对路径的 `inputs.json` 和重新生成的 `pjd-content.index.json`。明文移动后重新导入。歌曲包在设备上导入，规则见 [catalog](catalog.md)。
 
 ## 已定结论与规则
 
-- 签名用自己的开发团队，描述文件需包含目标设备。免费的个人团队也行，描述文件 7 天到期，一台设备最多同时装 3 个应用。现行构建不再请求 `increased-memory-limit`。设置 `PJD_TEAM` 及 `PJD_BUNDLE_PREFIX` 或用 `--team` 和 `--bundle-prefix`。默认前缀 1.0.9 是 `local.pjdios.jp109`，1.0.8 是 `local.pjdios.jp108`，jp 自动追加 `.jpmods`，Eden 追加 `.ensemble`，设备版追加 `.diva`。
-- [common.py](../../pjdios/common.py) 解析本机挂载。可用 `PJD_CLANG` 指定编译器。历史研究使用的 `PJD_MODS` 指向原始 Steam 包，日常导入歌曲使用 `MODS/` 或 `--mods`。
+- 签名用自己的开发团队，描述文件需包含目标设备。免费的个人团队也行，描述文件 7 天到期，一台设备最多同时装 3 个应用。现行构建不再请求 `increased-memory-limit`。设置 `PJD_TEAM` 及 `PJD_BUNDLE_PREFIX` 或用 `--team` 和 `--bundle-prefix`。默认前缀 1.0.9 是 `local.pjdios.jp109`，1.0.8 是 `local.pjdios.jp108`，后面自动加 `.diva`。本机没有合用的描述文件时，`sign` 后面加 `--provision`，让 Xcode 去更新。
+- [common.py](../../pjdios/common.py) 解析本机挂载。可用 `PJD_CLANG` 指定编译器。历史研究使用的 `PJD_MODS` 指向原始 Steam 包。
 - 历史研究仍可能需要旧目录和独立报告。例如 `nx verify` 需要 `private/inputs/NSPJDRE/verification.json`，旧 Module 探针读取该树的展开件。它们与 Apple 构建分开验收。
 - [文档检查](../../tools/check_index.py) 在公开克隆中核对入口卡、仓内链接和代码归属。本机另核对 PLAN、交接、A1、全部专题与证据。迁移后的标准库复验、离线核对页和历史工作流见下方本机专题。A1 需求文档自 2026-12-20 起作废，入口卡里指向它的链接只作历史出处。
 
@@ -53,7 +53,7 @@ Apple Silicon 上使用 Xcode（含 Swift）、iPhoneOS SDK、Metal Toolchain（
 - [ ] Ghidra 导出、原始 `verification.json` 和完整元数据目录未随迁。缺失的独立核验不计入验收。
 - [ ] `test_real_inputs` 需原始 Module 对象，本机未启用。（M6）
 - [ ] [Windows 核验记录](../../private/nx/verified.json) 保留 5 个历史 NCA 签名异常；本轮只核对现成明文与既有摘要，来源风险未关闭，归 [host](host.md)。（跨里程碑）
-- [x] 开发签名、Mac 游戏隔离档测试、iPad 安装和实际启动都已验证，最近一次是 2026-12-25 覆盖安装“歌姬计划M”。[Apple](../../PROJECT/host/MAC_IOS.md)（M3）
+- [x] 开发签名、Mac 游戏隔离档测试、iPad 安装和实际启动都已验证，最近一次是 2026-12-27 用小 IPA（109.6）覆盖安装“歌姬计划M”。[Apple](../../PROJECT/host/MAC_IOS.md)（M3）
 
 ## 归属
 

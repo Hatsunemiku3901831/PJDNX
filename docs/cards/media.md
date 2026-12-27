@@ -9,11 +9,11 @@
 - **离线改写** 当前组合新增的 144 首全部使用测试用静态背景：每首用本曲封面的 SONG_JK 生成无声 H.264 MP4，音乐走独立原 OGG。每条视频都核过帧数、PTS、分辨率和完整解码并覆盖 PV_END；这是用户授权的测试方案，不是原 PV 转制。[MEDIA](../../PROJECT/media/history/MEDIA.md)
 - **真实输入检查** 成品反查：Steam 封面原件的 JK 逐像素对照 144 张预览 PNG，432 个 MP4 抽样帧（每段首、中、末帧）都唯一最接近本曲封面，按通道平均绝对误差最高 1.7433，与次近参考的间隔最小 5.0677（8 位色阶）。144 份封面内层内容与 Steam 原件相同，设备解码和显示未验证。[MEDIA](../../PROJECT/media/history/MEDIA.md) · [EXPERIMENTS](../../PROJECT/catalog/history/EXPERIMENTS.md)
 - **设备端的影片和 3D PV** 在设备上导入的歌，背景放包里自己的影片或 3D PV，放不全的退回影片或封面，写明缺什么；缺素材的 Edit PV 可以用公共包补齐。2026-12-25 在 1.0.9 上实测。Mac 播完 VP9 和 H.264 影片。iPad 核对了四首导入影片、三个样本包的 3D 和四层同挂。停用 Restored Edit Motions 后 La Gata 退回封面并提示缺六个动作，Hellfire 仍为 3D。重新启用后 La Gata 恢复 3D。规则见下节，规格和报告在本机 `local/memory/pvmod/`。
-- **Mac 打包仍是静态封面** EDAN、jp 和内置的 Eden 144 不放原 PV，要不要换以后再说（用户 2026-12-24 定），`pjdios.media.inspect_usm` 只作诊断。147 个 Eden USM 首帧探测全部失败的原因已查清，不是加密，见下节。[MEDIA](../../PROJECT/media/history/MEDIA.md)
+- **Mac 打包仍是静态封面**（旧大包，2026-12-26 起编不出）EDAN、jp 和内置的 Eden 144 不放原 PV，`pjdios.media.inspect_usm` 只作诊断。147 个 Eden USM 首帧探测全部失败的原因已查清，不是加密，见下节。[MEDIA](../../PROJECT/media/history/MEDIA.md)
 - **追加封面** [MODS 构建](../../PROJECT/catalog/BUILD_EDAN.md) 按规模自动切换精灵组编码。Dingzhen 和 Doatz 共新增 111 首，已生成 4,185 组、7 页小图。[容量与依据](../../PROJECT/media/SPRITE_CAPACITY.md)
 - **离线改写** 封面与小图：单曲 BG、JK、LOGO 保留原数据，新增小图直接移植压缩块到新纹理页；DXT1、DXT5 和 X 组合自带的 RGBA8 已接入固定曲库合并与静态画面。Windows 端对照不能证明纹理上传、图集命中或渲染。[COVER](../../PROJECT/media/history/COVER.md) · [ART_VARIANTS](../../PROJECT/media/history/ART_VARIANTS.md)
 - **离线改写** 场景：Edit、F 2nd、X 四包 34 曲先做静态筛查再分专题处理，X 七首（测试号 843–849）和 Edit 两首 1216、1201（877–878）换成本曲封面画面、保留玩法指令，已进 144 首。F 2nd 三首和其余 22 首 Edit 未纳入，游戏内场景显示与计分未验证。[SCENE](../../PROJECT/media/history/SCENE.md) · [EXPERIMENTS](../../PROJECT/catalog/history/EXPERIMENTS.md)
-- **局部测试** Mac 回归用 PATH 上的 FFmpeg、FFprobe 跑本领域自制夹具，2026-12-25 全项目 174 项中 173 通过、1 项跳过。完整 Steam 曲包未随迁。[MACOS](../../PROJECT/workspace/MACOS.md)
+- **局部测试** 2026-12-28 全部回归 142 条，跳过 1 条，其余通过，不用 FFmpeg；内核用例 352 条通过。完整 Steam 曲包未随迁。[MACOS](../../PROJECT/workspace/MACOS.md)
 
 ## 已定结论与规则
 
@@ -28,7 +28,7 @@
 - 〔规则〕取图优先 SONG_JK，缺失或不唯一则拒绝，由人复核；144 首都要求从各自封面取到 JK。图集按 sprite 坐标垂直翻转、裁剪，等比例居中于黑色 1280×720，输出 H.264 High、yuv420p、30 fps、无音轨；生成画面本身不动 DSC 和音乐起点（场景替换见下节），原游戏音轨不重编码。[MEDIA](../../PROJECT/media/history/MEDIA.md)
 - 〔规则〕帧数取 `ceil(max(OGG 精确采样时长, end_ticks/100000)*30)`，受 30 fps 量化，结束至多延后一帧，不声称精确匹配。[MEDIA](../../PROJECT/media/history/MEDIA.md)
 - 〔静态观察〕双曲实测：1369 的 OGG 185.32678 秒、DSC end_ticks=18524999，输出 5560 帧 185.33333 秒；1272 的 OGG 171.458322 秒、end_ticks=17145832，输出 5144 帧 171.46667 秒。哈希在 `private/media/{1369,1272}/report.json`。[MEDIA](../../PROJECT/media/history/MEDIA.md)
-- 〔规则〕FFmpeg 只复用 CLI 做处理和探测；Windows 用 BtbN 构建 N-123073-g743df5ded9（GPL shared），仅供本地研究、不发布，Mac 回归用 PATH 上的 FFmpeg。[MEDIA](../../PROJECT/media/history/MEDIA.md) · [MACOS](../../PROJECT/workspace/MACOS.md)
+- 〔规则〕FFmpeg 只复用 CLI 做处理和探测；Windows 用 BtbN 构建 N-123073-g743df5ded9（GPL shared），仅供本地研究、不发布，Mac 上只有内容对照工具用 PATH 上的 FFmpeg。[MEDIA](../../PROJECT/media/history/MEDIA.md) · [MACOS](../../PROJECT/workspace/MACOS.md)
 
 **封面与纹理**
 
@@ -43,7 +43,7 @@
 
 - 〔规则〕只管在设备上导入的歌，Mac 打包那条路一个字节不变。歌曲层里放影片版或封面版，场景层里另放 3D 版，挂上时整条盖住前一版。以前导入的歌没有这些信息，照封面显示，重新导入才有影片和 3D。
 - 〔规则〕影片只换封装，不转码：USM 里的 VP9 装成 WebM，USM 里的 H.264 装成 MP4，包里现成的 H.264 MP4 原样用，文件名都叫 `pv_<运行号>.mp4`。SDK 遇到不认识的影片，整个游戏会闪退，所以导入时只收 VP9 profile 0 和 8 位 4:2:0 逐行的 H.264（Baseline、Main、High，不超过 5.1 级），尺寸范围见规格第 7 节，一部不超过 512 MiB。MP4 的声音要真是 AAC：里面装着 MP3 的、从 MOV 改名来的、`ctts` 是版本 1 的，SDK 都不认。不能用的先换同一首的另一份（USM 和 MP4 互换），再没有就用封面，写明原因。这种 MP4 想放，只留画面重新封装再导入（`ffmpeg -i 原片.mp4 -map 0:v -c copy 新片.mp4`），影片的声音游戏本来就不放。影片比歌短的，放完以后背景是黑的。
-- 〔规则〕缺舞台、动作、背景图的，退回影片或封面；只缺特效、手持道具、舞台机关的照放。素材先在自己包里找，再找日版（`scenes.json`），再找公共包。导入时记下要从包外找的素材名，列清单和应用时按当前装着的 DLC 和启用的公共包查找。补齐素材就能放 3D，删掉 DLC 后缺了必需的素材就退回影片或封面。场景表叫 `mod_pv_field.txt` 或 `pv_field.txt` 都读，同一首两份都有时以 `pv_field.txt` 为准。
+- 〔规则〕缺舞台、动作、背景图的，退回影片或封面；只缺特效、手持道具、舞台机关的照放。已知问题（2026-12-28 在 Mac 上坐实，还没改）：官方特效登记在本体，文件只在 DLC 14、15、33–37 里，这七份一份都没装时，点了官方特效的 3D 歌一开场就闪退，手头只有《La Gata Bajo La Lluvia》会碰上；1.0.8 的 DLC 都不带特效文件，装齐也一样。补上七份里任意一份，或者停用动作公共包，就没事。素材先在自己包里找，再找日版（`scenes.json`），再找公共包。导入时记下要从包外找的素材名，列清单和应用时按当前装着的 DLC 和启用的公共包查找。补齐素材就能放 3D，删掉 DLC 后缺了必需的素材就退回影片或封面。场景表叫 `mod_pv_field.txt` 或 `pv_field.txt` 都读，同一首两份都有时以 `pv_field.txt` 为准。
 - 〔规则〕公共包是没有歌、只有动作、舞台、特效、手持道具、背景图的包，要带着自己的登记表（特效可以不带），各导入一次，给别的歌当素材库，停用或删掉以后歌退回去。带着歌曲表、但里面一行谱面都没有的也算（有的动作包带一行，改官方那首），表不用，写一句说明。许可多是 CC BY-NC-ND 4.0，只能由用户自己导入，不放进应用、仓库和测试数据。
 - 〔规则〕放不了的：用 New Classics 新音符的谱面，没有音符的谱面；封面不是两张贴图，或用了 BC5、BC7；加密的 USM，HEVC、AV1、10 位的影片，带字幕轨或时间码轨的 MP4；粒子、表情文件、歌内音效、材质微调、整曲灯光；一首超过 220 MB 的 3D。PC 的 DLL 不运行，写一句说明，歌照收。1.0.8 的官方资料只有 30 个编辑舞台，编辑动作和特效一个都没有，多数 Edit PV 要先导入公共包。
 - 〔静态观察〕F 2nd 搬来的编辑动作有些该停在末帧，引擎却一律设成循环。设备版改一条指令（[edit-motion-stop](../../features/edit-motion-stop)），导入时再清掉动作自己的循环字。手头只有《La Gata Bajo La Lluvia》的第二个角色用到一个，三处都定格在末帧、人藏着，看不出；放到末尾再停的没有看过。
@@ -72,7 +72,7 @@
 - [ ] iOS 简中混排歌名与歌词实测、合集 6 个系统字形的实际歌词排版和 U+200B 零宽效果。[MAC_CN](../../PROJECT/media/MAC_CN.md)（M4/M5）
 
 - [x] 2026-12-25 在 iPad 上记录影片和 3D 的帧率、内存与系统热状态。六包导入不到 11 分 15 秒。
-- [ ] Mac 打包的组合换成原 PV：做法设备端已有，Eden 的原件不在本机，要不要做等用户定。（M6）
+- [x] Mac 打包的组合换成原 PV：2026-12-26 起不再编这些组合，不用做了。Eden 的歌改在设备上导入，包里的影片要等用户的原包到了再核。
 - [x] 2026-12-25 在 iPad 上以 120 Hz 鉴赏《ワールドイズマイン》（默认衣装）和《ACUTE》各至少一分钟，现场未见舞步持续落后。逐帧数据来自 Mac。
 - [ ] 120 Hz 下粒子特效也慢一半（Mac 上量到每帧步长 0.25，应为 0.5），带帧率控制的二维动画写法相同，没有量到。与人物动作不是同一处，每版要再改 6 条指令，做不做等用户定。
 - [x] 2026-12-26 验收查出的几处导入毛病修好了，都是换成社区别的包才碰得到，仅 Mac：三种 SDK 不认的 MP4（进那首歌会闪退）和超过 512 MiB 的影片，改成换另一份影片或用封面；场景表叫 `pv_field.txt` 的，3D 不再缺舞台；场景表里有别的编码的字，不再整包不收；动作头比登记的动作少的，3D 照放；公共包只换了登记表的更新，认得出要应用；动作包带着一行官方曲的歌曲表，不再当成歌曲包拒收。以前导入的包照用，要重新导入才换成新的做法。
@@ -84,7 +84,7 @@
 - [ ] Edit 两首：实际选曲、听感、角色筛选、显示时间、重试和结算。（M5）
 - [ ] 其余 Edit：1228、1245、1556、1204 补齐效果 AET 后仍需独立检查内容与效果映射；PV1521 加载状态 22 按效果表逐槽预调用的路径；1250 同号 lyrics.txt，1257 首个 TIME 前出现 58 和目标；edit=2、演员、效果声音与图集待单独核实，其他阻塞见 `private/scenes/report.json` 逐谱报告。另唱缺口见 [audio](audio.md)。（M6）
 - [ ] F 2nd 三首：701 多次切换画面与原号冲突，719 的两条 106 命令和特殊目标几何，721 依赖两条不同音效；跨包依赖、分支、另唱时序和 PC 行为分别验证。（M6）
-- [ ] FFmpeg 相关的部署许可未验证。（M7）
+- [x] FFmpeg 相关的部署许可：应用不带也不链接 FFmpeg，不用验。
 
 ## 归属
 

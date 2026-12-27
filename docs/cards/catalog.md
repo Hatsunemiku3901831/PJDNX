@@ -6,7 +6,7 @@
 
 - **四项功能 MOD** [构建清单](../../PROJECT/host/MAC_IOS.md#edan-1084)锁定成绩扩展、四位源曲号、衣装映射和高刷设置。JP 自选按需带入三套衣装，不依赖整套 Eden 曲库。
 
-- **功能与内容分离** [一键构建](../../PROJECT/catalog/BUILD_EDAN.md) 默认从 JP 与可为空的 MODS 直接生成，原 Eden 144 首成为显式预设。单曲内容、选曲和原生表生成已通过。108.4 已[重建完整预设](../../PROJECT/catalog/BUILD_EDAN.md#1084-预设重建)，追加两包后完成 [255 首版签名和打包](../../PROJECT/host/MAC_IOS.md#1084-整合版交付)。
+- **功能与内容分离**（旧大包，2026-12-26 起编不出应用，等着删）[一键构建](../../PROJECT/catalog/BUILD_EDAN.md) 默认从 JP 与可为空的 MODS 直接生成，原 Eden 144 首成为显式预设。单曲内容、选曲和原生表生成已通过。108.4 已[重建完整预设](../../PROJECT/catalog/BUILD_EDAN.md#1084-预设重建)，追加两包后完成 [255 首版签名和打包](../../PROJECT/host/MAC_IOS.md#1084-整合版交付)。
 - **来源与审计** Windows 原机清点 16 个目录，共 451 条表记录、436 个不同 PV 号。逐曲原始审计和 Core/Module 字段审计已落盘到 `private/eden/`、`private/eligibility/`、`private/core/`。完整 Steam 曲包未随迁，本机暂时不能重跑这几步。级别：真实输入检查。[EDEN](../../PROJECT/catalog/history/EDEN.md) · [ELIGIBILITY](../../PROJECT/catalog/history/ELIGIBILITY.md) · [CORE](../../PROJECT/catalog/history/CORE.md) · [MACOS](../../PROJECT/workspace/MACOS.md)
 - **固定组合** 主线逐级生成 baseline → single → selected → expanded（83 首）→ extended（139 首）→ modules（144 首）→ ensemble，eden、integrated 为旁支对照。144 首组合 GM 221→365，332 张谱、275,376 条 TARGET、8 张 Extra Extreme。ensemble 在 modules 上对 7 首原曲加入 91 行另唱声明与 10 个 OGG，共 919 个清单内文件、2,212,632,827 字节，[manifest.json](../../private/products/ensemble/MOD/manifest.json) 的 SHA-256 为 `a5064c0ed0504e514090f70a03c89330d2895b96534e838b9a61bd3e97cad206`。1.0.9 用同一份素材重做，Eden 144 预设的清单是 `a013d09bba6ef15ff557abf6f55a1250dbe379f5eb2f0563120f42e3f13bb863`，五套内容与 1.0.8 的逐个文件比过，只有五类文件不同，`manifest.json`、`plan.json`、`selection.json`、`verified.json` 随版本、输入摘要、曲号容量和成绩规则变化，`spr_db.bin` 改用 DLC 47024 的底表，其中四套在补丁目录多写一份。级别：离线改写。[EXPERIMENTS](../../PROJECT/catalog/history/EXPERIMENTS.md)
 - **回读与源件比对** Windows 阶段完成 [modules 回读](../../private/MOD/reports/modules-readback.json) 与 [ensemble 增量回读](../../private/MOD/reports/ensemble-readback.json)。[源件比对](../../private/probe/source-parity.json) 绕过 `ready/` 回到 Steam 原件：144 份封面内层与 252 条音轨相同，295 份 DSC 字节相同，6 份 Edit、21 份 X、9 份精灵背景、1 份歌词重编号按改动边界核对。级别：真实输入检查。[EXPERIMENTS](../../PROJECT/catalog/history/EXPERIMENTS.md) · [CORE_REQUIREMENTS](../../PROJECT/catalog/history/CORE_REQUIREMENTS.md)
@@ -14,11 +14,12 @@
 - **覆盖范围** 14 个曲包 182 条中进入测试 144 条，[38 条待处理](../../private/windows-report/remaining.tsv)，另见 Windows 阶段的[离线核对页](../../private/windows-report/index.html)和[试听页](../../private/windows-report/listen.html)。Mac 已从同一原生菜单读取新增歌曲。简体中文 Apple 组合增加三个资源路径，签名包共 922 个清单成员。GM 行数与各难度实际曲数见 [实测](../../PROJECT/catalog/MAC_COUNTS.md)。
 - **内核** 歌曲包的检查、转制与合并由 Swift 内核 PJDModKit（[native/modkit](../../native/modkit)）完成，Mac 经 pjdmod 调用，Python 里对应的实现已删。五套真实输入的产物与基准逐字节相同，新生成的静态影片按帧数、时间戳和画面核对（2026-12-22）。
 
-- **衣装包和资源包** 只有“歌姬计划”能导入，由同一个内核里 `Device` 开头的文件分类、转换和合层，Mac 的构建不经过它们。冻结用例里，产物与参考实现逐项相同，只有歌的包与改动前逐项相同，iPad 上也核对过（2026-12-23）。规格见 modules 卡的专题导读。
+- **衣装包和资源包** 只在设备上导入，由同一个内核里 `Device` 开头的文件分类、转换和合层，Mac 的构建不经过它们。冻结用例里，产物与参考实现逐项相同，只有歌的包与改动前逐项相同，iPad 上也核对过（2026-12-23）。规格见 modules 卡的专题导读。
 - **歌的影片、3D PV 和公共包** 也只在设备端，用同一个内核。导入时给影片换封装，把 3D 素材转好存进库；应用时决定每首放 3D、影片还是封面，3D 的合成单独一层。日版有哪些舞台、动作、特效，写在底的 `scenes.json` 里，做底时从装着的镜像现算。`pjdmod` 多了两个给检查用的命令：`device-movie` 给影片换封装，`device-chart` 去掉谱面里的场景指令。Mac 上的产物与参考实现逐项相同。2026-12-25 在 iPad 上用“歌姬计划M”更新 Doatz 并导入四个样本包和一个公共包，四层同挂后共 269 首。能收什么、放不了什么见 [media](media.md)。
-- **设备端导入** 歌曲表里读不懂的行会跳过，同一字段的值有冲突时用后一个，行号记在对应歌曲的说明或拒收原因里，找不到对应歌曲时记在包的说明里。
-- **Eden 歌曲包** 台账为 Eden 的 144 首歌保留曲号。设备端按原曲号和谱面指纹认歌，任意一张谱对上就沿用登记的身份和曲号，没认出的按普通歌曲导入。同一首已被另一个包收下，即使那个包已停用，也要先删掉才能换包。
-- **导入空间** 只解用得到的文件，逐个 MOD 导入后清理，压缩包所需空间是这些文件的总大小加上其中最大一个 MOD 的大小，直接导入文件夹只算总大小。
+- **游戏包导入** “游戏内容”页收 XCI、NSP（整个的，或拆成 `00`、`01` 的文件夹）、散的 NCA 加票据和解开的文件夹，加密的包要用用户自己的 `prod.keys`。NSZ、XCZ 不收，提示先还原。先看后写：列出本体和每份 DLC 有没有，再逐份写成镜像，整份 SHA-256 与登记表 [images.tsv](../../profiles/v589824/0100F3100DA46000/images.tsv) 相同才从 `.part` 改成正式名字，改了名就等于核过。DLC 可以不全，以后随时补。底由装着的镜像现做，里面没有 Eden 的歌，只给它的 144 首留着曲号。2026-12-28 在 Mac 上用正式代码读过两版的真包，1.0.9 的 28 份、1.0.8 的 21 份摘要全部相同。1.0.9 的 XCI 在 iPad 上也导过，见 [host](host.md)。规格在本机 `local/memory/nspimport/SPEC.md`。
+- **设备端导入** 歌曲表里读不懂的行会跳过，同一字段的值有冲突时用后一个，行号记在对应歌曲的说明或拒收原因里，找不到对应歌曲时记在包的说明里。仅 Mac。
+- **Eden 歌曲包** 台账为 Eden 的 144 首歌保留曲号。设备端按原曲号和谱面指纹认歌，任意一张谱对上就沿用登记的身份和曲号，没认出的按普通歌曲导入。同一首已被另一个包收下，即使那个包已停用，也要先删掉才能换包。仅 Mac。
+- **导入空间** 只解用得到的文件，逐个 MOD 导入后清理，压缩包所需空间是这些文件的总大小加上其中最大一个 MOD 的大小，直接导入文件夹只算总大小。仅 Mac。
 
 ## 已定结论与规则
 
@@ -89,7 +90,7 @@
 - [ ] Core 依赖 6 项未在 JP 索引找到：PV032 另唱 OGG 与 encore DSC、PV213 与 PV265 的 `pv_expression`、PV272 与 PV617 另唱 OGG；另 1131 项同路径候选未逐文件重哈希。[CORE](../../PROJECT/catalog/history/CORE.md)（M6）
 - [ ] 三个 DLL 的职责、存档迁移格式和 Module 的三处矛盾未解决。[EDEN](../../PROJECT/catalog/history/EDEN.md)（M6）
 - [ ] PV1308 的 LUK 10454、PV1277 与 PV1598 的 RIN 10451 只保留 `pv_costume`，未登记衣装，不以默认角色代替。[CORE_REQUIREMENTS](../../PROJECT/catalog/history/CORE_REQUIREMENTS.md)（M6）
-- [ ] Mac 打包的组合仍用静态封面，要不要换成原 PV 等用户定，见 [media](media.md)。[EXPERIMENTS](../../PROJECT/catalog/history/EXPERIMENTS.md)（M6）
+- [x] Mac 打包的组合要不要换成原 PV：2026-12-26 起不再编这些组合，不用做了，见 [media](media.md)。[EXPERIMENTS](../../PROJECT/catalog/history/EXPERIMENTS.md)（M6）
 
 ## 归属
 
