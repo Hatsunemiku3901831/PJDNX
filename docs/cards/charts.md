@@ -28,8 +28,7 @@
 - **几何公式。** X/Y、距离 D、角度 θ、幅度各乘 `0.001`，等价起点 `S = (X + D sin θ, Y − D cos θ)`，终点 `(X,Y)`；幅度再乘 20，频率绝对值乘 180，负频率加 180° 初相，正弦偏移垂直于起终点连线，按 `480×272` 逻辑画布缩放【静态】。模式值为 1 的分支按难度整数因子同时改距离和频率，现有模型取因子 1，改用特殊模式或难度元数据须重核。[GEOMETRY](../../PROJECT/charts/history/GEOMETRY.md)
 - **可见性。** 飞入早段可以在画布外，原生也不要求振动路径全程在画布内【静态】。探针轨迹按理想进度采样，不含帧步进、校准、HUD 裁切和滑键动画【模型】；普通图标、滑键与链式滑键有各自的类型分支和渲染，不能按逻辑画布中心推断整个图标或路径可见【推测】。[GEOMETRY](../../PROJECT/charts/history/GEOMETRY.md) · [DSC_COMPAT](../../PROJECT/charts/history/DSC_COMPAT.md)
 - **放行边界。** 放行只针对具体谱面与参数组合，旧窗口单项超界既不说明缺陷，也不能放行未知参数。DLC12 PV104 Extreme `+0xE1F0` 的幅度字 `220000`（`frequency=0`，不振动）不能当大振幅依据；中心出画、超过每组 4 个、未知类型或移动分支不明时继续审核。禁止夹断、取模或把滑键替成普通键。[GEOMETRY](../../PROJECT/charts/history/GEOMETRY.md) · [DSC_COMPAT](../../PROJECT/charts/history/DSC_COMPAT.md)
-- **设备端导入。** 本卡的放行规则管 Mac 打包。设备端对移植的歌（Dingzhen、Doatz 以外）另有一套：影片版和封面版的谱面只留 0、1、6、24、25、26、28、32、58、65、73、83 十二种指令，场景指令去掉，再补上放影片的 14、4、67、68。遇到比上一条保留的 `TIME` 更早、后面又紧跟 `TIME` 的空回退，只删掉回退那一条，其他指令的次序和时间不变。歌词号超过 149 时，各语言内容都逐字节相同的句子合用一个号，谱面里的歌词号一并改写。空回退和合用歌词号这两条仅 Mac。接受 26、28、73、83，58 以前就有音符，分支模式不是 0，音符位置和飞行时间超出观察范围，别的提示照旧不收。没有音符的、用 New Classics 新音符的，那一张不收，写明原因。谱面照歌曲表写的去找，写着别的曲号、带大写字母、借用另一档的谱都行，收进来换成合规矩的名字。3D 版用原谱，一个字节不动。
-- **放行集合。** `git show 63077bc:pjdios/geometry.py` 按完整 SHA-256 合并 `git show 63077bc:profiles/0100F3100DA46000/geometry.tsv` 的 23 张、backdrop 中 `geometry=1` 的改写谱（1236、1247，见 [media](media.md)）、reviewed.tsv 的 1125 与 1263，以及 X 包 PV818 的改写谱。
+- **设备端导入。** 移植歌曲（Dingzhen、Doatz 以外）采用以下规则。影片版和封面版的谱面只留 0、1、6、24、25、26、28、32、58、65、73、83 十二种指令，场景指令去掉，再补上放影片的 14、4、67、68。遇到比上一条保留的 `TIME` 更早、后面又紧跟 `TIME` 的空回退，只删掉回退那一条，其他指令的次序和时间不变。歌词号超过 149 时，各语言内容都逐字节相同的句子合用一个号，谱面里的歌词号一并改写。空回退和合用歌词号这两条仅 Mac。接受 26、28、73、83，58 以前就有音符，分支模式不是 0，音符位置和飞行时间超出观察范围，别的提示照旧不收。没有音符的、用 New Classics 新音符的，那一张不收，写明原因。谱面照歌曲表写的去找，写着别的曲号、带大写字母、借用另一档的谱都行，收进来换成合规矩的名字。3D 版用原谱，一个字节不动。
 - **`PV_END`。** 普通脚本执行到 `PV_END` 就结束【静态】，其后的目标不能保证生成或可命中【推测】。禁止删掉尾段目标来通过测试。[GEOMETRY](../../PROJECT/charts/history/GEOMETRY.md)
 - **`MODE_SELECT`（26）。** 新版头、内部模式不大于 4 时读两字，第一字是难度位掩码，第二字是动作；普通 Normal（难度 1）只命中掩码 2，动作 1 经 `+173d10` 置位、动作 3 经 `+173d70` 复位【静态】。`+165d20`、`+18a3d4` 还依赖游戏模式和难度，不能外推到其他模式或任意掩码；没有推导得分公式。[CONTROL](../../PROJECT/charts/history/CONTROL.md)
 - **`TIME`。** 有符号 10 μs 刻度（`LDRSW` 后乘 10000 换算纳秒）；顺序路径遇未来时间停住，按指令顺序继续，不主动排序【静态】。回退段内的非空指令不会早于此前已等待的较大 TIME 执行【推测】，这不等于最终击打时刻。JP 771 份原谱没有负时间或回退。[CONTROL](../../PROJECT/charts/history/CONTROL.md)
@@ -37,31 +36,6 @@
 - **空段回退。** 只对三张谱按完整 SHA-256 例外接受，结构须为 `TIME(A)、67(1)、68(1)、TIME(B)、TIME(C)、58、6`，B 前无目标或歌词【静态】。以 A 代入 B 的自制模型在 74 组从头、348 组停靠续读下与原序一致，直接恢复到 B 时可区分，所以保留原字【模型】。不能推广到非空回退、负时间或未知谱面。代码入口是 `git show 63077bc:pjdios/rewind_review.py` 的 `PINS` 和 `inspect_dsc(reviewed_time=True)`。[REWIND](../../PROJECT/charts/history/REWIND.md)
 - **分类不等于准入。** `control_probe` 的分类只是观察，不表示媒体、另唱、封面、难度或游戏已验收；放行看哈希清单。[CONTROL](../../PROJECT/charts/history/CONTROL.md)
 - **跨领域。** [COMPAT](../../PROJECT/charts/history/COMPAT.md) 中翻唱/另唱的部分见 [audio](audio.md)，歌词槽的部分见 [lyrics](lyrics.md)，COMPAT 是它们共同的静态依据。`mdata.flag`/`pack` 与选曲筛选见 [catalog](catalog.md)。
-
-### 逐曲个案
-
-依据均为静态观察。放行只用于 Windows 阶段带标签的静态背景或封面实验及其离线组合。“参数层”指该参数可按原值保留，整曲准入另算。
-
-| 谱面 | 依据 | 处理 | 出处 |
-| --- | --- | --- | --- |
-| 1159、1174、1193 Normal | 两组同刻 26，掩码 17、2、4、8，动作 1、3，与 JP 69 份 Normal 相同 | 放行，保留所有难度与全部 26 | [CONTROL](../../PROJECT/charts/history/CONTROL.md) |
-| 1172 Hard | 声明 `0x16030121` 等于上界，实头 `0x14050921`；原库按唯一文件名对照未见此组合 | 放行，声明与头保持原值 | [CONTROL](../../PROJECT/charts/history/CONTROL.md) |
-| 1219 Hard、Normal | `+0x54`：45561 → 15561 → 87591，空段；前缀 `929f7ef833ae2a19`、`644f4ff5891822cb` | 按完整哈希例外，四谱全留 | [REWIND](../../PROJECT/charts/history/REWIND.md) |
-| 1125 Hard、Extreme | Hard `+0x3c`：18000 → 0 → 630337，空段，前缀 `cc290117fa86a1e0`；Extreme 四条 Y 为 227999、228000、35999、227999 | Hard 按完整哈希例外，Extreme 原值做边缘回归；整曲另核长歌词 | [REWIND](../../PROJECT/charts/history/REWIND.md) |
-| 1305、1306 Extreme | 1305：34 条，最大幅度字 `5600`，`+0x96AC` 频率 `+6`；1306：26 条，`+0xADFC` 为 `3000,−6`，全曲最大幅度 90 | 保留原几何字 | [GEOMETRY](../../PROJECT/charts/history/GEOMETRY.md) |
-| 1307 Extreme、Hard | Extreme 26 条，最大幅度字 `9000`，`+0x49B4` 的 Y 转成 232；Hard 无异常几何 | 两难度保留，靠下目标与高幅度长按入视觉和判定对照 | [GEOMETRY](../../PROJECT/charts/history/GEOMETRY.md) |
-| 1318 Extreme、Hard | Extreme `+0x8770` 起四个普通键同组，幅度字 `10000`、频率 `+1`；Hard 无异常几何 | 两难度保留，作大振幅回归样本 | [GEOMETRY](../../PROJECT/charts/history/GEOMETRY.md) |
-| 1221、1227、1263、1283、1302、1308、1309、1310、1524、1683 | 18 个活跃槽过几何、类型、组容量与生命周期核查 | 按 SHA-256 原样保留；1263 长歌词另审，1524 两个 Extreme 保留 Extra 身份 | [GEOMETRY](../../PROJECT/charts/history/GEOMETRY.md) |
-| 1194 Hard、Extreme | Hard 三个 type 16 的 X 为 458、458、467；`PV_END` 后各 12 条目标（`+0x9970`、`+0xC700`，晚 5.399 / 5.407 秒） | 整曲阻断，Hard 三个原值只作几何对照 | [GEOMETRY](../../PROJECT/charts/history/GEOMETRY.md) |
-| 1007 Hard、Normal | 开头 −50391、−31641，Hard 另有 −12891，每次设 1500 毫秒飞行并发 TARGET | 阻断 | [CONTROL](../../PROJECT/charts/history/CONTROL.md) |
-| 1312 Extreme、Hard | `+0x9c`：162165 或 163967 → 160000，回退段带 4 或 1 个 TARGET | 阻断 | [CONTROL](../../PROJECT/charts/history/CONTROL.md) |
-| 1289 Extreme 第 1 槽 | `+0xc4`：32100 → 24377 → 32502，中间为 58(1298) 和 TARGET | 阻断 | [CONTROL](../../PROJECT/charts/history/CONTROL.md) |
-| 1144 Extreme | 五段回退，含歌词、58 与 TARGET，最大前序差 54.76 毫秒 | 阻断 | [CONTROL](../../PROJECT/charts/history/CONTROL.md) |
-| 1231、1232 | Easy、Normal 为 `length=0` 加 `.0` 占位（`0x15122517`），无 DSC；Hard、Extreme 各有实存 DSC | 保留 Hard、Extreme，沿用各自无视频背景引用 | [COMPAT](../../PROJECT/charts/history/COMPAT.md) |
-| 1230 Extreme 第二槽 | `pv_1230_extreme_1.dsc` 头 `0x14050921`，5,492 字节 | 作为 Extra Extreme 保留 | [COMPAT](../../PROJECT/charts/history/COMPAT.md) |
-| 1237、1261、1378 Extreme，1210 Normal，1144 Hard、Normal | 飞行时间 `330`（1237 `+0xF060`）到 `4000`（1210 `+0x62C8`），全为正 | 参数层 138 条按原值保留 | [DSC_COMPAT](../../PROJECT/charts/history/DSC_COMPAT.md) |
-| 1212、1282、1556 的 9 槽 | 285 次彩色 LYRIC，14 种不透明色，头均 `0x14050921` | 参数层颜色按原字保留 | [DSC_COMPAT](../../PROJECT/charts/history/DSC_COMPAT.md) |
-| 1201 的 2 槽、1518 的 3 槽 | 共 320 次 LYRIC 索引 `-1`；1518 头 `0x12020220`，771 份原版未见 | 参数层 `-1` 可保留；1518 其余 opcode 布局与声明待单独审核 | [DSC_COMPAT](../../PROJECT/charts/history/DSC_COMPAT.md) |
 
 ## 未决项
 

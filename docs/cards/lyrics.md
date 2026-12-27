@@ -4,7 +4,7 @@
 
 ## 现状
 
-- **新增歌词** MODS 两个追加包已按用户授权单独记录 6 个缺失的歌词编号，使用透明零宽占位。旧 14 包的未决项不适用此例外。[逐曲记录](../../PROJECT/catalog/BUILD_EDAN.md#两个追加包)
+- 【静】Eden 的 `lyrics_eden/` 在导入 Core 时读取，应用更改时为同作者且有谱面缺歌词的歌补整首。中文文件优先，读不了再试日文。超过 255 字节的句子或超过 149 句不同歌词时跳过该文件，详情见 [catalog](catalog.md)。
 
 - **真实输入检查** 14 个 Eden 曲包的 182 个包内 PV 已逐包、逐活动谱面核对内联与外置歌词。131 曲满足内联 JP 字段静态条件，45 曲需复核，6 曲在已解析谱面没有非零歌词事件，这些都不等于可播放。[LYRIC_SOURCES](../../PROJECT/lyrics/history/LYRIC_SOURCES.md)
 - **真实输入检查** 缺日文键的六首 1208、1212、1222、1220、1298、1215 已逐事件定位缺号，仍在`git show 63077bc:profiles/0100F3100DA46000/held-songs.tsv`。144 首组合里有 20 首另带同号外置行，当前沿用 JP 内嵌日文路径，两源身份与已引用差异记在[逐曲对照](../../private/probe/source-parity.json)。[LYRIC_GAPS](../../PROJECT/lyrics/history/LYRIC_GAPS.md) · [LYRIC_SOURCES](../../PROJECT/lyrics/history/LYRIC_SOURCES.md)
@@ -48,7 +48,6 @@
 - 组合回放把两次负索引按清空处理，两次带实际文本的编号 000 按文本处理。[LYRIC_RUNTIME](../../PROJECT/lyrics/history/LYRIC_RUNTIME.md)
 - 固定会话要求歌词 17 与成绩 18 同时齐备，会话与联合回放见 [scores](scores.md)，22 段短指令的隔离模拟见 [host](host.md)。
 - DSC 参数宽度沿用 Open-PD-Script-Editor `93c10c83`（MIT），LyricsPatch 本地 0.3.1 与 MikuMikuSwitchPlugin v4.0.0（GPL-2.0）只作背景，未使用其代码、地址或运行结果。`pseudocode.c` 行号来自未随迁的旧导出。[LYRICS](../../PROJECT/lyrics/history/LYRICS.md) · [LYRIC_HOOKS](../../PROJECT/lyrics/history/LYRIC_HOOKS.md)
-- Mac 上 `PJD_MODS` 所需的 Steam 原包未随迁，不要用 `ready` 代替，歌词夹具可用 `PJD_LYRIC_MODS` 单独指定。[MACOS](../../PROJECT/workspace/MACOS.md)
 
 ## 未决项
 
@@ -57,8 +56,6 @@
 - [ ] 六首缺键歌曲：向素材提供者索取原始日文字段或说明空引用语义的资料，1208 第 904 行要对原件，补齐后按全部难度重新验收。（M6）
 - [ ] `rom/lyrics.txt` 的实际装载及其与 `mod_pv_db.txt` 的优先级未知，20 首同号外置歌词是否采用待定。（M6）
 - [ ] PV1114 引用 150–153，超出 149，需要高编号处理，仍在待处理清单。（M6）
-- [ ] Mac 打包用的单曲提取器尚不支持 Edit 1171 的 `edit` 和 1521 的 `disp2d.set_name`，设备端导入已经收这两个字段。（M6）
-- [ ] 在 Mac 上重跑 `git show 63077bc:tests/lyric_runtime/run.sh` 和依赖原始曲包的来源、缺键扫描，需先让 `PJD_MODS` 指向真实 Steam 原件。（M2）
 
 ## 归属
 

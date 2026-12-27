@@ -6,7 +6,7 @@
 
 - **SongLimitPatch 1.1 与 SongIDPatch 1.0** [整合版](../../PROJECT/host/MAC_IOS.md#edan-1084)共用现有扩展库。四位源号进入稳定身份，三位运行号用于游戏索引。更改高刷设置不改变成绩规则指纹。
 
-- **新增曲目**（旧大包，2026-12-26 起编不出）[MODS 构建](../../PROJECT/catalog/BUILD_EDAN.md) 用本次实际曲库生成成绩身份和解锁表，原版 GM 逐行回读。Apple 主线不依赖 Windows 母版报告。JP 自选与固定 Eden 使用不同的应用容器，相同歌曲仍按稳定身份、修订和模式计分。
+- 【静】命中 Eden 规则的歌用登记身份和对应谱面修订，其余歌曲按来源包和原曲号确定身份。换运行号不换身份，见 [catalog](catalog.md)。
 - **全曲解锁** Apple ensemble 的事件 16 改用实际 EX 与 Extra Extreme 谱面生成的两张表，原生槽和扩展槽均按版次读取，不写通关。已核对原件、版次与 DSC。[ExPatch](../../PROJECT/scores/MAC_SESSION.md#全曲解锁)
 - **原生链** JP 1.0.8 main 的 SHA-256、完整 build ID 和观察点原字节已核对。主结构按原样读写，Mac 实跑已看到 181 个初始化槽和独立的 144 条标准记录。[实测](../../PROJECT/scores/MAC_SESSION.md)
 - **改写与链接** 原版和双曲不带观察点。Mac 仅成绩版 15 个，联合版另加 7 个歌词观察点。Apple 整合版另有一个难度可见性读取点，共 23 个，同时修正小于 1% 的选曲数字。[对象](../../PROJECT/host/MAC_ARM.md)
@@ -31,14 +31,14 @@
 - 稳定身份用来源包 ID 加包内原 PV，例如 EdenClubMixPack 原 1369、EdenDarkPack 原 1272，试验号 900、901 只是运行号。整曲修订按全部难度、版次和 DSC SHA-256 重新计算。[EXTENSION](../../PROJECT/scores/history/EXTENSION.md) · [JOINT](../../PROJECT/scores/history/JOINT.md)
 - 成绩规则身份只含绑定版本、模式、判定与记录布局，背景变更不会切到另一份成绩，完整产品规则指纹另存。夹具已验证改号与反序、移除后放回、谱面换版隔离、模式与规则不串档。（运行验证：夹具）[JOINT](../../PROJECT/scores/history/JOINT.md) · [SCORE_CATALOG](../../PROJECT/scores/history/SCORE_CATALOG.md)
 - 标准、练习、自动演奏和谱面修订独立记分。隔离测试中的模式标识只用于防止成绩串档。[AGENTS](../../AGENTS.md)
-- 产品只开标准会话（`judgment=unchanged`、`autoplay=false`），模式和规则是一次运行固定的参数，固定会话只用扩展记录组件。通用成绩组件 `features/song-limit/scores` 与它格式独立，键另含难度与版次，模式 0、1、2 为标准、练习、自动演奏，每键只存最近一次显式提交。[JOINT](../../PROJECT/scores/history/JOINT.md) · [EXTENSION](../../PROJECT/scores/history/EXTENSION.md) · [SCORES](../../PROJECT/scores/history/SCORES.md)
+- 产品只开标准会话（`judgment=unchanged`、`autoplay=false`），模式和规则是一次运行固定的参数，固定会话只用扩展记录组件。
 - 观察点共 22 处：成绩 15 个（事件 1–11 为登记前的 STR，12、13 为读档迭代，14 为主结构写入的返回项数，15 为 `nn::fs::Commit` 的结果），歌词 7 个。原版对照、仅成绩、联合三份离线改写是替代试验，不能串接。（静态观察）[EXTENSION](../../PROJECT/scores/history/EXTENSION.md) · [BASELINE](../../PROJECT/host/history/BASELINE.md) · [TRANSFER](../../PROJECT/workspace/history/TRANSFER.md)
 - 成绩观察号为 18、歌词为 17，均小于 30，与 `77c6b875` 的内置号不冲突；上游版本更新必须重新查证。（静态观察）[JOINT](../../PROJECT/scores/history/JOINT.md) · [EXTENSION](../../PROJECT/scores/history/EXTENSION.md)
 - 事件 14、15 在同一线程依次成功后，才把额外记录写入独立 SQLite 事务。侧档失败不回滚已提交的主档，失败回调须终止实验并保留诊断。[EXTENSION](../../PROJECT/scores/history/EXTENSION.md)
 - `main` 身份，1.0.9：SHA-256 `a370a68b4700a63d943a316916eb41ddedea5f5382c5b04eb3f126a9b8614e52`，完整 build ID `179265bd41f7781dac979e77702011241b442ba1000000000000000000000000`。1.0.8：SHA-256 `fd61b057421968e121cbf22801f1898e6599daea1f50db10601be8e8bf5682ce`，完整 build ID `e2c90615267660a5a9d164454fdc99ca1c348268000000000000000000000000`。[EXTENSION](../../PROJECT/scores/history/EXTENSION.md)
 - 固定会话 `pjd_eden_start_fixed` 要调用方独立实测三项：`main` 的 32 字节完整 build ID、ensemble `manifest.json` 的 SHA-256、联合版 `modules.o` 的 SHA-256，均为小写十六进制；任一不符就在注册回调和打开数据库前返回 −1。不要把头文件里的预期常量当实测值传回。（运行验证：夹具）[JOINT](../../PROJECT/scores/history/JOINT.md)
 - 版本相符后还要歌词 17、成绩 18 两组观察点齐备才进入会话，成绩初始化失败会撤回歌词回调，`pjd_eden_stop` 只在所有回调停止后调用。这些步骤不在数据包内自动执行。[JOINT](../../PROJECT/scores/history/JOINT.md)
-- `pjd_eden_catalog.h` 只含新增曲的运行号、稳定身份、修订，以及固定的 build ID、联合目标文件摘要、产品清单摘要和规则指纹。`bound.inc` 只供隔离模拟，业务代码不需要包含它；它与曲目绑定都禁止分发。[JOINT](../../PROJECT/scores/history/JOINT.md)
+- 【静】`pjd_eden_catalog.h` 编入 build ID、对象摘要、底层覆盖摘要、成绩规则和原曲难度。编译时新增曲目为空，运行时从歌曲层 `roster.tsv` 读入曲号、身份和修订。
 - **原生 300 槽全满的旧档拒绝自动迁移。** 找不到空位时 `c5a50` 直接返回空，STR 观察点不可达，验证只覆盖新档或有足够空位的实验档；原档只剩一个空位而原曲还要新建记录时也有耗尽风险（推测）。[EXTENSION](../../PROJECT/scores/history/EXTENSION.md)
 - 不与原版用户共用存档，扩展组件不读取或迁移玩家现有存档；独立实验目录、当前产品目录和玩家已有存档互相分离。设备上存档写入应用数据容器。[EXTENSION](../../PROJECT/scores/history/EXTENSION.md) · [SCORES](../../PROJECT/scores/history/SCORES.md) · [A1](../../PROJECT/IOS_A1_INTEGRATION.md)
 - **真实 PC 存档只做独立备份。** 原版 SEGA 与 MOD 版 EDEN 分目录保留（含迁移标记），经用户授权复制并核对 9 个文件，位于 `private/save-backups/`，不进入整合包、模拟夹具或默认存档；Mac 迁移只检查了路径和大小。没有导入，尚未实施跨平台转换或真实成绩导入。[A1 原稿](../../PROJECT/workspace/history/IOS_A1_INTEGRATION-WINDOWS.md) · [A1](../../PROJECT/IOS_A1_INTEGRATION.md) · [MACOS](../../PROJECT/workspace/MACOS.md)

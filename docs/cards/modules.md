@@ -1,22 +1,16 @@
 # 衣装（Module）（modules）
 
-**范围** Eden Module 衣装在 JP 1.0.8 上的依赖、118 套清点与低号分配、对象与纹理表、三套衣装合并，以及皮肤与动作数据。
+**范围** 两版共用的设备端衣装和资源导入、编号分配、对象与纹理表、皮肤与动作数据。历史部分记录 1.0.8 的 Eden Module 调查。
 
 ## 现状
 
-- **自选组合** [ModuleIDPatch 1.0 适配](../../PROJECT/host/MAC_IOS.md#edan-1084)按角色和 COS 绑定下列三套资源，支持固定与推荐两类字段。JP 自选按需装入四张预览，Eden 预设复用已有资源。
-
-- **离线改写** 三套衣装已并入 modules 与 ensemble 组合：GUMI 用于 PV1357、1365、1378，IA 及其发型用于 PV1319，ミクダヨー（Mikudayo）用于 PV1027。六首电影曲 PV1283、1221、1274、1225（LUK）和 PV1290、1306（NER）只把 `pv_costume` 换成低号。资产包 [module-trio-physics](../../private/MOD/ready/assets/module-trio-physics) 共 42 文件，见[合并证据](../../private/module-test/evidence.json)。Mac 上 modules 回读与旧报告一致。[MODULE_PILOT](../../PROJECT/modules/history/MODULE_PILOT.md) · [MACOS](../../PROJECT/workspace/MACOS.md)
-- **离线改写** 12 份对象档原样使用，新增对象组 3817–3828、67 条网格登记、184 个新纹理编号，另有 23 个共用 JP 纹理。原表 3,197 个对象组、41,202 条网格、48,121 条纹理记录保留。[MODULE_PILOT](../../PROJECT/modules/history/MODULE_PILOT.md)
-- **离线改写** 12 个 item UID 中 7 个有同名 skin 与 OPD，共 14 项。9,507 条参数所在的 7 份 TXT 保留原字节，7 个 OPD 只改归档封装，2,912 个成员与源件 SHA-256 相同。目录回读确认 `rom_switch/rom/osage_play_data` 是覆盖层新增目录。[GARMENT_PHYSICS](../../PROJECT/modules/history/GARMENT_PHYSICS.md)
-- **真实输入检查** 最初三首的跨包依赖与 JP 原生衣装读法已静态核对。全 118 套 Eden 模块已清点，低号方案先在六张名称表上做过内存改写和回读。只接入三套，其余未移植。[MODULE](../../PROJECT/modules/history/MODULE.md) · [MODULE_SLOTS](../../PROJECT/modules/history/MODULE_SLOTS.md)
-- **Mac 运行** 实跑五首指定衣装及五首推荐曲，核对了三套模型和两种推荐标记。极限限定 PV875 仍为静态证据。应用已签名，尚无 iPad 画面。Steam 原件、缺依赖的三首及其他衣装另列。[实跑](../../PROJECT/modules/MAC_MODELS.md) · [Mac 工作区](../../PROJECT/workspace/MACOS.md)
+- 【静】安装包不内置衣装。按角色和 COS 查找已装模型，找不到时先穿该角色的默认衣装。补装对应的衣装包或 DLC 后再应用更改。
 
 - **设备端导入** “歌姬计划”能在设备上导入社区的衣装包和资源包，衣装和资源各成一层，衣装登记在 `end_` 开头的表里，这个前缀游戏会找，官方没用过，原版的表不动，标价一律写 0，导入以后直接能穿，DLC 不全也一样（仅 Mac）。两版的上限都是衣装 393 套、发型和配饰 690 件。底由内核从装着的镜像现做，里面没有 Eden，2026-12-27 在 iPad 上做过，28 份镜像用了 31.6 秒。三个样本包共 7 套衣装、7 个发型，加两个资源包，Mac 和 iPad 上都核对过（2026-12-23，“歌姬计划”，那时的前缀是 `dlc19_`）。2026-12-24 在 iPad 上核对“歌姬计划M”，已读取 `end_spr_db.bin`，七套衣装的名称、缩略图和解锁状态正常，Retry Now Miku 实演时衣装和头发正常。规格和任务卡见专题导读。2026-12-25 在 Mac 和 iPad 的 1.0.9 上核对了导入衣装与 3D PV 同挂。真机上《私の恋はヘルファイア》和《ワールズエンド・ダンスホール -DTEX Live-》里的人物穿着导入的衣装，《パズル -DTEX Live-》打到结算，吉他和话筒架显示正常。列清单和应用时，歌里指定的衣装先找已装好模型的官方衣装，再找本包，最后按包身份的字节序找其他已启用的包。找不到时先穿该角色的 1 号衣装，补装衣装包或 DLC 后自动换回。这两句仅 Mac。
 
 ## 已定结论与规则
 
-**三套映射**（静态候选，已用于离线组合。角色、服装和定制分属不同编号空间）
+**历史组合的三套映射**（仅作编号和资源对照，当前应用不内置）
 
 | 衣装 | 原 ID → 目标 ID | 名称索引 | 歌曲 |
 | --- | --- | --- | --- |
@@ -57,8 +51,7 @@
 - [ ] PV1378 Extreme 偏移 `0xb2f4` 的 3556 ms 飞行时间超过原谱观测上界 3478 ms，判定和显示待运行核实，属谱面范围，见 [charts](charts.md)。（M5）
 - [ ] PV1277、1598（RIN 10451，缺 UNA 对象组与菜单登记）和 PV1308（LUK 10454）的指定衣装未复原。（M6）
 - [ ] Eden 的其余衣装未移植，25 条模块有需单独审查的证据项。已知问题有 MIKU/COS_9944（模块 2002）两条 `cos.id=9943`，SAKINE/COS_10461（模块 2144）请求两侧都没有的 `LIAITM3000`，模块 2097 要求两侧都没有的 MIKU `item.no=14707`，`MIKITM13698` 两行同名但对象组 ID 为 40093/40937、指同一实际档。（M6）
-- [ ] PV1357、1365、1319 声明的 MP4 均缺失，同包有同号的 CRI USM。设备端已能换封装放 USM，Mac 打包仍用静态封面，见 [media](media.md)。（M6）
-- [ ] Mac 上让 `PJD_MODS` 指向真实 Steam 原件后，重跑依赖原始 Module 的探针和 `test_real_inputs`。（M2）
+- [ ] PV1357、1365、1319 声明的 MP4 均缺失，同包有同号的 CRI USM。设备端已能换封装放 USM，见 [media](media.md)。（M6）
 
 ## 归属
 
