@@ -182,8 +182,7 @@ struct PJDGameView: View {
                 Toggle(isOn: $game.consume) { line(GameText.consume, GameText.consumeHint) }
             }
             Button(GameText.start) { game.run() }
-                .disabled(game.checked.isEmpty || scan.keys != .fine ||
-                          !GameText.fits(need: game.need, available: game.available))
+                .disabled(game.checked.isEmpty || !GameText.fits(need: game.need, available: game.available))
             Button(GameText.discardSelection) { game.discard() }
         }
     }

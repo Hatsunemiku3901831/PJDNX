@@ -45,8 +45,9 @@ func pjdTake(_ urls: [URL], game: PJDGameManager, done: @escaping (Bool, [String
     receiveQueue.async { [inbox = pjdInbox] in
         var failures = [String]()
         func failed(_ name: String, _ error: Error) {
-            fputs("[RED] devmods: receive failed: \(name): \(error.localizedDescription)\n", stderr)
-            failures.append("\(name)：\(error.localizedDescription)")
+            let reason = DeviceText.reason(error)
+            fputs("[RED] devmods: receive failed: \(name): \(reason)\n", stderr)
+            failures.append("\(name)：\(reason)")
         }
 
         let intake: DeviceIntake

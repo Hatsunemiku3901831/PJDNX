@@ -31,7 +31,7 @@ LICENSES = (
      THIRD_PARTY / "spirv-cross/LICENSES/LicenseRef-KhronosFreeUse.txt"),
     ("Vulkan-Headers", THIRD_PARTY / "vulkan-headers/LICENSE.md", THIRD_PARTY / "spirv-cross/LICENSES/MIT.txt"),
     ("MacNativeGames", THIRD_PARTY / "macnativegames/LICENSE"),
-    ("libarchive", VENDOR / "CArchive/COPYING"),
+    ("libarchive", VENDOR / "CArchive/COPYING", VENDOR / "CArchive/NOTICES"),
     ("XZ Utils", VENDOR / "CLzma/COPYING", VENDOR / "CLzma/COPYING.0BSD"),
     ("TOMLDecoder", VENDOR / "TOMLDecoder/LICENSE.md"),
     ("Open-PD-Script-Editor", ROOT / "native/modkit/LICENSE-DSC.txt"),

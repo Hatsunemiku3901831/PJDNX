@@ -61,7 +61,8 @@ public enum GameText {
     public static let pickFiles = "选择文件"
     public static let pickFolder = "选择文件夹"
     public static let rescan = "重新查看"
-    public static let pickHint = "认 XCI、NSP、NCA 和解开的文件夹，密钥文件 prod.keys 也从这里选。一次可以选很多个，"
+    public static let pickHint = "认 XCI、NSP、NCA 和解开的文件夹，密钥文件 prod.keys 也从这里选。"
+        + "游戏要是装在 zip、7z、rar 里，先在电脑上解开。一次可以选很多个，"
         + "外接盘上的直接读，不会先拷一份。放在 iCloud 里的要先下载。选了点“打开”没有反应，就把文件放进“导入”文件夹。"
 
     public static func inboxHint(_ app: String) -> String {
@@ -71,7 +72,7 @@ public enum GameText {
 
     public static func received(_ count: Int) -> String { "收到 \(count) 个歌曲包或衣装包。" }
     public static let openMods = "到“MOD 管理”里导入。"
-    public static let openModsLater = "游戏内容装好以后，在“MOD 管理”里导入。"
+    public static let openModsLater = "游戏内容装好以后，在“MOD 管理”里导入。里面要是游戏，先在电脑上解开再选。"
     public static let found = "找到的内容"
     public static let scanning = "正在看这些文件…"
 
@@ -163,6 +164,11 @@ public enum GameText {
     public static let stopped = "停下了。导好的都在，再点“开始导入”接着导。"
 
     static let damaged = "文件坏了，或者没拷完。\n请重新拷一份。\n别的照常。"
+    // The readers stop at impossible numbers with one line in English. Half-copied files give such numbers.
+    static func reading(_ error: Error) -> String {
+        let reason = importReason(error)
+        return error is ModKitError && !reason.contains("\n") ? damaged : reason
+    }
     static let noPackage = "不是 NSP 或 XCI，也可能没拷完。\n请换一份，或者重新拷一份。\n别的照常。"
     static let altered = "这个文件被改过，用不了。\n请换一份没改过的。\n别的照常。"
     static let packed = "这是压缩过的包（NSZ、XCZ）。\n请先在电脑上用 nsz 还原成 NSP 或 XCI。\n别的照常。"

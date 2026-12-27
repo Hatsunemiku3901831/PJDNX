@@ -112,10 +112,12 @@ final class PJDGameManager: ObservableObject {
             }
             let urls = picked + intake.game
             do {
-                for key in keys { try importer.storeKeys(key) }
+                // Imports share this queue, so whatever is half written here was left by a killed one.
+                try importer.clearParts()
+                try importer.storeKeys(keys)
                 var found = try importer.scan(urls, again: damaged)
                 for key in intake.keys where found.keys != .fine {
-                    try importer.storeKeys(key)
+                    guard (try? importer.storeKeys(key)) != nil else { continue }
                     found = try importer.scan(urls, again: damaged)
                 }
                 let disk = try importer.scan([])

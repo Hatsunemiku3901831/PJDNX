@@ -16,7 +16,7 @@ let package = Package(
                             .headerSearchPath("common"), .headerSearchPath("check"), .headerSearchPath("delta"),
                             .headerSearchPath("lz"), .headerSearchPath("lzma"), .headerSearchPath("rangecoder"),
                             .headerSearchPath("simple")]),
-        .target(name: "CArchive", dependencies: ["CLzma"], path: "Vendor/CArchive", exclude: ["COPYING"],
+        .target(name: "CArchive", dependencies: ["CLzma"], path: "Vendor/CArchive", exclude: ["COPYING", "NOTICES"],
                 cSettings: [.define("HAVE_CONFIG_H")], linkerSettings: [.linkedLibrary("z"), .linkedLibrary("bz2"),
                                                                       .linkedLibrary("iconv")]),
         .target(name: "PJDModKit", dependencies: ["TOMLDecoder", "CVorbis", "CArchive"], linkerSettings: [.linkedLibrary("z")]),

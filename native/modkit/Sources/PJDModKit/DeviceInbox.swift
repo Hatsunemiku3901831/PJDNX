@@ -54,6 +54,10 @@ public struct DeviceInbox {
                 } else {
                     try fm.copyItem(at: file, to: target)
                 }
+                // Every start measures the inbox, so what cannot be measured must not get in.
+                let directory = try target.resourceValues(forKeys: [.isDirectoryKey]).isDirectory!
+                do { _ = try Snapshot(target, directory: directory) }
+                catch is ModKitError { throw ModKitError(DeviceText.linked) }
                 try fm.moveItem(at: work, to: inbox.appendingPathComponent(id))
             } catch {
                 failure = error

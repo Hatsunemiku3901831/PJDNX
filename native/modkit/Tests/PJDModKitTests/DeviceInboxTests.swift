@@ -55,6 +55,20 @@ final class DeviceInboxTests {
         #expect(try store.list().map(\.bytes) == [5])
     }
 
+    @Test func folderWithLink() throws {
+        let pack = root.appendingPathComponent("pack"), link = pack.appendingPathComponent("rom/readme")
+        try Data([1]).writeFile(pack.appendingPathComponent("config.toml"))
+        try Data([2]).writeFile(pack.appendingPathComponent("rom/a.bin"))
+        try fm.createSymbolicLink(atPath: link.path, withDestinationPath: "a.bin")
+        let error = #expect(throws: ModKitError.self) { try store.receive(pack) }
+        #expect(error?.message == DeviceText.linked)
+        #expect(try store.list().isEmpty)
+        #expect(try fm.contentsOfDirectory(atPath: tmp.path).isEmpty)
+        try fm.removeItem(at: link)
+        try store.receive(pack)
+        #expect(try store.list().map(\.name) == ["pack"])
+    }
+
     @Test func scanCandidates() throws {
         for path in ["a.ZIP", "b.7z", "c.rar", "dir/config.toml", "other/file.txt", "game.xci", "prod.keys",
                      "skip.txt", ".hidden.zip",

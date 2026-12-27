@@ -48,6 +48,12 @@ public struct GameImport {
         try Data(keys.text.utf8).write(to: home.keys, options: [.atomic, .completeFileProtection])
     }
 
+    /// One usable file is enough. Key tools often leave title.keys beside prod.keys.
+    public func storeKeys(_ sources: [URL]) throws {
+        let results = sources.map { source in Result { try storeKeys(source) } }
+        if !results.contains(where: { (try? $0.get()) != nil }) { try results.first?.get() }
+    }
+
     public func removeKeys() throws { try FileManager.default.removeItem(at: home.keys) }
 
     public func scan(_ sources: [URL], keys: URL? = nil, again: Set<String> = []) throws -> GameScan {
@@ -61,7 +67,7 @@ public struct GameImport {
     }
 
     func survey(_ sources: [URL], _ given: URL?, again: Set<String>) throws
-        -> (scan: GameScan, found: [String: Found]) {
+        -> (scan: GameScan, found: [String: Found], kept: Set<URL>) {
         var pile = GamePile(records: records, others: others), scan = GameScan(), found = [String: Found]()
         for source in sources {
             let before = pile.count
@@ -73,6 +79,7 @@ public struct GameImport {
         let file = pile.entries.isEmpty ? nil : given ?? (hasKeys ? home.keys : nil)
         let keys = try GameKeys(file.map { try Data(contentsOf: $0) } ?? Data())
         let shelf = try GameShelf(&pile, keys), content = GameContent(home, records)
+        var kept = shelf.unread
 
         for record in records {
             var row = GameScan.Row(name: record.name, bytes: record.bytes, state: .missing)
@@ -92,7 +99,8 @@ public struct GameImport {
                         throw ModKitError(broken.reason + GameText.repair)
                     }
                 } catch {
-                    (row.state, row.note) = (.wrong, GameNote(error))
+                    (row.state, row.note) = (.wrong, GameNote(GameText.reading(error)))
+                    kept.formUnion(shelf.packages(record))
                 }
                 if let hit = found[record.name] { (row.state, row.source) = (.found, hit.source) }
             }
@@ -103,11 +111,12 @@ public struct GameImport {
             scan.rows.append(GameScan.Row(name: stray.name, bytes: 0, state: .wrong, note: note))
         }
         scan.originals = pile.originals
-        scan.refused = pile.refused
+        // A half-copied package fails at each of its titles.
+        for item in pile.refused where !scan.refused.contains(where: { $0 == item }) { scan.refused.append(item) }
         scan.missingKeys = keys.missing.sorted { $0.utf8.lexicographicallyPrecedes($1.utf8) }
         if !keys.wrong.isEmpty { scan.keys = .wrong }
         if !keys.missing.isEmpty { scan.keys = file == nil ? .none : .missing }
-        return (scan, found)
+        return (scan, found, kept)
     }
 
     public func need(_ names: [String], consume: Bool) -> Int {
@@ -121,11 +130,11 @@ public struct GameImport {
     public func run(_ sources: [URL], keys: URL? = nil, names: [String]? = nil, consume: Bool = false,
                     available: () throws -> Int, progress: (GameProgress) -> Void = { _ in },
                     cancelled: () -> Bool = { false }) throws -> [GameResult] {
-        var found: [String: Found]
+        var found: [String: Found], kept: Set<URL>
         do {
             try home.prepare()
             try clearParts()
-            found = try survey(sources, keys, again: Set(names ?? [])).found
+            (_, found, kept) = try survey(sources, keys, again: Set(names ?? []))
         } catch {
             let installed = GameContent(home, records).installed
             let first = records.first { names?.contains($0.name) ?? !installed.contains($0.name) }
@@ -148,7 +157,7 @@ public struct GameImport {
                 if ok && consume {
                     // Close unlinked packages before measuring room for the next image.
                     let item = found.removeValue(forKey: record.name)!
-                    try release(item, remaining: found)
+                    try release(item, remaining: found, kept: kept)
                 }
                 results.append(GameResult(name: record.name, note: ok ? nil : GameNote(GameText.mismatch)))
             } catch let error as ModKitError where error.message == "已取消" {
@@ -161,7 +170,8 @@ public struct GameImport {
         return results
     }
 
-    private func clearParts() throws {
+    /// What an import leaves when the app is killed. Never call it while one is running.
+    public func clearParts() throws {
         for record in records {
             let part = GameContent.url(home, record.name).appendingPathExtension("part")
             if exists(part) { try FileManager.default.removeItem(at: part) }
@@ -192,7 +202,7 @@ public struct GameImport {
         }
     }
 
-    private func release(_ item: Found, remaining: [String: Found]) throws {
+    private func release(_ item: Found, remaining: [String: Found], kept: Set<URL>) throws {
         let fm = FileManager.default
         let inbox = home.inbox.standardizedFileURL.path + "/"
         let resolved = home.inbox.resolvingSymlinksInPath().path + "/"
@@ -201,7 +211,7 @@ public struct GameImport {
         }
         if let folder = item.folder, owned(folder) { try fm.removeItem(at: folder) }
         for url in item.sources where owned(url) {
-            if remaining.values.contains(where: { $0.sources.contains(url) }) {
+            if kept.contains(url) || remaining.values.contains(where: { $0.sources.contains(url) }) {
                 // A split package opens its individual volumes for writing.
                 if let volumes = item.volumes[url], !volumes.allSatisfy(owned) { continue }
                 // A partial header left by an unaligned punch would look like a bad key.
@@ -336,6 +346,7 @@ func gameVersion(_ version: Int) -> String { "1.0.\(version >> 16)" }
 private struct GameShelf {
     private let keys: GameKeys, tickets: GameTickets, base: String
     private var ncas = [String: NCA](), packed = Set<String>(), titles = [GameTitle]()
+    private(set) var unread = Set<URL>()
 
     init(_ pile: inout GamePile, _ keys: GameKeys) throws {
         self.keys = keys
@@ -353,7 +364,10 @@ private struct GameShelf {
                 let title = try GameTitle(nca, keys, tickets)
                 if known.contains(title.id) { titles.append(title) } else { skipped.append((source, title.id)) }
             } catch let error as ModKitError {
-                if !keys.complaints.contains(error.message) { pile.refuse(source.lastPathComponent, error.message) }
+                unread.insert(source)
+                if !keys.complaints.contains(error.message) {
+                    pile.refuse(source.lastPathComponent, GameText.reading(error))
+                }
             }
         }
         let groups = Dictionary(grouping: skipped, by: \.source)
@@ -387,6 +401,14 @@ private struct GameShelf {
         if let base { sources.insert(base.package.url) }
         try sources.formUnion(content.compactMap(tickets.source))
         return (image, content.map(\.entry), sources)
+    }
+
+    /// The packages that still hold content of a record, whether or not it can be imported.
+    func packages(_ record: GameRecord) -> Set<URL> {
+        let ids = record.name == "romfs" ? [record.title, base] : [record.title]
+        return Set(titles.filter { title in
+            ids.contains(title.id) && title.main.map { ncas[$0] != nil || packed.contains($0) } == true
+        }.map(\.package.url))
     }
 
     private func nca(_ title: GameTitle) throws -> NCA {

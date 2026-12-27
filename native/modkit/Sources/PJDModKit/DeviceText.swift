@@ -13,6 +13,7 @@ public enum DeviceText {
     public static let skipMovies = "不要影片"
     public static let receiving = "正在收进来…"
     public static let cannotReceive = "没能收进来"
+    static let linked = "里面有链接，不是真正的文件。换成真正的文件，再选一次。"
     public static let done = "完成"
     public static let pending = "待导入"
     public static let importAll = "全部导入"

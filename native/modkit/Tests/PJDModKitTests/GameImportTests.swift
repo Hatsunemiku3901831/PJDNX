@@ -28,8 +28,8 @@ struct GameImportTests {
 
     private typealias Member = (name: String, data: Data)
 
-    private func members() throws -> [Member] {
-        try gameEntries(GamePackage(fixtures.appendingPathComponent("ticket.pkg"))).map {
+    private func members(_ package: String = "ticket.pkg") throws -> [Member] {
+        try gameEntries(GamePackage(fixtures.appendingPathComponent(package))).map {
             try ($0.name, $0.bytes(0, $0.size))
         }
     }
@@ -120,6 +120,54 @@ struct GameImportTests {
         let wrong = try game.scan([package], keys: file)
         #expect(wrong.keys == .wrong)
         #expect(wrong.refused.isEmpty)
+    }
+
+    @Test func severalKeyFiles() throws {
+        defer { try? FileManager.default.removeItem(at: scratch) }
+        let game = try game(), titles = scratch.appendingPathComponent("title.keys")
+        try Data("0100abcdef011001 = 00".utf8).writeFile(titles)
+        let error = #expect(throws: ModKitError.self) { try game.storeKeys([titles]) }
+        #expect(error?.message == GameText.noHeaderKey("title.keys"))
+        #expect(!game.hasKeys)
+        try game.storeKeys([keys, titles])
+        try fixture("standard.pkg").writeFile(package)
+        #expect(try game.scan([package]).keys == .fine)
+        try game.storeKeys([])
+    }
+
+    @Test func leftoverParts() throws {
+        defer { try? FileManager.default.removeItem(at: scratch) }
+        let game = try game()
+        try fixture("plain.pkg").writeFile(package)
+        _ = try game.run([package], names: ["1"], available: { .max })
+        for name in ["romfs", "1"] {
+            try Data(count: 9).write(to: GameContent.url(home, name).appendingPathExtension("part"))
+        }
+        try game.clearParts()
+        #expect(try inventory(home.content.path) == ["aoc/1.img"])
+    }
+
+    // The size is right and the tail is still empty, as after an interrupted copy to an exFAT disk.
+    @Test func halfCopied() throws {
+        defer { try? FileManager.default.removeItem(at: scratch) }
+        let game = try game(), entries = try members()
+        func scan(_ members: [Member], missing: Int) throws -> GameScan {
+            var data = pfs(members)
+            data.resetBytes(in: (data.count - missing)..<data.count)
+            try data.writeFile(package)
+            return try game.scan([package], keys: keys)
+        }
+        let whole = try scan(entries, missing: entries[3...].reduce(0) { $0 + $1.data.count })
+        #expect(whole.rows[0].note == GameNote(GameText.noUpdate))
+        #expect(whole.refused.map(\.source) == ["all.xci"])
+        #expect(whole.refused.map(\.note) == [GameNote(GameText.damaged)])
+        // Small files first, so the titles are known and only the content stops halfway.
+        for (all, one) in try [(entries, 7..<10), (members("plain.pkg"), 5..<7)] {
+            #expect(try scan(all[one].reversed(), missing: 2_560).rows[1].note == GameNote(GameText.damaged))
+            let game = try scan(all[0..<2] + all[2..<one.lowerBound].reversed(), missing: 48_640)
+            #expect(game.rows[0].note == GameNote(GameText.damaged))
+            #expect(game.keys == .fine)
+        }
     }
 
     @Test func unusableMembers() throws {
@@ -381,6 +429,42 @@ struct GameImportTests {
         #expect(result.map(\.name) == ["romfs", "1"])
         #expect(result.allSatisfy { $0.ok })
         #expect(asked == 2)
+    }
+
+    @Test func consumeKeepsTheRest() throws {
+        defer { try? FileManager.default.removeItem(at: scratch) }
+        let game = try game(), entries = try members(), source = home.inbox.appendingPathComponent("all.nsp")
+        let update = home.inbox.appendingPathComponent("update.nsp"), file = scratch.appendingPathComponent("old.keys")
+        // The update is missing.
+        try pfs(Array(entries[0..<2] + entries[7...])).writeFile(source)
+        let first = try game.run([source], keys: keys, consume: true, available: { .max })
+        #expect(first.map(\.name) == ["1", "23", "24", "26"])
+        #expect(first.allSatisfy { $0.ok })
+        #expect(try game.scan([source], keys: keys).rows[0].note == GameNote(GameText.noUpdate))
+        try pfs(Array(entries[2..<7])).write(to: update)
+        let rest = try game.run([source, update], keys: keys, consume: true, available: { .max })
+        #expect(rest.map(\.name) == ["romfs"])
+        #expect(rest.allSatisfy { $0.ok })
+        #expect(!exists(source) && !exists(update))
+
+        // The keys are too old for one add-on, or it was not copied completely.
+        let lines = try String(decoding: fixture("keys.txt"), as: UTF8.self).split(separator: "\n")
+        try Data(lines.filter { !$0.hasPrefix("titlekek_0a") }.joined(separator: "\n").utf8).write(to: file)
+        var torn = entries[9]
+        torn.data.resetBytes(in: 0..<torn.data.count)
+        for (meta, keys, state) in [(entries[9], file, GameScan.Keys.missing), (torn, keys, .fine)] {
+            try game.remove(["1", "23", "24"].filter(GameContent(home, game.records).installed.contains))
+            try pfs(members("standard.pkg")[9...] + entries[7...8] + [meta]).write(to: source)
+            #expect(try game.scan([source], keys: keys).keys == state)
+            let some = try game.run([source], keys: keys, consume: true, available: { .max })
+            #expect(some.map(\.name) == ["23", "24"])
+            #expect(some.allSatisfy { $0.ok })
+            #expect(exists(source))
+        }
+        try pfs(Array(entries[7...9])).write(to: source)
+        let last = try game.run([source], keys: keys, consume: true, available: { .max })
+        #expect(last.map(\.name) == ["1"])
+        #expect(!exists(source))
     }
 
     @Test func spaceNeeded() throws {

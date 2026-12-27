@@ -140,7 +140,11 @@ struct NCA {
     // An update also carries delta fragments. They need no section keys or tickets.
     init?(_ entry: GameEntry, _ keys: GameKeys) throws {
         let raw = try entry.bytes(0, 0xC00)
-        if raw.allSatisfy({ $0 == 0 }) { return nil }  // an earlier import released these blocks
+        if raw.allSatisfy({ $0 == 0 }) {
+            // An import only releases an image's own content, so empty metadata was never copied.
+            try require(!entry.name.hasSuffix(".cnmt.nca"), GameText.damaged)
+            return nil
+        }
         sealed = try !raw.part(0x200, 4).elementsEqual("NCA3".utf8)
         if sealed {
             head = Data(aesXTS(try keys.key("header_key"), [UInt8](raw)))
@@ -225,7 +229,9 @@ struct NCASection: GameBytes {
 
     // The first bucket has number zero, so a different number signals a wrong key.
     fileprivate func rows(_ info: Int, _ stride: Int) throws -> [Data]? {
-        let raw = try bytes(fs.long(info), fs.long(info + 8))
+        let at = try fs.long(info), raw = try bytes(at, fs.long(info + 8))
+        // These tables end the section. Still empty on disk, they were never copied, and no key is to blame.
+        try require(!file.bytes(start + at, 16).allSatisfy { $0 == 0 }, GameText.damaged)
         guard try raw.word(0) == 0 else { return nil }
         return try (0..<raw.word(4)).flatMap { set in
             let base = (set + 1) * 0x4000
@@ -304,6 +310,8 @@ final class GameNode {
         guard try head.long(0) == 0x50 else { return nil }
         let dirs = try rom.bytes(head.long(0x18), head.long(0x20))
         let files = try rom.bytes(head.long(0x38), head.long(0x40))
+        // The root has no sibling, which is written as ones. An empty table was never copied and has no end.
+        try require(dirs.contains { $0 != 0 }, GameText.damaged)
         let data = try head.long(0x48), none = 0xFFFF_FFFF
         func walk(_ dir: Int, _ name: [UInt8]) throws -> GameNode {
             let node = GameNode(name)
