@@ -298,11 +298,9 @@ static UIInterfaceOrientationMask plist_orientations(void) {
     return m ? m : UIInterfaceOrientationMaskAll;
 }
 UIInterfaceOrientationMask front_ios_app_orientations(void) {
-#if PJD_DEVMODS
     extern bool pjd_devmods_showing(void);
     if (pjd_devmods_showing() && UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomPhone)
         return UIInterfaceOrientationMaskAllButUpsideDown;   // the page is a list and reads better upright; the game behind it stays landscape
-#endif
     return dm_rotation_mask(getenv("DM_ROTATION"), plist_orientations());
 }
 void dm_rotation_set(const char *value) {
@@ -475,11 +473,7 @@ void front_progress(const char *title, long done, long total) {
             [root addSubview:g_prog];
         }
         g_prog_title.text = tt; g_prog_bar.progress = total > 0 ? (float)done / (float)total : 0;
-#if PJD_ENSEMBLE
         g_prog_count.text = [NSString stringWithFormat:@"%@ / %@", [NSNumberFormatter localizedStringFromNumber:@(done) numberStyle:NSNumberFormatterDecimalStyle],
-#else
-        g_prog_count.text = [NSString stringWithFormat:@"%@ of %@", [NSNumberFormatter localizedStringFromNumber:@(done) numberStyle:NSNumberFormatterDecimalStyle],
-#endif
                              [NSNumberFormatter localizedStringFromNumber:@(total) numberStyle:NSNumberFormatterDecimalStyle]];
     });
 }
@@ -589,39 +583,19 @@ static void handoff_notice(NSString *text) {   // the game is ending: no sound, 
 }
 void front_program_handoff(int index, const char *name) {   // front.h; on the guest thread that called oe::ExecuteProgram or oe::RequestToRelaunchApplication, before the graceful exit
     if (!multi_program()) {
-#if PJD_ENSEMBLE
         handoff_notice(@"游戏即将重新启动。\n请重新打开应用以继续。");
-#else
-        handoff_notice(@"The game restarts.\nOpen the app again to continue.");
-#endif
         LOG("front end: the app ends to start again; the player is asked to open it again");
         usleep(3000 * 1000); return;
     }
-#if PJD_ENSEMBLE
     NSString *nm = name && *name ? @(name) : [NSString stringWithFormat:@"程序 %d", index];
-#else
-    NSString *nm = name && *name ? @(name) : [NSString stringWithFormat:@"program %d", index];
-#endif
     if (!notify_allowed()) {
-#if PJD_ENSEMBLE
         handoff_notice([NSString stringWithFormat:@"请重新打开应用以启动%@。", nm]);
-#else
-        handoff_notice([NSString stringWithFormat:@"Open the app again to start %@.", nm]);
-#endif
         LOG("front end: program %d starts at the next start of the app (notifications not allowed)", index);
         usleep(3000 * 1000); return;
     }
-#if PJD_ENSEMBLE
     handoff_notice([NSString stringWithFormat:@"正在启动%@…", nm]);
-#else
-    handoff_notice([NSString stringWithFormat:@"Starting %@\u2026", nm]);
-#endif
     usleep(1500 * 1000);
-#if PJD_ENSEMBLE
     UNMutableNotificationContent *c = [UNMutableNotificationContent new]; c.body = [NSString stringWithFormat:@"轻点以启动%@", nm];
-#else
-    UNMutableNotificationContent *c = [UNMutableNotificationContent new]; c.body = [NSString stringWithFormat:@"Tap to start %@", nm];
-#endif
     UNNotificationRequest *r = [UNNotificationRequest requestWithIdentifier:@"dm.program" content:c trigger:[UNTimeIntervalNotificationTrigger triggerWithTimeInterval:1.0 repeats:NO]];
     __block NSError *err = nil; dispatch_semaphore_t added = dispatch_semaphore_create(0);
     [UNUserNotificationCenter.currentNotificationCenter addNotificationRequest:r withCompletionHandler:^(NSError *e) { err = e; dispatch_semaphore_signal(added); }];
@@ -643,41 +617,21 @@ int front_user_select(const front_user *users, int count, int allow_create, int 
             for (UIWindow *w in ((UIWindowScene *)s).windows) if (w.isKeyWindow) vc = w.rootViewController;
         while (vc.presentedViewController) vc = vc.presentedViewController;
         if (!vc || vc.isBeingDismissed) { dispatch_semaphore_signal(done); return; }
-#if PJD_ENSEMBLE
         UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"选择用户" message:@"请选择游玩用户。每位用户的进度独立保存。" preferredStyle:UIAlertControllerStyleAlert];
-#else
-        UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Choose a user" message:@"Choose who will play. Each user keeps separate progress." preferredStyle:UIAlertControllerStyleAlert];
-#endif
         for (int i = 0; i < count; i++) {
             int slot = users[i].slot;
-#if PJD_ENSEMBLE
             NSString *title = [NSString stringWithFormat:@"%s（用户 %d）%s", users[i].nickname, slot + 1, users[i].open ? " - 使用中" : ""];
-#else
-            NSString *title = [NSString stringWithFormat:@"%s (user %d)%s", users[i].nickname, slot + 1, users[i].open ? " - in use" : ""];
-#endif
             [alert addAction:[UIAlertAction actionWithTitle:title style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
                 (void)a; result = slot; dispatch_semaphore_signal(done);
             }]];
         }
-#if PJD_ENSEMBLE
         if (allow_create) [alert addAction:[UIAlertAction actionWithTitle:@"添加用户" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
-#else
-        if (allow_create) [alert addAction:[UIAlertAction actionWithTitle:@"Add user" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
-#endif
             (void)a; result = FRONT_USER_CREATE; dispatch_semaphore_signal(done);
         }]];
-#if PJD_ENSEMBLE
         if (allow_skip) [alert addAction:[UIAlertAction actionWithTitle:@"跳过" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
-#else
-        if (allow_skip) [alert addAction:[UIAlertAction actionWithTitle:@"Skip" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
-#endif
             (void)a; result = FRONT_USER_SKIP; dispatch_semaphore_signal(done);
         }]];
-#if PJD_ENSEMBLE
         [alert addAction:[UIAlertAction actionWithTitle:@"取消" style:UIAlertActionStyleCancel handler:^(UIAlertAction *a) {
-#else
-        [alert addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:^(UIAlertAction *a) {
-#endif
             (void)a; dispatch_semaphore_signal(done);
         }]];
         dm_gamepad_reset();
@@ -698,13 +652,8 @@ int front_text_input(const char *title, const char *sub, const char *guide, cons
     dispatch_async(dispatch_get_main_queue(), ^{
         UIAlertController *ac = [UIAlertController alertControllerWithTitle:t message:m preferredStyle:UIAlertControllerStyleAlert];
         [ac addTextFieldWithConfigurationHandler:^(UITextField *f) { f.text = init; f.placeholder = ph; }];
-#if PJD_ENSEMBLE
         [ac addAction:[UIAlertAction actionWithTitle:@"确定" style:UIAlertActionStyleDefault handler:^(UIAlertAction *x) { (void)x; r = 1; text = ac.textFields.firstObject.text; dispatch_semaphore_signal(done); }]];
         [ac addAction:[UIAlertAction actionWithTitle:@"取消" style:UIAlertActionStyleCancel handler:^(UIAlertAction *x) { (void)x; dispatch_semaphore_signal(done); }]];
-#else
-        [ac addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:^(UIAlertAction *x) { (void)x; r = 1; text = ac.textFields.firstObject.text; dispatch_semaphore_signal(done); }]];
-        [ac addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:^(UIAlertAction *x) { (void)x; dispatch_semaphore_signal(done); }]];
-#endif
         UIViewController *vc = nil;
         for (UIScene *s in UIApplication.sharedApplication.connectedScenes) if ([s isKindOfClass:UIWindowScene.class]) for (UIWindow *w in ((UIWindowScene *)s).windows) if (w.isKeyWindow) vc = w.rootViewController;
         if (!vc) { dispatch_semaphore_signal(done); return; }
@@ -734,11 +683,7 @@ int front_message(const char *title, const char *text) {
         while (vc.presentedViewController) vc = vc.presentedViewController;
         if (!vc || vc.isBeingDismissed) { dispatch_semaphore_signal(done); return; }
         UIAlertController *ac = [UIAlertController alertControllerWithTitle:t message:m preferredStyle:UIAlertControllerStyleAlert];
-#if PJD_ENSEMBLE
         [ac addAction:[UIAlertAction actionWithTitle:@"确定" style:UIAlertActionStyleDefault handler:^(UIAlertAction *x) { (void)x; dispatch_semaphore_signal(done); }]];
-#else
-        [ac addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:^(UIAlertAction *x) { (void)x; dispatch_semaphore_signal(done); }]];
-#endif
         dm_gamepad_reset();
         shown = 1;
         [vc presentViewController:ac animated:YES completion:nil];
@@ -901,17 +846,10 @@ void front_save_failed(int err) {
         for (UIScene *s in UIApplication.sharedApplication.connectedScenes) if ([s isKindOfClass:UIWindowScene.class]) for (UIWindow *w in ((UIWindowScene *)s).windows) if (w.isKeyWindow) vc = w.rootViewController;
         while (vc.presentedViewController) vc = vc.presentedViewController;
         if (!vc) { LOG("[RED] front end: no window for the save-failure alert errno=%d", err); return; }
-#if PJD_ENSEMBLE
         NSString *m = err == ENOSPC ? @"存储空间已满，进度未保存。请释放空间后重新保存。"
                                     : [NSString stringWithFormat:@"保存失败（错误码 %d），进度未保存。", err];
         UIAlertController *a = [UIAlertController alertControllerWithTitle:@"保存失败" message:m preferredStyle:UIAlertControllerStyleAlert];
         [a addAction:[UIAlertAction actionWithTitle:@"确定" style:UIAlertActionStyleDefault handler:nil]];
-#else
-        NSString *m = err == ENOSPC ? @"Storage is full, so progress was not saved. Free up space and save again."
-                                    : [NSString stringWithFormat:@"Saving failed (errno %d); progress was not saved.", err];
-        UIAlertController *a = [UIAlertController alertControllerWithTitle:@"Save failed" message:m preferredStyle:UIAlertControllerStyleAlert];
-        [a addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
-#endif
         [vc presentViewController:a animated:YES completion:nil];
     });
 }

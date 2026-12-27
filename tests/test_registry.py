@@ -21,7 +21,7 @@ class RegistryTests(unittest.TestCase):
 
     def registry(self):
         docs = features.discover(self.root)
-        return features.Registry(docs, {k: {} for k in docs}, 12)
+        return features.Registry(docs, {k: {} for k in docs})
 
     def test_drop_in_adapter(self):
         folder = self.add("fixture", provides={"Example": "1"}, env={"DM_DEMO": 1},
@@ -84,38 +84,24 @@ def check(app, ctx):
         with self.assertRaisesRegex(ValueError, "不支持"):
             self.registry()
 
-    def test_content_and_parameters(self):
-        self.add("test-width", kind="content", when={"spriteSetBits": 13})
-        docs = features.discover(self.root)
-        self.assertFalse(features.Registry(docs, {}, 12).active)
-        self.assertIn("test-width", features.Registry(docs, {}, 13).active)
-        with self.assertRaisesRegex(ValueError, "自动启用"):
-            self.registry()
-
     def test_device_content(self):
-        folder = self.add("names", kind="content", when={"device": True}, gates=[19])
+        folder = self.add("names", kind="content", gates=[19])
         (folder / "hooks.py").write_text(
             "def observers(main_text, ctx): return [(0, 275, '00000000', 'name')]")
         docs = features.discover(self.root)
-        wide = features.Registry(docs, {}, 13)
-        device = features.Registry(docs, {}, 13, device=True)
-        self.assertFalse(features.Registry(docs, {}, 12).active)
-        self.assertFalse(wide.active)
+        device = features.Registry(docs, {"names": {}})
+        self.assertFalse(features.Registry(docs, {}).active)
         self.assertIn("names", device.active)
         self.assertEqual(device.arm(bytes(4))[0], [(0, 275, "00000000", "name")])
-        self.assertNotEqual(device.fingerprint(), wide.fingerprint())
-        self.add("invalid", kind="content", when={"device": False})
-        with self.assertRaisesRegex(ValueError, "device true"):
-            features.discover(self.root)
 
     def test_motion_step_only_with_whole_ticks(self):
         docs = {key: features.AVAILABLE[key] for key in ("high-frame-rate", "motion-step")}
         frame = {"vsync": True, "framerate": 60}
         enabled = {"high-frame-rate": frame, "motion-step": {}}
-        self.assertEqual(features.Registry(docs, enabled, 12).arm(b""), ([], []))
+        self.assertEqual(features.Registry(docs, enabled).arm(b""), ([], []))
 
         frame["framerate"] = 120
-        registry = features.Registry(docs, enabled, 12)
+        registry = features.Registry(docs, enabled)
         rows = hook_rows("cut", "motion-step")
         self.assertEqual(len(rows), 3)
         text = bytearray(max(at for at, *_ in rows) + 4)
@@ -125,14 +111,8 @@ def check(app, ctx):
         self.assertEqual(cuts[-3:], [(at, before, "00102e1e", why) for at, before, _, why in rows])
 
     def test_locked_combinations(self):
-        self.assertEqual(mac_arm.destination(features.DEVICE), mac_arm.DEVICE)
-        for registry, key in (
-            (features.REGISTRIES[12], "0b88ac2adb060ea2f17bd35579642c199760d89921d8482348eba03e6a03e182"),
-            (features.REGISTRIES[13], "b75028c02baf2660107c4113b87fd435460cae8bfac51509b431e3fe7add4e20"),
-            (features.DEVICE, "288e80656a2224b652de85f68b949c256cfdd7c398bd53ff4354dfc804480def"),
-        ):
-            self.assertEqual(registry.fingerprint(), key)
-            mac_arm.expected(registry)
+        self.assertEqual(features.ACTIVE.fingerprint(), "288e80656a2224b652de85f68b949c256cfdd7c398bd53ff4354dfc804480def")
+        mac_arm.expected(features.ACTIVE)
 
     def test_clang_compatibility_does_not_relax_image_digest(self):
         locks = {"roles": {}, "clang": "reference"}

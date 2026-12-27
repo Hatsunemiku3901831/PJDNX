@@ -20,10 +20,6 @@ def devmods_sources(*, ios):
 
 
 def devmods_project(text, *, package):
-    text = once(text, 'SWIFT_ACTIVE_COMPILATION_CONDITIONS: "${PJD_SWIFT_FLAGS}"',
-                'SWIFT_ACTIVE_COMPILATION_CONDITIONS: "${PJD_SWIFT_FLAGS} PJD_DEVMODS"')
-    flags = "OTHER_CFLAGS: $(inherited) -mcpu=apple-m1"
-    text = once(text, flags, flags + " -DPJD_DEVMODS=1")
     targets = "targets:\n  DmIOS:"
     text = once(text, targets, f"packages:\n  PJDModKit:\n    path: {package}\n" + targets)
     sqlite = "      - sdk: libsqlite3.tbd"

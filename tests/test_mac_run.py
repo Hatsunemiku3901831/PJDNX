@@ -55,17 +55,16 @@ class MacRunTests(unittest.TestCase):
         report = dict(upstream=MAC_PIN, object=digest(arm / "modules.o"), modules=modules,
                       tables=tables, observers=0)
         save(arm / "report.json", report)
-        self.assertEqual(mac_session.check_rewrite(arm, "selected"), report)
         with self.assertRaisesRegex(ValueError, "observers"):
-            mac_session.check_rewrite(arm, "ensemble")
+            mac_session.check_rewrite(arm)
         gates = arm / "main.gates.tsv"
         gates.write_text("-0x100\tobs\t274\t0x100\n")
         with self.assertRaisesRegex(ValueError, "changed guest table"):
-            mac_session.check_rewrite(arm, "baseline")
+            mac_session.check_rewrite(arm)
         tables[gates.name] = digest(gates)
         save(arm / "report.json", report)
         with self.assertRaisesRegex(ValueError, "observers"):
-            mac_session.check_rewrite(arm, "baseline")
+            mac_session.check_rewrite(arm)
 
     def test_measured_apple_sections(self):
         # Synthetic Mach-O load commands, one 16 KiB page per guest section.

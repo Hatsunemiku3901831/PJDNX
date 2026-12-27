@@ -2635,7 +2635,7 @@
       "sha256": "f9cd763fb1b7dd30fc17e0414c3512cdeffcd68c30c93663a1c8a16a03d886e8",
       "git_blob_sha": "0855e017028b93a34feccb4ba3c955d14ad02cda",
       "category": "ios",
-      "local_sha256": "09a8288c84530883c05f6a62f24af523ce5494b5f12ddb81e6e5be75e6b15919"
+      "local_sha256": "1ab8ccadc7741459108e902487d821d58b20cf3f641aa0f8e1ed645f80a79968"
     },
     {
       "path": "dm/ios/Sources/DmHostingController.swift",
@@ -2676,7 +2676,7 @@
       "sha256": "38aaa0542d4ec4c96816130eabbcef86296353b94ca49fab29a20a37eaded473",
       "git_blob_sha": "b15849e393b8842df2c02f232b737f7af53b3cef",
       "category": "ios",
-      "local_sha256": "41b1d893a4b29206a8f65443c963727f46bfde2b0f5071b818671d93fb655bf1"
+      "local_sha256": "cc6d039e07bce106a6854663298b893dcb3198a41e2481a42a3f23e6b72474e5"
     },
     {
       "path": "dm/ios/Sources/Launcher.swift",
@@ -2736,7 +2736,7 @@
       "sha256": "378123af500f49ff58be513ac1f26f54d5cb6853d4f6349529bd25dc675747ea",
       "git_blob_sha": "13f818efebb9b0eeb9aaec263d088b196acc34eb",
       "category": "ios",
-      "local_sha256": "6843f5017834dea6dd3a75e6a296e2aa7599de3796b2bf9c66fec67d66a097d2"
+      "local_sha256": "1acc16321fb3cc6db6a77d330ba6df0ec69376520db9f8932e974f7d95369966"
     },
     {
       "path": "dm/ios/Sources/ios_audio_channels.h",
@@ -2753,7 +2753,7 @@
       "sha256": "220ab713a862559aafcd62c60c3c7b335ee92a72513c6cc2e766c5a1b333dde0",
       "git_blob_sha": "fc6358094ac60ad6f4d39707a1ed360f4e181445",
       "category": "ios",
-      "local_sha256": "4e821d9ecb4de597e0eb811e2a8b51d7355d57a6aa4fc5b8b22cea078f9b887d"
+      "local_sha256": "b2b4d081d9216ae9f347ed32e5b34c411436245b5b8f46f67fa49b93d5e72179"
     },
     {
       "path": "dm/ios/Sources/player_env.h",
@@ -2770,7 +2770,7 @@
       "sha256": "9f0fafaf1d6f2205752f584c9bdbff06f80abf470f298ccb3825ab7aa6673e0f",
       "git_blob_sha": "6640bf73dbf916c75514cc7b1fb3f6f49c56c2d6",
       "category": "ios",
-      "local_sha256": "7eb89227b0775c1a55df3dbcb13b4eddf8ff1c47d4c1be92ff6581be44ebeb65"
+      "local_sha256": "4b271dfbc40470769dafd4f279f552d26f8ead5e6f241235809c4a218a5469ee"
     },
     {
       "path": "dm/ios/tools/build_ipa.sh",
@@ -2779,7 +2779,7 @@
       "sha256": "0f9b8231553d15f015514cb79f607db7faf826cca21db58287c98401a69dbac8",
       "git_blob_sha": "ad3b85b8be434e71ccfff5aedd29937d50a00584",
       "category": "ios",
-      "local_sha256": "41a2397dc5da31aa9f8bce46d205fea9f791fbae974c82b600995ee7292e6c6d"
+      "local_sha256": "67e7020994762009ea05b4c7bfc11e3370f33f80ab945f897217fadebc28251c"
     },
     {
       "path": "dm/ios/tools/gen_build.py",

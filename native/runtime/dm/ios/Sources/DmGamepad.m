@@ -1,27 +1,7 @@
 #include "PJDBuild.h"
-#if PJD_ENSEMBLE
 // EDAN: symmetric touch keys, and two undrawn sticks that take any other touch in their half. See PJDPad.h and PJDPadEditor.h.
-#else
-// Virtual gamepad (Nintendo button positions), physical controllers and keyboards (GameController), handed to the host through dm_input_set and dm_pad_set_player (hle_hid.c, bit layout in dm_input.h).
-//   One unified virtual gamepad layout (Pro Controller style), plus Tap mode in handheld mode, configured in the in-game menu (GameMenu.swift); choices are kept in NSUserDefaults (each game is its own app, so per game); the first launch starts in Tap when the game profile sets pad_layout touch (DM_GAME_PAD_LAYOUT == 2).
-//   The menu button starts at the top centre and can be dragged within the safe area (saved per game; dropping near top centre snaps back to default). DM_MENU_BUTTON selects its idle behaviour (startup-only):
-//     dim (default) dims to 25% after three idle seconds and brightens when touched; fade hides to 0% after three idle seconds until any touch reveals it (without opening the menu); off hides it completely.
-//   Tap (touch): no control but the menu button, every other touch goes to the game's local touch viewport; offered only while the game is in handheld mode, the only one in which it reads the touch screen (Balatro, played by touch).
-//   Virtual gamepad: top corners ZL above L (one column), ZR above R likewise, teardrops with the tip toward the screen corner; − and + side by side at the top centre; L3 / R3 (small round keys in the top row, inward of ZL / ZR);
-//     the left stick in the bottom-left corner (fixed ring, tilt measured from the ring centre, small dead zone), the D-pad inward of and below the left stick (8-way; when the left stick is hidden in Touch controls, the D-pad moves into the bottom-left thumb spot and expands to match the left stick's size),
-//     the A (right) B (bottom) X (top) Y (left) diamond in the bottom-right corner (sliding a finger between keys switches keys), and a right stick that is not drawn (a touch landing in the right third of the screen on no control holds it: centred where it lands, the centre dragged along once the finger passes the stick radius).
-//     Left stick, D-pad, Right stick and L3 / R3 are all on by default and individually toggleable in the in-game Touch controls menu.
-//   Touch-down ownership: the menu button where it is nearer than a locked key (a view of its own, DmMenuButton), locked keys next (shoulders, − / +, L3 / R3), then whichever of the diamond, the D-pad and the left stick has the smallest distance / grab radius (the left stick's grab circle borders the D-pad),
-//     then the right stick for a touch in the right third.
-//   Everything hugs the edges and corners to leave the picture room; controls sit over the picture, one CAShapeLayer each: a press only swaps the fill, a stick only moves its knob, nothing redraws the whole screen.
-//   Touches no control takes (outside the right third while the right stick is on) go to the game's touch screen when DmLayout assigns a local game viewport (pushGame; Super Mario Galaxy's pointer in handheld mode).
-#endif
 //   The virtual gamepad (all but the menu button) hides while a physical controller is connected, and after a mapped physical keyboard key press until a direct screen touch or keyboard disconnect; unclaimed touches go to the game only when a local game viewport exists. Physical controllers keep every button (D-pad and right stick included) and map by position: bottom = B, right = A, left = Y, top = X (same positions as on a Switch controller); a Nintendo pad maps by its labels (pad_apple.h).
-#if PJD_ENSEMBLE
 //   EDAN physical keyboard bindings are compiled from keyboard.tsv.
-#else
-//   Physical keyboards (GCKeyboard) use the Mac key map (front_mac.m): WASD left stick, arrow keys D-pad (with Shift held: right stick), J=A K=B U=X I=Y, F/G stick presses, Q/E/Z/C = L/R/ZL/ZR, Return=+ Tab=−, [ / ] = SL/SR on a single Joy-Con, Space=shake.
-#endif
 //   Each physical controller is a player of its own (local co-op), as on the Mac: the first one connected is player 1, together with the touch gamepad and physical keyboard, the next player 2, and so on up to 8; see "Physical controllers" below.
 //   Shaking the phone shakes the controller (DM_BTN_SHAKE: its six-axis sensor, hle_hid.c), whichever controls are in use; see "Shaking the phone" below.
 #import <UIKit/UIKit.h>
@@ -50,95 +30,20 @@ enum { B_A = 0, B_B, B_X, B_Y, B_LS, B_RS, B_L, B_R, B_ZL, B_ZR, B_PLUS, B_MINUS
 enum { C_NONE = 0, C_STICK, C_DPAD, C_FACE, C_BTN, C_GAME };   // which control a touch holds; C_GAME: none, the touch goes to the game's touch screen (finger slot << 8)
 
 static pthread_mutex_t g_mu = PTHREAD_MUTEX_INITIALIZER;
-#if PJD_ENSEMBLE
 static uint64_t g_touch_btn, g_shake_btn;
 #import "PJDKeyboard.h"
-#else
-static uint64_t g_touch_btn, g_shake_btn, g_kbd_btn;
-static int g_kbd_w, g_kbd_a, g_kbd_s, g_kbd_d;
-static int g_kbd_rl, g_kbd_ru, g_kbd_rr, g_kbd_rd;   // arrow keys pressed with Shift held: right stick (released as right stick regardless of Shift state)
-#endif
 static int32_t g_touch_lx, g_touch_ly, g_touch_rx, g_touch_ry;
 static int32_t axis_pick(int32_t a, int32_t b) { return abs(b) > abs(a) ? b : a; }
 static void publish(void) {   // touch gamepad, physical keyboard and shake; the host ORs them with player 1's controller and takes whichever stick is deflected more (hle_hid.c)
     pthread_mutex_lock(&g_mu);
-#if PJD_ENSEMBLE
     int32_t klx = kbd_axis(0, 0), kly = kbd_axis(0, 1);
     int32_t krx = kbd_axis(1, 0), kry = kbd_axis(1, 1);
     dm_input_set(g_touch_btn | g_shake_btn | key_state_buttons(kbd.held),
-#else
-    int32_t klx = (g_kbd_d - g_kbd_a) * DM_STICK_MAX, kly = (g_kbd_w - g_kbd_s) * DM_STICK_MAX;
-    int32_t krx = (g_kbd_rr - g_kbd_rl) * DM_STICK_MAX, kry = (g_kbd_ru - g_kbd_rd) * DM_STICK_MAX;
-    dm_input_set(g_touch_btn | g_shake_btn | g_kbd_btn,
-#endif
                  axis_pick(g_touch_lx, klx), axis_pick(g_touch_ly, kly),
                  axis_pick(g_touch_rx, krx), axis_pick(g_touch_ry, kry));
     pthread_mutex_unlock(&g_mu);
 }
 
-#if !PJD_ENSEMBLE
-// ---- Physical keyboard (GCKeyboard, Mac key map from front_mac.m) ----
-static uint64_t kbd_button(GCKeyCode code) {
-    if (code == GCKeyCodeKeyJ) return DM_BTN_A;
-    if (code == GCKeyCodeKeyK) return DM_BTN_B;
-    if (code == GCKeyCodeKeyU) return DM_BTN_X;
-    if (code == GCKeyCodeKeyI) return DM_BTN_Y;
-    if (code == GCKeyCodeKeyF) return DM_BTN_LS;
-    if (code == GCKeyCodeKeyG) return DM_BTN_RS;
-    if (code == GCKeyCodeKeyQ) return DM_BTN_L;
-    if (code == GCKeyCodeKeyE) return DM_BTN_R;
-    if (code == GCKeyCodeKeyZ) return DM_BTN_ZL;
-    if (code == GCKeyCodeKeyC) return DM_BTN_ZR;
-    if (code == GCKeyCodeReturnOrEnter) return DM_BTN_PLUS;
-    if (code == GCKeyCodeTab) return DM_BTN_MINUS;
-    if (code == GCKeyCodeLeftArrow) return DM_BTN_LEFT;
-    if (code == GCKeyCodeUpArrow) return DM_BTN_UP;
-    if (code == GCKeyCodeRightArrow) return DM_BTN_RIGHT;
-    if (code == GCKeyCodeDownArrow) return DM_BTN_DOWN;
-    if (code == GCKeyCodeOpenBracket) return DM_BTN_RSL;
-    if (code == GCKeyCodeCloseBracket) return DM_BTN_RSR;
-    if (code == GCKeyCodeSpacebar) return DM_BTN_SHAKE;
-    return 0;
-}
-static int *kbd_rstick_axis(GCKeyCode code) {
-    if (code == GCKeyCodeLeftArrow) return &g_kbd_rl;
-    if (code == GCKeyCodeUpArrow) return &g_kbd_ru;
-    if (code == GCKeyCodeRightArrow) return &g_kbd_rr;
-    if (code == GCKeyCodeDownArrow) return &g_kbd_rd;
-    return NULL;
-}
-static BOOL kbd_key(GCKeyCode code, BOOL pressed, BOOL shift) {
-    int down = pressed ? 1 : 0;
-    uint64_t button = kbd_button(code);
-    int *rs = kbd_rstick_axis(code);
-    pthread_mutex_lock(&g_mu);
-    if (code == GCKeyCodeKeyW) g_kbd_w = down;
-    else if (code == GCKeyCodeKeyA) g_kbd_a = down;
-    else if (code == GCKeyCodeKeyS) g_kbd_s = down;
-    else if (code == GCKeyCodeKeyD) g_kbd_d = down;
-    else if (rs) {
-        // Shift + arrow drives the right stick; releasing an arrow clears both right stick and D-pad so modifier transitions never leave either stuck.
-        if (down && shift) { *rs = 1; g_kbd_btn &= ~button; }
-        else if (down) { *rs = 0; g_kbd_btn |= button; }
-        else { *rs = 0; g_kbd_btn &= ~button; }
-    } else if (button) {
-        g_kbd_btn = down ? (g_kbd_btn | button) : (g_kbd_btn & ~button);
-    } else {
-        pthread_mutex_unlock(&g_mu);
-        return NO;
-    }
-    pthread_mutex_unlock(&g_mu);
-    publish();
-    return YES;
-}
-static BOOL kbd_clear_locked(void) {
-    BOOL had = g_kbd_btn || g_kbd_w || g_kbd_a || g_kbd_s || g_kbd_d || g_kbd_rl || g_kbd_ru || g_kbd_rr || g_kbd_rd;
-    g_kbd_btn = 0;
-    g_kbd_w = g_kbd_a = g_kbd_s = g_kbd_d = 0;
-    g_kbd_rl = g_kbd_ru = g_kbd_rr = g_kbd_rd = 0;
-    return had;
-}
-#endif
 static void kbd_reset(void) {
     pthread_mutex_lock(&g_mu);
     BOOL had = kbd_clear_locked();
@@ -209,57 +114,21 @@ static void phone_motion_start(UIView *body) {
     }];
 }
 
-#if PJD_ENSEMBLE
 static const CGFloat K_MENU_R = 15, K_FULL = 0.8, K_DEAD = 0.1;
-#else
-// ---- Layout constants (in u; x measured from the outer edge, the right half mirrors) ----
-static const CGFloat
-    K_ZL_X = 44, K_ZL_Y = 40, K_ZL_R = 26,          // ZL / ZR: centre from the outer edge and the top, radius
-    K_L_X = 44, K_L_Y = 108, K_L_R = 24,            // L / R: same column as ZL / ZR
-    K_DROP_TIP = 1.45,                              // teardrop tip distance from the centre (times the radius)
-    K_CORNER_IN = 0.5,                              // how far the bottom-corner controls reach into the side safe-area inset (in landscape there is only the rounded screen corner there; the Dynamic Island is mid-edge)
-    K_FACE_X = 81, K_PAD_Y = 82,                    // diamond centre from the outer edge; diamond and stick centre from the bottom (B's lower edge about 5 above it)
-    K_FACE_GAP = 50, K_FACE_R = 27,                 // diamond: key distance from the centre, key radius
-    K_PILL_DX = 52, K_PILL_Y = 22, K_PILL_W = 50, K_PILL_H = 28,   // − / +: centre from the screen's midline (the middle goes to the layout button) and from the top, size
-    K_MENU_R = 15,                                  // menu button: top centre, level with − / +; it takes a touch within 1.6 times this (at least 22 points, half of a 44-point target)
-    K_STICK_X = 81, K_STICK_R = 77, K_KNOB_R = 30,  // left stick: mirrors the diamond, the ring as large as the whole diamond (key distance + key radius), the knob a little larger than a diamond key
-    K_STICK_GRAB = 1.4,                             // how near the ring centre a touch-down grabs a stick (times the ring radius)
-    K_FULL = 0.8,                                   // full tilt at this fraction of the ring radius (the knob still travels to the ring edge)
-    K_DEAD = 0.1,                                   // stick dead zone (times the ring radius)
-    // D-pad, right stick, and stick clicks
-    K_LOW_X = 231, K_LOW_Y = 64,                    // D-pad centre from the outer edge and the bottom (inward of and below the left stick, as on a Pro Controller)
-    K_DPAD_R = 48, K_ARM_W = 17, K_ARM_IN = 11,     // D-pad: arm outer edge from the centre, half-width, tip from the centre (scaled to K_STICK_R when left stick is hidden)
-    K_DPAD_GRAB = 1.3,                              // D-pad grab radius (times the outer edge)
-    K_RSTICK_R = 60,                                // right stick (not drawn): radius around its centre, the touch-down point
-    K_RSWIPE = 1.0 / 3,                             // right stick area: this fraction of the screen width from the right edge (not in u)
-    K_CLICK_X = 102, K_CLICK_R = 17;                // L3 / R3: centre from the outer edge (level with ZL / ZR), radius
-#endif
 static const NSTimeInterval K_MENU_SHOWN = 3;       // seconds at full opacity before dimming / auto-hiding
 static const CGFloat K_MENU_IDLE_ALPHA = 0.25;      // idle opacity in Dimmed mode
 typedef NS_ENUM(NSInteger, DmMenuMode) { DmMenuModeDim = 0, DmMenuModeFade = 1, DmMenuModeOff = 2 };
-#if PJD_ENSEMBLE
 static NSString *const k_layout_key = @"EDAN.Pad.Layout";   // NSUserDefaults: 2 = Tap, any other value = touch gamepad (keeps earlier 0/1 saves compatible)
 static NSString *const k_menu_position_key = @"EDAN.MenuPosition";
 static NSString *const k_swap_face_key = @"EDAN.Pad.SwapFace";   // NSUserDefaults: YES swaps A/B and X/Y on the touch diamond
 static NSString *const k_show_key = @"EDAN.Pad.Show";            // NSUserDefaults: 4 ints [ls, dpad, rs, l3r3], 1 = shown (default), 0 = hidden
 static NSString *const k_scale_key = @"EDAN.Pad.Scale";          // NSUserDefaults: 80, 100 (absent), or 120 (percent)
 static NSString *const k_opacity_key = @"EDAN.Pad.Opacity";      // NSUserDefaults: 25, 50, 75, or 100 (absent) (percent)
-#else
-static const int k_btns[] = {B_ZL, B_L, B_ZR, B_R, B_MINUS, B_PLUS, B_LS, B_RS};   // keys locked at touch-down
-static NSString *const k_layout_key = @"DmPadLayout";   // NSUserDefaults: 2 = Tap, any other value = touch gamepad (keeps earlier 0/1 saves compatible)
-static NSString *const k_menu_position_key = @"DmMenuPosition";
-static NSString *const k_swap_face_key = @"DmPadSwapFace";   // NSUserDefaults: YES swaps A/B and X/Y on the touch diamond
-static NSString *const k_show_key = @"DmPadShow";            // NSUserDefaults: 4 ints [ls, dpad, rs, l3r3], 1 = shown (default), 0 = hidden
-static NSString *const k_scale_key = @"DmPadScale";          // NSUserDefaults: 80, 100 (absent), or 120 (percent)
-static NSString *const k_opacity_key = @"DmPadOpacity";      // NSUserDefaults: 25, 50, 75, or 100 (absent) (percent)
-#endif
 enum { P_LSTICK = 0, P_DPAD, P_RSTICK, P_L3R3, P_N };        // toggleable touch controls (all on by default)
 int dm_opmode(void);   // hle_oe.c: 0 = handheld
-#if PJD_ENSEMBLE
 
 #import "PJDPad.h"
 #import "PJDPadEditor.h"
-#endif
 
 @interface DmGamepad : UIView
 - (void)arrange:(DmLayout)layout;
@@ -289,22 +158,14 @@ static int cp_handle_key(GCKeyCode code, BOOL pressed);   // Controller applet p
 @implementation DmGamepad {
     NSMapTable<UITouch *, NSNumber *> *_owner;     // touch → control (with the key for C_BTN or the stick for C_STICK, << 8)
     UITouch *_stick[2]; CGPoint _stickNow[2];      // the touch holding each stick and where it is now (0 left, 1 right)
-#if PJD_ENSEMBLE
     PJDPad *_ps;
     PJDPadEditor *_editor;
     CGPoint _centre[2];                            // each stick's centre: where its touch landed, dragged along past the stick radius
-#else
-    CGPoint _rCentre;                              // the right stick's centre: where its touch landed, dragged along past K_RSTICK_R
-#endif
     uint64_t _faceBits, _dpadBits, _btnBits;
     NSMapTable<UITouch *, NSNumber *> *_faceOf;    // which keys each touch on the diamond currently holds
     CAShapeLayer *_key[B_N]; CATextLayer *_label[B_N];   // one layer per key
-#if PJD_ENSEMBLE
     CAShapeLayer *_glyph[B_N];
     UIColor *_inks[4];
-#else
-    CAShapeLayer *_ring, *_knob;                   // the left stick (the right one is not drawn)
-#endif
     DmMenuButton *_menu;                           // opens the in-game menu (GameMenu.swift)
     DmMenuMode _menuMode;                          // DM_MENU_BUTTON: dim (25% idle), fade (0% until touch), off (hidden)
     BOOL _menuIsOpen, _menuDragging;               // keep the gear visible while it or its menu is in use
@@ -381,30 +242,12 @@ static BOOL parseMenuPosition(NSString *value, CGPoint *out) {
             k_ringFill = [UIColor colorWithWhite:1 alpha:0.06]; k_text = [UIColor colorWithWhite:1 alpha:0.6]; k_textOn = [UIColor colorWithWhite:0 alpha:0.7];
         });
         _controls = [CALayer layer]; [self.layer addSublayer:_controls];
-#if PJD_ENSEMBLE
         [self pjdCreate];
-#else
-        _ring = shape(_controls); _ring.fillColor = k_ringFill.CGColor;
-        _knob = shape(_controls);
-        CAShapeLayer *in = [CAShapeLayer layer]; in.fillColor = nil; in.strokeColor = k_line.CGColor; in.lineWidth = 1.5;   // inner ring of the knob
-        [_knob addSublayer:in];
-        static NSString *const names[B_N] = {@"A", @"B", @"X", @"Y", @"L3", @"R3", @"L", @"R", @"ZL", @"ZR", @"+", @"−"};
-        for (int b = 0; b < B_N; b++) {
-            _key[b] = shape(_controls);
-            if (names[b]) _label[b] = label(_key[b], names[b]);   // the D-pad arms carry no label
-        }
-#endif
         _menu = [DmMenuButton buttonWithType:UIButtonTypeCustom];
         _menu.backgroundColor = k_idle; _menu.layer.borderColor = k_line.CGColor; _menu.layer.borderWidth = 1.5;
         _menu.layer.shadowColor = UIColor.blackColor.CGColor; _menu.layer.shadowOpacity = 0.2; _menu.layer.shadowRadius = 3; _menu.layer.shadowOffset = CGSizeMake(0, 1);
-#if PJD_ENSEMBLE
         _menu.tintColor = k_text; _menu.accessibilityLabel = @"游戏设置";
         _ignoreSaved = NO; // EDAN touch preferences only
-#else
-        _menu.tintColor = k_text; _menu.accessibilityLabel = @"Menu";
-        const char *ignoreSaved = getenv("DM_SAVED_CHOICES");
-        _ignoreSaved = ignoreSaved && !strcmp(ignoreSaved, "0");
-#endif
         _padScale = 100; _padOpacity = 100;
         CGPoint savedPos = CGPointZero;
         if (!_ignoreSaved && parseMenuPosition([NSUserDefaults.standardUserDefaults stringForKey:k_menu_position_key], &savedPos)) {
@@ -427,11 +270,7 @@ static BOOL parseMenuPosition(NSString *value, CGPoint *out) {
         _menu.hidden = _menuMode == DmMenuModeOff;   // read once per start: the gear is the only way into the in-game menu, so that menu does not offer this switch
         [self showMenu];
         NSNumber *saved = [NSUserDefaults.standardUserDefaults objectForKey:k_layout_key];
-#if PJD_ENSEMBLE
         int l = saved ? (int)saved.integerValue : 1;
-#else
-        int l = saved ? (int)saved.integerValue : DM_GAME_PAD_LAYOUT;
-#endif
         _tap = l == 2 && dm_opmode() == 0;   // Tap only in handheld mode (env.txt's DM_OPMODE may have changed it)
         [self applyOpacity];
         [self applyLayout];
@@ -470,13 +309,11 @@ static BOOL parseMenuPosition(NSString *value, CGPoint *out) {
 - (int)padScale { return _padScale; }
 - (int)padOpacity { return _padOpacity; }
 - (BOOL)customChanged {
-#if PJD_ENSEMBLE
     for (int i = 0; i < 2; ++i)
         for (int b = 0; b < PJDCount; ++b) {
             PJDPlacement p = _ps->pages[i][b];
             if (p.x >= 0 || p.scale != 1 || p.opacity != 1) return YES;
         }
-#endif
     if (_swapFace || _padScale != 100 || _padOpacity != 100) return YES;
     for (int c = 0; c < P_N; c++) if (_hidden[c]) return YES;
     return NO;
@@ -514,24 +351,9 @@ static BOOL parseMenuPosition(NSString *value, CGPoint *out) {
 }
 - (void)applyOpacity {   // scale each leaf layer's colors directly so _controls.opacity stays 1 (no full-screen off-screen compositing pass)
     CGFloat op = _padOpacity / 100.0;
-#if !PJD_ENSEMBLE
-    _cIdle = [UIColor colorWithWhite:1 alpha:0.14 * op];
-    _cOn = [UIColor colorWithWhite:1 alpha:0.45 * op];
-    _cLine = [UIColor colorWithWhite:1 alpha:0.38 * op];
-    _cRingFill = [UIColor colorWithWhite:1 alpha:0.06 * op];
-    _cText = [UIColor colorWithWhite:1 alpha:0.6 * op];
-    _cTextOn = [UIColor colorWithWhite:0 alpha:0.7 * op];
-    float sh = (float)(0.2 * op);
-#endif
     [CATransaction begin]; [CATransaction setDisableActions:YES];
-#if PJD_ENSEMBLE
     float sh = 0.2 * op;
     [self pjdColors:op];
-#else
-    _ring.fillColor = _cRingFill.CGColor; _ring.strokeColor = _cLine.CGColor; _ring.shadowOpacity = sh;
-    _knob.strokeColor = _cLine.CGColor; _knob.shadowOpacity = sh;
-    ((CAShapeLayer *)_knob.sublayers.firstObject).strokeColor = _cLine.CGColor;
-#endif
     for (int b = 0; b < B_N; b++) { _key[b].strokeColor = _cLine.CGColor; _key[b].shadowOpacity = sh; }
     [CATransaction commit];
     [self refresh];
@@ -576,11 +398,9 @@ static BOOL parseMenuPosition(NSString *value, CGPoint *out) {
 }
 - (void)resetCustomPrefs {
     [self reset];
-#if PJD_ENSEMBLE
     [_ps resetPage:0];
     [_ps resetPage:1];
     [_ps save];
-#endif
     _swapFace = NO;
     memset(_hidden, 0, sizeof _hidden);
     _padScale = 100; _padOpacity = 100;
@@ -592,7 +412,6 @@ static BOOL parseMenuPosition(NSString *value, CGPoint *out) {
 }
 - (void)applyLayout {   // show / hide controls for Tap mode and per-control toggles
     [CATransaction begin]; [CATransaction setDisableActions:YES];
-#if PJD_ENSEMBLE
     for (int b = 0; b < B_N; ++b) {
         BOOL hide = b >= B_LEFT ? !self.dpadOn : ((b == B_LS || b == B_RS) && !self.stickClicksOn);
         _ps->targets[b].shown = !_tap && !hide;
@@ -600,10 +419,6 @@ static BOOL parseMenuPosition(NSString *value, CGPoint *out) {
     }
     for (int i = 0; i < 2; ++i)
         _ps->targets[PJDStickL+i].shown = !_tap && (i ? self.rightStickOn : self.leftStickOn);
-#else
-    for (int b = 0; b < B_N; b++) _key[b].hidden = _tap || (b >= B_LEFT ? !self.dpadOn : (isClick(b) && !self.stickClicksOn));
-    _ring.hidden = _knob.hidden = _tap || !self.leftStickOn;
-#endif
     [CATransaction commit];
 }
 - (BOOL)tapMode { return _tap; }
@@ -650,81 +465,17 @@ static BOOL parseMenuPosition(NSString *value, CGPoint *out) {
     [self setNeedsLayout];
 }
 - (CGRect)safe { return CGRectIntersection(_layout.controls, UIEdgeInsetsInsetRect(self.bounds, dm_game_safe_insets(self.bounds, self.safeAreaInsets, _layout.topSafeOnly))); }
-#if !PJD_ENSEMBLE
-- (CGRect)corner { if (_layout.separated) return self.safe; UIEdgeInsets i = self.safeAreaInsets; i.left *= K_CORNER_IN; i.right *= K_CORNER_IN; return UIEdgeInsetsInsetRect(self.bounds, i); }   // the rectangle the bottom-corner controls use
-#endif
 - (CGFloat)u {
-#if PJD_ENSEMBLE
     CGSize s = self.safe.size;
     CGFloat limit = MIN(s.width / 625, s.height / 355);
     CGFloat base = MIN(1.5, MIN(s.width / 710, s.height / 405));
     return MAX(0.01, MIN(limit, base * _padScale / 100.0));
-#else
-    CGFloat base = _layout.separated ? MIN(MIN(self.safe.size.height / 430.0, self.safe.size.width / 700.0), 1.3) : MIN(self.bounds.size.height / 430.0, 1.3);
-    return base * (_padScale / 100.0);   // 1 = 430 points tall (iPhone Pro Max landscape) at 100%
-#endif
 }
-#if PJD_ENSEMBLE
 - (CGPoint)stickCentre:(int)i { return _centre[i]; }
 - (CGFloat)stickR:(int)i { return _ps->targets[PJDStickL+i].radius; }
 - (CGPoint)defaultMenuCenter {
     return CGPointMake(CGRectGetMidX(self.safe), CGRectGetMinY(self.safe) + MAX(22, 31*self.u));
-#else
-static CGPoint side(CGRect s, int right, CGFloat dx, CGFloat y) { return CGPointMake(right ? CGRectGetMaxX(s) - dx : CGRectGetMinX(s) + dx, y); }
-- (BOOL)portraitControls { return _layout.separated && self.bounds.size.height > self.bounds.size.width; }
-- (CGPoint)portraitThumbCenter:(BOOL)right {
-    CGRect s = self.safe;
-    return CGPointMake(CGRectGetMinX(s) + s.size.width * (right ? 0.72 : 0.28),
-                       CGRectGetMinY(s) + s.size.height * 0.58);
-#endif
 }
-#if !PJD_ENSEMBLE
-- (CGPoint)faceCenter { CGRect s = self.corner; CGFloat u = self.u;
-    if (self.portraitControls) return [self portraitThumbCenter:YES];
-    CGFloat edge = _layout.separated ? self.faceGap + self.faceHitR : 0;
-    return side(s, 1, MAX(K_FACE_X * u, edge), CGRectGetMaxY(s) - MAX(K_PAD_Y * u, edge)); }
-- (CGFloat)faceGap { return K_FACE_GAP * self.u; }
-- (CGFloat)faceR { return K_FACE_R * self.u; }
-- (CGFloat)faceHitR { return MAX(self.faceR * 1.25, _layout.separated ? 22 : 0); }
-- (CGPoint)facePos:(int)b { CGPoint c = self.faceCenter; CGFloat g = self.faceGap;
-    if (_swapFace) b ^= 1;   // B_A(0)<->B_B(1), B_X(2)<->B_Y(3): Switch positions <-> Xbox positions
-    switch (b) { case B_A: return CGPointMake(c.x + g, c.y); case B_B: return CGPointMake(c.x, c.y + g); case B_X: return CGPointMake(c.x, c.y - g); default: return CGPointMake(c.x - g, c.y); } }
-- (CGPoint)stickHome {
-    if (self.portraitControls) {
-        CGPoint p = [self portraitThumbCenter:NO];
-        if (self.dpadOn) p.x -= self.dpadR + 6 * self.u;
-        return p;
-    }
-    CGRect s = self.corner;
-    return side(s, 0, K_STICK_X * self.u, CGRectGetMaxY(s) - K_PAD_Y * self.u);
-}
-- (CGPoint)stickCentre:(int)i { return i ? _rCentre : self.stickHome; }
-- (CGFloat)stickR:(int)i { return (i ? K_RSTICK_R : K_STICK_R) * self.u; }
-- (BOOL)inRightArea:(CGPoint)p { CGRect b = _layout.controls; return p.x >= CGRectGetMaxX(b) - b.size.width * K_RSWIPE; }
-- (CGPoint)dpadCenter {
-    if (self.portraitControls) {
-        CGPoint p = [self portraitThumbCenter:NO];
-        if (self.leftStickOn) p.x += [self stickR:0] + 6 * self.u;
-        return p;
-    }
-    if (!self.leftStickOn) return self.stickHome;   // D-pad-only: sit in the bottom-left thumb corner
-    CGRect s = self.corner; CGFloat u = self.u;
-    return side(s, 0, K_LOW_X * u, CGRectGetMaxY(s) - K_LOW_Y * u);
-}
-- (CGFloat)dpadR { return (self.leftStickOn ? K_DPAD_R : K_STICK_R) * self.u; }
-static BOOL isDrop(int b) { return b == B_ZL || b == B_L || b == B_ZR || b == B_R; }
-static BOOL isClick(int b) { return b == B_LS || b == B_RS; }
-- (CGPoint)dropCenter:(int)b { CGRect s = self.safe; CGFloat u = self.u; BOOL z = b == B_ZL || b == B_ZR;
-    CGFloat edge = _layout.separated ? 22 : 0;
-    return side(s, b == B_ZR || b == B_R, MAX((z ? K_ZL_X : K_L_X) * u, edge), CGRectGetMinY(s) + MAX((z ? K_ZL_Y : K_L_Y) * u, edge)); }
-- (CGFloat)dropR:(int)b { return (b == B_ZL || b == B_ZR ? K_ZL_R : K_L_R) * self.u; }
-- (CGPoint)clickCenter:(int)b { CGRect s = self.safe; CGFloat u = self.u; CGFloat edge = _layout.separated ? 22 : 0;
-    return side(s, b == B_RS, MAX(K_CLICK_X * u, edge), CGRectGetMinY(s) + MAX(K_ZL_Y * u, edge)); }
-- (CGRect)pillRect:(int)b { CGRect s = self.safe; CGFloat u = self.u, w = K_PILL_W * u, h = K_PILL_H * u;
-    CGPoint c = CGPointMake(CGRectGetMidX(s) + (b == B_PLUS ? K_PILL_DX : -K_PILL_DX) * u, CGRectGetMinY(s) + MAX(K_PILL_Y * u, _layout.separated ? 14 : 0));   // − on the left, + on the right
-    return CGRectMake(c.x - w / 2, c.y - h / 2, w, h); }
-- (CGPoint)defaultMenuCenter { CGRect s = self.safe; return CGPointMake(CGRectGetMidX(s), CGRectGetMinY(s) + MAX(K_PILL_Y * self.u, _layout.separated ? 14 : 0)); }
-#endif
 - (CGFloat)menuHitRadius { return MAX(K_MENU_R * self.u * 1.6, 22); }
 - (CGRect)menuTravelArea {   // inset by the drawn button radius so the gear stays inside safe and top-centre remains reachable
     CGRect safe = self.safe;
@@ -734,35 +485,12 @@ static BOOL isClick(int b) { return b == B_LS || b == B_RS; }
 }
 
 static CGFloat dist(CGPoint a, CGPoint b) { return hypot(a.x - b.x, a.y - b.y); }
-#if PJD_ENSEMBLE
 - (BOOL)menuPositionLeavesControlsFree:(CGPoint)p {
-#else
-static CGFloat rectDist(CGPoint p, CGRect r) {
-    CGFloat dx = MAX(MAX(CGRectGetMinX(r) - p.x, 0), p.x - CGRectGetMaxX(r));
-    CGFloat dy = MAX(MAX(CGRectGetMinY(r) - p.y, 0), p.y - CGRectGetMaxY(r));
-    return hypot(dx, dy);
-}
-- (BOOL)menuPositionLeavesControlsFree:(CGPoint)p {   // keep the gear's hit area off every visible control's footprint
-#endif
     if (_tap || _padOff) return YES;
-#if PJD_ENSEMBLE
     CGFloat radius = self.menuHitRadius;
     for (int b = 0; b < B_N; ++b) {   // keys only: the sticks have no fixed place
         PJDTarget t = _ps->targets[b];
         if (t.shown && dist(p, t.center) < radius + t.hit) return NO;
-#else
-    CGFloat u = self.u, mr = K_MENU_R * u, hr = self.menuHitRadius;
-    if (self.leftStickOn && dist(p, self.stickHome) <= [self stickR:0] + hr) return NO;
-    if (self.dpadOn && dist(p, self.dpadCenter) <= self.dpadR + hr) return NO;
-    if (dist(p, self.faceCenter) <= self.faceGap + mr) return NO;
-    for (int b = B_A; b <= B_Y; b++) if (dist(p, [self facePos:b]) <= self.faceR + hr) return NO;
-    for (int i = 0; i < (int)(sizeof k_btns / sizeof *k_btns); i++) {
-        int b = k_btns[i];
-        if (isClick(b) && !self.stickClicksOn) continue;
-        if (isDrop(b)) { if (dist(p, [self dropCenter:b]) <= [self dropR:b] + hr) return NO; }
-        else if (isClick(b)) { if (dist(p, [self clickCenter:b]) <= K_CLICK_R * u + hr) return NO; }
-        else { if (rectDist(p, [self pillRect:b]) <= mr + 4 * u) return NO; }
-#endif
     }
     return YES;
 }
@@ -806,60 +534,11 @@ static CGFloat rectDist(CGPoint p, CGRect r) {
     }
     _menu.center = self.menuCenter;
 }
-#if PJD_ENSEMBLE
 - (BOOL)menuTakes:(CGPoint)p {
     return !_menu.hidden && !_menuDragging && dist(p, _menu.center) <= self.menuHitRadius;
-#else
-- (CGFloat)buttonDistance:(int)b point:(CGPoint)p {
-    CGFloat u = self.u;
-    if (isDrop(b)) return dist(p, [self dropCenter:b]) / MAX([self dropR:b] * 1.35, _layout.separated ? 22 : 0);
-    if (isClick(b)) return dist(p, [self clickCenter:b]) / MAX(K_CLICK_R * u * 1.35, _layout.separated ? 22 : 0);
-    CGRect r = CGRectInset([self pillRect:b], -8 * u, -8 * u);
-    if (!_layout.separated && !CGRectContainsPoint(r, p)) return CGFLOAT_MAX;
-    CGFloat w = MAX(r.size.width, _layout.separated ? 28 : 0), h = MAX(r.size.height, _layout.separated ? 28 : 0);
-    return MAX(fabs(p.x - CGRectGetMidX(r)) / (w / 2), fabs(p.y - CGRectGetMidY(r)) / (h / 2));
-#endif
 }
-#if PJD_ENSEMBLE
 - (uint64_t)faceAt:(CGPoint)p { return [_ps buttonsAt:p first:B_A]; }
 - (uint64_t)dpadAt:(CGPoint)p { return [_ps buttonsAt:p first:B_LEFT]; }
-#else
-- (int)btnAt:(CGPoint)p {   // Locked at touch-down; nearest normalized target wins overlapping separated-layout hits.
-    int best = -1; CGFloat distance = 1;
-    for (int i = 0; i < (int)(sizeof k_btns / sizeof *k_btns); i++) { int b = k_btns[i];
-        if (isClick(b) && !self.stickClicksOn) continue;
-        CGFloat d = [self buttonDistance:b point:p];
-        if (d <= 1 && (best < 0 || d < distance)) {
-            best = b; distance = d;
-            if (!_layout.separated) return b;
-        }
-    }
-    return best;
-}
-- (BOOL)menuTakes:(CGPoint)p {   // the menu button takes a touch in its hit circle unless a locked key's target is nearer (the drawn keys are hidden in Tap and with a controller)
-    if (_menu.hidden || _menuDragging) return NO;
-    CGFloat distance = dist(p, _menu.center), radius = self.menuHitRadius;
-    if (distance > radius) return NO;
-    if (_tap || _padOff || (_layout.separated && !CGRectContainsPoint(_layout.controls, p))) return YES;
-    int hit = [self btnAt:p];
-    return hit < 0 || distance / radius < [self buttonDistance:hit point:p];
-}
-- (uint64_t)faceAt:(CGPoint)p {   // keys under the finger in the diamond (between two keys both count)
-    uint64_t m = 0; CGFloat r = self.faceHitR;
-    for (int b = B_A; b <= B_Y; b++) if (dist(p, [self facePos:b]) <= r) m |= 1ull << b;
-    return m;
-}
-- (uint64_t)dpadAt:(CGPoint)p {   // 8 directions: 45° each, diagonals press two keys; a small centre circle counts as none
-    CGPoint c = self.dpadCenter; CGFloat dx = p.x - c.x, dy = p.y - c.y;
-    if (hypot(dx, dy) < self.dpadR * 0.25) return 0;
-    double a = atan2(-dy, dx) * 180 / M_PI; uint64_t m = 0;
-    if (a > -67.5 && a < 67.5) m |= 1ull << B_RIGHT;
-    if (a > 22.5 && a < 157.5) m |= 1ull << B_UP;
-    if (a > 112.5 || a < -112.5) m |= 1ull << B_LEFT;
-    if (a < -22.5 && a > -157.5) m |= 1ull << B_DOWN;
-    return m;
-}
-#endif
 - (CGPoint)knobOffset:(int)i {   // knob offset from the stick centre (clamped to the stick radius)
     if (!_stick[i]) return CGPointZero;
     CGPoint h = [self stickCentre:i]; CGFloat dx = _stickNow[i].x - h.x, dy = _stickNow[i].y - h.y, d = hypot(dx, dy), R = [self stickR:i];
@@ -893,13 +572,7 @@ static CGFloat rectDist(CGPoint p, CGRect r) {
     g_touch_btn = face | dpad | btn; g_touch_lx = ax[0]; g_touch_ly = ax[1]; g_touch_rx = ax[2]; g_touch_ry = ax[3];
     pthread_mutex_unlock(&g_mu);
     publish();
-#if PJD_ENSEMBLE
     if (changed) [self refresh];   // the sticks are not drawn
-#else
-    BOOL stick = _stick[0] != nil;   // only the left stick is drawn: the right one needs no refresh
-    if (changed || stick || _stickShown) [self refresh];   // also refresh on the stick release so the knob returns to the centre
-    _stickShown = stick;
-#endif
 }
 // Touches no control takes go to the game's touch screen, normalized on front_ios.m's actual 16:9 viewport (including portrait and tabletop splits): Super Mario Galaxy's pointer in handheld mode (profile op_mode). The host reports them only in handheld mode, as on the Switch (hle_hid.c touch_read)
 - (void)pushGame {
@@ -921,18 +594,8 @@ static CGFloat rectDist(CGPoint p, CGRect r) {
 // the gamepad lets it through. The same tests as touchesBegan
 int front_web_touch(void);
 - (BOOL)controlAt:(CGPoint)p {
-#if PJD_ENSEMBLE
     return !_padOff && !_tap && (!_layout.separated || CGRectContainsPoint(_layout.controls, p))
         && [_ps nearest:p] >= 0;   // keys only: the sticks leave the page its touches
-#else
-    if (_padOff || (_layout.separated && !CGRectContainsPoint(_layout.controls, p))) return NO;
-    if (_tap) return NO;
-    if ([self btnAt:p] >= 0) return YES;
-    if (dist(p, self.faceCenter) / (self.faceGap + MAX(self.faceR * 1.6, self.faceHitR)) <= 1) return YES;
-    if (self.dpadOn && dist(p, self.dpadCenter) / MAX(self.dpadR * K_DPAD_GRAB, _layout.separated ? 22 : 0) < 1) return YES;
-    if (self.leftStickOn && !_stick[0] && dist(p, self.stickHome) / MAX([self stickR:0] * K_STICK_GRAB, _layout.separated ? 22 : 0) < 1) return YES;
-    return self.rightStickOn && !_stick[1] && [self inRightArea:p];
-#endif
 }
 - (UIView *)hitTest:(CGPoint)p withEvent:(UIEvent *)e {
     UIView *v = [super hitTest:p withEvent:e];   // before showMenu: an auto-hidden button (alpha 0) is skipped, so the touch that brings it back does not open it
@@ -962,7 +625,6 @@ static BOOL isDirectScreenTouch(UITouch *t) {
         if (_padOff) { game |= [self gameBegin:t]; continue; }
         CGPoint p = [t locationInView:self];
         if (_layout.separated && !CGRectContainsPoint(_layout.controls, p)) { game |= [self gameBegin:t]; continue; }
-#if PJD_ENSEMBLE
         int hit = [_ps nearest:p], kind, idx = 0;
         if (hit < 0) {   // no key: the stick of this half, centred where the touch lands
             idx = [_ps stickAt:p];
@@ -973,17 +635,6 @@ static BOOL isDirectScreenTouch(UITouch *t) {
         } else if (hit <= B_Y) kind = C_FACE;
         else if (hit >= B_LEFT) kind = C_DPAD;
         else { [_owner setObject:@(C_BTN | (uint64_t)hit << 8) forKey:t]; continue; }
-#else
-        int hit = _tap ? -1 : [self btnAt:p];   // the menu button took its own touches (menuTakes)
-        if (hit >= 0) { [_owner setObject:@(C_BTN | (uint64_t)hit << 8) forKey:t]; continue; }
-        if (_tap) { game |= [self gameBegin:t]; continue; }
-        // diamond, D-pad, left stick: take the one with the smallest distance / grab radius, if it is <= 1
-        CGFloat best = 1; int kind = C_NONE, idx = 0;
-        CGFloat f = dist(p, self.faceCenter) / (self.faceGap + MAX(self.faceR * 1.6, self.faceHitR)); if (f <= best) { best = f; kind = C_FACE; }
-        if (self.dpadOn) { CGFloat d = dist(p, self.dpadCenter) / MAX(self.dpadR * K_DPAD_GRAB, _layout.separated ? 22 : 0); if (d < best) { best = d; kind = C_DPAD; } }
-        if (self.leftStickOn && !_stick[0]) { CGFloat s = dist(p, self.stickHome) / MAX([self stickR:0] * K_STICK_GRAB, _layout.separated ? 22 : 0); if (s < best) { best = s; kind = C_STICK; } }
-        if (kind == C_NONE && self.rightStickOn && !_stick[1] && [self inRightArea:p]) { kind = C_STICK; idx = 1; _rCentre = p; }   // the right stick: centred where the touch lands
-#endif
         if (kind == C_FACE) { [_owner setObject:@(C_FACE) forKey:t]; [_faceOf setObject:@([self faceAt:p]) forKey:t]; }
         else if (kind == C_DPAD) [_owner setObject:@(C_DPAD) forKey:t];
         else if (kind == C_STICK) { [_owner setObject:@(C_STICK | (uint64_t)idx << 8) forKey:t]; _stick[idx] = t; _stickNow[idx] = p; }
@@ -997,15 +648,9 @@ static BOOL isDirectScreenTouch(UITouch *t) {
     for (UITouch *t in ts) {
         uint64_t v = [_owner objectForKey:t].unsignedLongLongValue; int c = (int)(v & 0xff); CGPoint p = [t locationInView:self];
         if (c == C_FACE) [_faceOf setObject:@([self faceAt:p]) forKey:t];
-#if PJD_ENSEMBLE
         else if (c == C_STICK) { int i = (int)(v >> 8); _stickNow[i] = p;
             CGFloat d = dist(p, _centre[i]), R = [self stickR:i];   // the centre follows a finger past the stick radius, so turning back responds at once
             if (d > R) _centre[i] = CGPointMake(p.x - (p.x - _centre[i].x) * R / d, p.y - (p.y - _centre[i].y) * R / d); }
-#else
-        else if (c == C_STICK) { _stickNow[v >> 8] = p;
-            if ((v >> 8) == 1) { CGFloat d = dist(p, _rCentre), R = [self stickR:1];   // the right stick's centre follows a finger past its radius, so turning back responds at once
-                if (d > R) _rCentre = CGPointMake(p.x - (p.x - _rCentre.x) * R / d, p.y - (p.y - _rCentre.y) * R / d); } }
-#endif
         else if (c == C_GAME) game = YES;
     }
     if (game) [self pushGame];
@@ -1027,27 +672,6 @@ static BOOL isDirectScreenTouch(UITouch *t) {
 
 // ---- Shapes ----
 static CGPathRef circlePath(CGPoint c, CGFloat r) { return CGPathCreateWithEllipseInRect(CGRectMake(c.x - r, c.y - r, 2 * r, 2 * r), NULL); }
-#if !PJD_ENSEMBLE
-static CGPathRef dropPath(CGPoint c, CGFloat r, CGFloat tipAngle, CGFloat round) {   // teardrop: circle + two tangents meeting at the tip, tip slightly rounded
-    CGFloat d = r * K_DROP_TIP, th = acos(r / d);
-    CGPoint tip = CGPointMake(c.x + d * cos(tipAngle), c.y + d * sin(tipAngle));
-    CGPoint p1 = CGPointMake(c.x + r * cos(tipAngle + th), c.y + r * sin(tipAngle + th)), p2 = CGPointMake(c.x + r * cos(tipAngle - th), c.y + r * sin(tipAngle - th));
-    CGMutablePathRef p = CGPathCreateMutable();
-    CGPathMoveToPoint(p, NULL, p2.x, p2.y);
-    CGPathAddArcToPoint(p, NULL, tip.x, tip.y, p1.x, p1.y, round);
-    CGPathAddArc(p, NULL, c.x, c.y, r, tipAngle + th, tipAngle - th + 2 * M_PI, false);
-    CGPathCloseSubpath(p); return p;
-}
-static CGPathRef armPath(CGPoint c, CGFloat R, CGFloat w, CGFloat in, CGFloat angle, CGFloat round) {   // one D-pad arm: an upward pentagon (tip toward the centre) rotated by angle around the centre
-    CGPoint v[5] = {{-w, -R}, {w, -R}, {w, -(in + w)}, {0, -in}, {-w, -(in + w)}};
-    CGFloat cs = cos(angle), sn = sin(angle);
-    for (int i = 0; i < 5; i++) v[i] = CGPointMake(c.x + v[i].x * cs - v[i].y * sn, c.y + v[i].x * sn + v[i].y * cs);
-    CGMutablePathRef p = CGPathCreateMutable();
-    CGPathMoveToPoint(p, NULL, (v[4].x + v[0].x) / 2, (v[4].y + v[0].y) / 2);
-    for (int i = 0; i < 5; i++) CGPathAddArcToPoint(p, NULL, v[i].x, v[i].y, v[(i + 1) % 5].x, v[(i + 1) % 5].y, round);
-    CGPathCloseSubpath(p); return p;
-}
-#endif
 static void setPath(CAShapeLayer *l, CGPathRef p) { l.path = p; l.shadowPath = p; CGPathRelease(p); }
 static void placeLabel(CATextLayer *t, CGPoint c, CGFloat fs) {
     CTFontRef f = CTFontCreateUIFontForLanguage(kCTFontUIFontEmphasizedSystem, fs, NULL);
@@ -1057,15 +681,11 @@ static void placeLabel(CATextLayer *t, CGPoint c, CGFloat fs) {
     CFRelease(f);
 }
 
-#if PJD_ENSEMBLE
 #import "PJDPadHost.h"
 
-#endif
 - (void)layoutSubviews {
     [super layoutSubviews];
-#if PJD_ENSEMBLE
     if (CGRectIsEmpty(self.safe)) return;
-#endif
     UIWindowScene *ws = self.window.windowScene; if (ws) atomic_store(&g_iface_orient, (int)ws.effectiveGeometry.interfaceOrientation);
     CGFloat u = self.u;
     [CATransaction begin]; [CATransaction setDisableActions:YES];
@@ -1074,25 +694,7 @@ static void placeLabel(CATextLayer *t, CGPoint c, CGFloat fs) {
         _label[b].contentsScale = scale; [_label[b] setNeedsDisplay];
     }
     _controls.frame = self.layer.bounds;
-#if PJD_ENSEMBLE
     [self pjdLayout];
-#else
-    for (int b = B_A; b <= B_Y; b++) { CGPoint c = [self facePos:b]; setPath(_key[b], circlePath(c, self.faceR)); placeLabel(_label[b], c, 20 * u); }
-    for (int i = 0; i < (int)(sizeof k_btns / sizeof *k_btns); i++) { int b = k_btns[i];
-        if (isDrop(b)) {
-            BOOL right = b == B_ZR || b == B_R; CGPoint c = [self dropCenter:b];
-            setPath(_key[b], dropPath(c, [self dropR:b], right ? -M_PI_4 : -3 * M_PI_4, 4 * u)); placeLabel(_label[b], c, 16 * u);   // tip toward the near top corner
-        } else if (isClick(b)) {
-            CGPoint c = [self clickCenter:b]; setPath(_key[b], circlePath(c, K_CLICK_R * u)); placeLabel(_label[b], c, 13 * u);
-        } else {
-            CGRect rc = [self pillRect:b];
-            setPath(_key[b], CGPathCreateWithRoundedRect(rc, rc.size.height / 2, rc.size.height / 2, NULL)); placeLabel(_label[b], CGPointMake(CGRectGetMidX(rc), CGRectGetMidY(rc)), 18 * u);
-        }
-    }
-    static const struct { int b; CGFloat angle; } arms[] = {{B_UP, 0}, {B_RIGHT, M_PI_2}, {B_DOWN, M_PI}, {B_LEFT, -M_PI_2}};   // the same arm in 90° steps
-    CGFloat dScale = self.dpadR / K_DPAD_R;   // matches u beside the left stick; scales arms proportionally when expanded to K_STICK_R
-    for (int i = 0; i < 4; i++) setPath(_key[arms[i].b], armPath(self.dpadCenter, self.dpadR, K_ARM_W * dScale, K_ARM_IN * dScale, arms[i].angle, 6 * dScale));
-#endif
     CGFloat mr = K_MENU_R * u; CGPoint mc = self.menuCenter;
     if (_menuDragging) {
         CGRect area = self.menuTravelArea;
@@ -1103,43 +705,20 @@ static void placeLabel(CATextLayer *t, CGPoint c, CGFloat fs) {
     _menu.frame = CGRectMake(mc.x - mr, mc.y - mr, 2 * mr, 2 * mr); _menu.layer.cornerRadius = mr;
     _menu.layer.shadowPath = [UIBezierPath bezierPathWithOvalInRect:_menu.bounds].CGPath;
     [_menu setImage:[UIImage systemImageNamed:@"gearshape.fill" withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:13 * u weight:UIImageSymbolWeightSemibold]] forState:UIControlStateNormal];
-#if !PJD_ENSEMBLE
-    setPath(_ring, circlePath(self.stickHome, [self stickR:0]));
-    CGFloat k = K_KNOB_R * u; _knob.bounds = CGRectMake(0, 0, 2 * k, 2 * k);
-    setPath(_knob, circlePath(CGPointMake(k, k), k));
-    CAShapeLayer *in = (CAShapeLayer *)_knob.sublayers.firstObject; CGPathRef ip = circlePath(CGPointMake(k, k), k * 0.62);
-    in.frame = _knob.bounds; in.path = ip; CGPathRelease(ip);
-#endif
     [CATransaction commit];
     [self refresh];
-#if PJD_ENSEMBLE
     [_editor sync];
-#endif
 }
-#if PJD_ENSEMBLE
 - (void)safeAreaInsetsDidChange {
     [super safeAreaInsetsDidChange];
     [self reset];
     [self setNeedsLayout];
-#else
-- (void)safeAreaInsetsDidChange { [super safeAreaInsetsDidChange]; [self setNeedsLayout]; }
-- (void)refresh {   // pressed state → fill, sticks → knob position
-    uint64_t all = _faceBits | _dpadBits | _btnBits;
-    [CATransaction begin]; [CATransaction setDisableActions:YES];
-    for (int b = 0; b < B_N; b++) { BOOL on = (all >> b) & 1;
-        _key[b].fillColor = (on ? _cOn : _cIdle).CGColor; _label[b].foregroundColor = (on ? _cTextOn : _cText).CGColor; }
-    CGPoint h = self.stickHome, o = [self knobOffset:0];
-    _knob.position = CGPointMake(h.x + o.x, h.y + o.y); _knob.fillColor = (_stick[0] ? _cOn : _cIdle).CGColor;
-    [CATransaction commit];
-#endif
 }
 
 - (void)updateControlsVisibility {
     BOOL hidden = _padConnected || _kbHidden;
     if (_padOff == hidden) return;
-#if PJD_ENSEMBLE
     if (hidden && _editor) [self pjdFinish:NO];
-#endif
     _padOff = hidden;
     _controls.hidden = hidden;
     if (hidden && !_tap) [self reset];
@@ -1152,11 +731,7 @@ static void placeLabel(CATextLayer *t, CGPoint c, CGFloat fs) {
     UIWindowScene *scene = window.windowScene;
     if (!scene || scene.activationState != UISceneActivationStateForegroundActive) return NO;
     if (window.rootViewController.presentedViewController) return NO;
-#if PJD_ENSEMBLE
     if (_editor || _menuIsOpen || _textEditing.anyObject != nil) return NO;
-#else
-    if (_menuIsOpen || _textEditing.anyObject != nil) return NO;
-#endif
     return YES;
 }
 - (void)handleKeyboard:(GCKeyboardInput *)keyboard keyCode:(GCKeyCode)keyCode pressed:(BOOL)pressed {
@@ -1164,12 +739,7 @@ static void placeLabel(CATextLayer *t, CGPoint c, CGFloat fs) {
     if (cp_handle_key(keyCode, pressed)) return;
     BOOL cmd = [keyboard buttonForKeyCode:GCKeyCodeLeftGUI].isPressed || [keyboard buttonForKeyCode:GCKeyCodeRightGUI].isPressed;
     if (pressed && (cmd || keyCode == GCKeyCodeLeftGUI || keyCode == GCKeyCodeRightGUI)) return;
-#if PJD_ENSEMBLE
     if (kbd_key(keyCode, pressed) && pressed && !_padConnected && !_kbHidden) {
-#else
-    BOOL shift = [keyboard buttonForKeyCode:GCKeyCodeLeftShift].isPressed || [keyboard buttonForKeyCode:GCKeyCodeRightShift].isPressed;
-    if (kbd_key(keyCode, pressed, shift) && pressed && !_padConnected && !_kbHidden) {
-#endif
         _kbHidden = YES;
         [self updateControlsVisibility];
     }
@@ -1190,11 +760,7 @@ static void placeLabel(CATextLayer *t, CGPoint c, CGFloat fs) {
     if (now != was) _kbHidden = NO;
     kbd_reset();
     if (now != was) {
-#if PJD_ENSEMBLE
         if (now) kbd_connected(self);
-#else
-        if (now) LOG("front end: physical keyboard connected (%s)", now.vendorName.UTF8String ?: "keyboard");
-#endif
         else LOG("front end: physical keyboard disconnected");
     }
     if (now) {
@@ -1626,9 +1192,7 @@ void dm_gamepad_touch_feedback(bool on) { [g_view setTouchFeedback:on]; }
 bool dm_pad_tap(void) { return g_view && [g_view tapMode]; }
 bool dm_pad_tap_offered(void) { return dm_opmode() == 0; }
 void dm_pad_tap_set(bool on) { [g_view setTapMode:on]; }
-#if PJD_ENSEMBLE
 void pjd_edit_pad(void) { [g_view pjdEdit]; }
-#endif
 bool dm_pad_custom_offered(void) { return g_view && [g_view customOffered]; }
 bool dm_pad_swap_face(void) { return g_view && [g_view swapFace]; }
 void dm_pad_swap_face_set(bool on) { [g_view setSwapFace:on]; }

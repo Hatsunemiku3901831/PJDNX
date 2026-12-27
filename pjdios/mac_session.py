@@ -6,24 +6,10 @@ from . import binding, embed, features, mac_arm, score_hooks
 from .apple import IOS
 from .common import LOCK, MAC_PIN, MODULES, EXEFS, ROOT, digest, read, require
 
-ARM = mac_arm.ROOT
 SOURCES = features.CORE
 
 
-def registry_for(expansion):
-    if expansion and expansion.device:
-        return features.DEVICE
-    return features.REGISTRIES[13 if expansion and expansion.wide else 12]
-
-
-def rewrite(variant, *, expansion=None):
-    if variant == "ensemble":
-        return mac_arm.destination(registry_for(expansion))
-    return ARM / "baseline"
-
-
-def check_rewrite(arm, variant):
-    combined = variant == "ensemble"
+def check_rewrite(arm):
     report = read(arm / "report.json")
     require(report["upstream"] == MAC_PIN and report["object"] == digest(arm / "modules.o"),
             "wrong ARM64 build")
@@ -35,14 +21,10 @@ def check_rewrite(arm, variant):
             require(digest(arm / rel) == report["tables"][rel], f"changed guest table: {rel}")
     rows = [line.split("\t") for line in (arm / "main.gates.tsv").read_text().splitlines()]
     observed = [(int(row[3], 0), int(row[2])) for row in rows if row[1] == "obs"]
-    require(report["observers"] == len(observed) and bool(observed) == combined,
-            "unexpected observers for host variant")
-    plan, cuts = [], []
-    if combined:
-        bits = 13 if arm in (mac_arm.WIDE, mac_arm.TIMED_WIDE) else 12
-        registry = features.DEVICE if arm == mac_arm.DEVICE else features.REGISTRIES[bits]
-        plan, cuts = registry.arm(score_hooks.load_main())
-        mac_arm.verify_lock(report, mac_arm.expected(registry))
+    require(report["observers"] == len(observed) and observed,
+            "unexpected observers for host")
+    plan, cuts = features.ACTIVE.arm(score_hooks.load_main())
+    mac_arm.verify_lock(report, mac_arm.expected(features.ACTIVE))
     require(sorted(observed) == sorted((row[0], row[1]) for row in plan),
             "wrong score or lyric observers")
     require(report["modules"]["main"]["cuts"] == len(cuts), "wrong selection-screen build")
@@ -81,7 +63,7 @@ def object_header(blob, sections, build_id):
 def session_sources(*, ios):
     """Provide the same gate installation point to both NXNative Apple hosts."""
     arm = mac_arm.DEVICE
-    report = check_rewrite(arm, "ensemble")
+    report = check_rewrite(arm)
     manifest = LOCK["products"]["device"]
     policy = binding.score_policy(dict(features.HOOKS, **features.PLAY, offlineTestOnly=True), deployed=True)
     files = {}
@@ -90,14 +72,12 @@ def session_sources(*, ios):
         if name.endswith(".c"):
             filename = "hle_pjd_" + filename
         files["dm/host/" + filename] = (ROOT / "native" / name).read_text()
-    registry = features.DEVICE
+    registry = features.ACTIVE
     ctx = registry.content(None, "catalog", rows=[], songs=[], ios=ios, manifest=manifest,
-                           policy=policy, object=report["object"], masks=None, device=True)
+                           policy=policy, object=report["object"], masks=None)
     features.merge(files, registry.host_sources(None, ctx), "session")
     from . import apple
     features.merge(files, apple.devmods_sources(ios=ios), "devmods")
-    observer = "dm/host/hle_pjd_observer.c"
-    files[observer] = "#define PJD_OBSERVER_LOG 1\n" + files[observer]
     if ios:
         blob = (arm / "modules.o").read_bytes()
         files[IOS + "PJDObject.h"] = object_header(blob, embed.sections(blob), measured_build())

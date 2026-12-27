@@ -1,4 +1,4 @@
-"""Rebuild the three reference ARM64 objects and the Apple deployment."""
+"""重建 Apple 宿主使用的 ARM64 对象。"""
 
 import argparse
 import json
@@ -13,21 +13,9 @@ from .common import (
 )
 from .embed import check_role, clang_path, sections
 
-ROOT = WORK / "mac/arm"
 DEVICE = WORK / "devmods/arm/device"
 LOCK_FILE = GAME / "arm-locks.json"
 LOCKS = read(LOCK_FILE)
-WIDE = ROOT / "ensemble-wide"
-TIMED = ROOT / "ensemble-timed"
-TIMED_WIDE = ROOT / "ensemble-timed-wide"
-
-
-def destination(registry):
-    if registry.device:
-        return DEVICE
-    if features.FRAME["framerate"] == 120:
-        return TIMED_WIDE if registry.bits == 13 else TIMED
-    return WIDE if registry.bits == 13 else ROOT / "ensemble"
 
 
 def expected(registry):
@@ -46,7 +34,7 @@ def verify_lock(report, stamp):
 
 def prepare(registry, *, rebuild=False, record=False):
     key = registry.fingerprint()
-    dest = destination(registry)
+    dest = DEVICE
     root = dest.parent
     if record:
         require(key not in LOCKS["combinations"], f"禁止覆盖已有 ARM 锁 {key}")
@@ -75,27 +63,9 @@ def prepare(registry, *, rebuild=False, record=False):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--ensemble-only", action="store_true")
-    parser.add_argument("--wide-sprites", action="store_true")
-    parser.add_argument("--device", action="store_true")
     parser.add_argument("--record-lock", action="store_true", help="显式记录当前新组合，禁止更改已有锁")
     args = parser.parse_args()
-    registry = features.DEVICE if args.device else features.REGISTRIES[13 if args.wide_sprites else 12]
-    if args.record_lock:
-        prepare(registry, record=True)
-        return
-    expected(registry)
-    if not (args.ensemble_only or args.wide_sprites or args.device):
-        index = nx.setup(validator=validate_mac_nx, output=ROOT, revision=MAC_PIN)
-        text = score_hooks.load_main()
-        plans = dict(baseline=[], scores=score_hooks.sites(), combined=lyric_hooks.verified_sites(text))
-        sdk = subprocess.check_output(["xcrun", "--sdk", "iphoneos", "--show-sdk-path"], text=True).strip()
-        for name, stamp in LOCKS["reference"].items():
-            with stage(ROOT / name) as dest:
-                build(dest, plans[name], index, sdk)
-                verify_lock(read(dest / "report.json"), stamp)
-            print(name, "verified", flush=True)
-    print(prepare(registry, rebuild=True))
+    print(prepare(features.ACTIVE, rebuild=True, record=args.record_lock))
 
 
 def compiler_version():

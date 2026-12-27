@@ -5,7 +5,7 @@ import subprocess
 import sys
 import tempfile
 
-from . import apple, features, mac_arm, metal, modkit
+from . import features, mac_arm, metal, modkit
 from .mac_inputs import export_nx
 from .mac_session import check_rewrite, measured_build, session_sources
 from .common import (GAME, LANGUAGE, LOCK, MAC_PIN, MODULES, TITLE, WORK, digest, read,
@@ -37,9 +37,6 @@ def build():
         for rel, text in session_sources(ios=False).items():
             (folder / rel).write_text(text)
         host = folder / "dm/host"
-        makefile = host / "Makefile"
-        makefile.write_text(apple.once(makefile.read_text(), "CFLAGS=-O2 -g -Wall",
-                                       "CFLAGS=-DPJD_DEVMODS=1 -O2 -g -Wall"))
         env = dict(PATH="/usr/bin:/bin", PYTHON=sys.executable, PYTHONDONTWRITEBYTECODE="1",
                    DM_GAMES_DIR=str(GAME.parent), DM_GAMES_FIRST="1", TMPDIR=str(folder))
         build_log = HOST.parent / "make.log"
@@ -98,7 +95,7 @@ def environment(home, folder, plan):
 
 
 def verified_inputs():
-    check_rewrite(mac_arm.DEVICE, "ensemble")
+    check_rewrite(mac_arm.DEVICE)
     library = f"mac/b-{metal.CHAIN}.img"
     gfx = read(GFX / "report.json")
     require(gfx["upstream"] == MAC_PIN and not gfx["sources_only"] and gfx["chain"] == metal.CHAIN,

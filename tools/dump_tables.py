@@ -17,7 +17,7 @@ def main():
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
     rules = read(PROFILE / "rules.json")
-    tables = {"format": "pjdios-tables/1", "active": list(features.DEFAULT.active), "mods": sorted(features.MODS)}
+    tables = {"format": "pjdios-tables/1", "active": list(features.ACTIVE.active), "mods": sorted(features.MODS)}
     for part in (rules["common"], rules[common.PACKAGE], live()):
         for key, value in part.items():
             if isinstance(value, dict):
@@ -59,7 +59,7 @@ def live():
         },
         "cover": {"SPRITES": LOCK["sprites"]},
         "features": [
-            dict(id=key, provides=doc["provides"], replaces=doc["replaces"], enabled=key in features.DEFAULT.active)
+            dict(id=key, provides=doc["provides"], replaces=doc["replaces"], enabled=key in features.ACTIVE.active)
             for key, doc in features.AVAILABLE.items()
         ],
     }

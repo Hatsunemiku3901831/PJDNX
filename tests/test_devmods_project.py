@@ -6,10 +6,6 @@ from pjdios.common import NX, ROOT
 PROJECT = NX / "dm/ios/project.yml"
 PACKAGE = ROOT / "native/modkit"
 CHANGES = {
-    'SWIFT_ACTIVE_COMPILATION_CONDITIONS: "${PJD_SWIFT_FLAGS}"':
-        'SWIFT_ACTIVE_COMPILATION_CONDITIONS: "${PJD_SWIFT_FLAGS} PJD_DEVMODS"',
-    "OTHER_CFLAGS: $(inherited) -mcpu=apple-m1":
-        "OTHER_CFLAGS: $(inherited) -mcpu=apple-m1 -DPJD_DEVMODS=1",
     "targets:\n  DmIOS:":
         f"packages:\n  PJDModKit:\n    path: {PACKAGE}\ntargets:\n  DmIOS:",
     "      - sdk: libsqlite3.tbd":
@@ -34,7 +30,7 @@ CHANGES = {
 
 
 class DevmodsProjectTests(unittest.TestCase):
-    def test_only_five_changes(self):
+    def test_only_declared_changes(self):
         source = PROJECT.read_text()
         text = apple.devmods_project(source, package=PACKAGE)
         for old, new in CHANGES.items():

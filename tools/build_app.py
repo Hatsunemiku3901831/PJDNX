@@ -61,9 +61,9 @@ def main():
     require(MOUNTS, "请先用 tools/import_inputs.py 导入明文，见 docs/cards/workspace.md")
     inputs.restore_index(MOUNTS)
     if args.rebuild:
-        for module, *options in (("mac_arm", "--device"), ("metal",)):
+        for module, *options in (("mac_arm",), ("metal",)):
             subprocess.run([sys.executable, "-B", "-m", "pjdios." + module, *options], cwd=ROOT, check=True)
-    arm = mac_arm.prepare(features.DEVICE)
+    arm = mac_arm.prepare(features.ACTIVE)
     proof = ios.validate_artifacts(arm)
     work.mkdir(parents=True, exist_ok=True)
     env = ios.prepare_project(work, arm, bundle, team)

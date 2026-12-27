@@ -65,10 +65,8 @@ private func gameMenuItems() -> [UIMenuElement] {
     // First, above the layout and the settings: it is the one mid-game action a player reaches for often
     let shot = UIAction(title: GameMenuText.screenshot.text, image: UIImage(systemName: "camera")) { _ in front_screenshot_take() }
     items.insert(UIMenu(options: .displayInline, children: [shot]), at: 0)
-    #if PJD_DEVMODS
     let mods = UIAction(title: "MOD 管理", image: UIImage(systemName: "square.stack.3d.up")) { _ in pjdShowMods() }
     items.insert(UIMenu(options: .displayInline, children: [mods]), at: 1)
-    #endif
     return items
 }
 
@@ -82,11 +80,7 @@ private func touchControlsMenu() -> UIMenu {
     let opacities = [25, 50, 75, 100].map { pct in
         UIAction(title: "\(pct)%", state: curOpacity == pct ? .on : .off) { _ in dm_pad_opacity_set(Int32(pct)) }
     }
-    #if PJD_ENSEMBLE
     let opacityTitle = "不透明度", swapTitle = "交换 ○/× 和 △/□", resetTitle = "重置全部触控设置"
-    #else
-    let opacityTitle = "透明度", swapTitle = "交换 A/B 和 X/Y", resetTitle = "重置"
-    #endif
     let opacity = UIMenu(title: opacityTitle, options: .singleSelection, children: opacities)
     let swapOn = dm_pad_swap_face()
     let swap = UIAction(title: swapTitle, state: swapOn ? .on : .off) { _ in dm_pad_swap_face_set(!swapOn) }
@@ -98,12 +92,10 @@ private func touchControlsMenu() -> UIMenu {
         UIMenu(options: .displayInline, children: [size, opacity]),
         UIMenu(options: .displayInline, children: [swap] + toggles)
     ]
-    #if PJD_ENSEMBLE
     let edit = UIAction(title: "编辑按键布局", image: UIImage(systemName: "square.and.pencil")) { _ in
         pjd_edit_pad()
     }
     groups.insert(UIMenu(options: .displayInline, children: [edit]), at: 0)
-    #endif
     if dm_pad_custom_changed() {
         groups.append(UIMenu(options: .displayInline, children: [
             UIAction(title: resetTitle, attributes: .destructive) { _ in dm_pad_custom_reset() }
@@ -153,7 +145,6 @@ private func gameMenuRange(_ m: LauncherModel, _ s: Setting) -> UIMenuElement? {
 
 
 private func menuLabel(_ s: Setting) -> String {
-    #if PJD_ENSEMBLE
     let labels: [String: String] = [
         "DM_OPMODE": "主机模式", "DM_AUDIO_MUTE": "静音",
         "DM_VIEWPORT_CUSTOM": "自定义画面", "DM_VIEWPORT_SCALE": "画面大小",
@@ -162,19 +153,12 @@ private func menuLabel(_ s: Setting) -> String {
         "DM_TOUCH_HAPTICS": "触控反馈", "DM_RUMBLE": "游戏振动"
     ]
     return labels[s.env] ?? s.label
-    #else
-    return s.label
-    #endif
 }
 
 private extension String {
     var mapMenuText: String {
-        #if PJD_ENSEMBLE
         let labels = ["Docked": "主机模式", "Handheld": "掌机模式",
                       "Automatic": "自动", "Landscape": "横屏", "Portrait": "竖屏"]
         return labels[self] ?? self
-        #else
-        return self
-        #endif
     }
 }

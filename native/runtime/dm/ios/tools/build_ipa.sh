@@ -264,14 +264,12 @@ xcodegen generate -q > /dev/null || die "xcodegen"
 plutil -replace DMTitleID -string "$GAME" -- Gen/Info.plist || die "DMTitleID"
 # PJDIOS stamps the inputs of this build, independent of the surrounding checkout.
 COMMIT=${PJD_RUNTIME_ID:?missing PJDIOS runtime ID}
-if [ "${PJD_SWIFT_FLAGS:-}" = PJD_ENSEMBLE ]; then
-  plutil -replace PJDPadLayoutVersion -integer 1 -- Gen/Info.plist || die "PJDPadLayoutVersion"
-  plutil -replace CFBundleDevelopmentRegion -string zh_CN -- Gen/Info.plist || die "CFBundleDevelopmentRegion"
-  plutil -replace CFBundleLocalizations -json '["zh-Hans"]' -- Gen/Info.plist || die "CFBundleLocalizations"
-  plutil -replace NSBluetoothAlwaysUsageDescription -string "通过蓝牙连接 Nintendo Switch 2 手柄，请按住手柄上的同步按钮。" -- Gen/Info.plist || die "Bluetooth"
-  plutil -replace NSLocalNetworkUsageDescription -string "在当前 Wi-Fi 网络中查找其他玩家，以便本地联机。" -- Gen/Info.plist || die "Local network"
-  plutil -replace NSPhotoLibraryAddUsageDescription -string "将游戏截图保存到照片图库。" -- Gen/Info.plist || die "Photos"
-fi
+plutil -replace PJDPadLayoutVersion -integer 1 -- Gen/Info.plist || die "PJDPadLayoutVersion"
+plutil -replace CFBundleDevelopmentRegion -string zh_CN -- Gen/Info.plist || die "CFBundleDevelopmentRegion"
+plutil -replace CFBundleLocalizations -json '["zh-Hans"]' -- Gen/Info.plist || die "CFBundleLocalizations"
+plutil -replace NSBluetoothAlwaysUsageDescription -string "通过蓝牙连接 Nintendo Switch 2 手柄，请按住手柄上的同步按钮。" -- Gen/Info.plist || die "Bluetooth"
+plutil -replace NSLocalNetworkUsageDescription -string "在当前 Wi-Fi 网络中查找其他玩家，以便本地联机。" -- Gen/Info.plist || die "Local network"
+plutil -replace NSPhotoLibraryAddUsageDescription -string "将游戏截图保存到照片图库。" -- Gen/Info.plist || die "Photos"
 [ -z "${COMMIT:-}" ] || { plutil -replace DMCommit -string "$COMMIT" -- Gen/Info.plist || die "DMCommit"; t "source: $COMMIT"; }
 case "$MSLDIR" in b-*) plutil -replace DMChain -string "${MSLDIR#b-}" -- Gen/Info.plist || die "DMChain";; esac
 # DM_METAL_CAPTURE=1: a development build that may write GPU frame captures (MetalCaptureEnabled; the host's DM_GPU_CAPTURE switch writes them to Documents/gpu_captures)

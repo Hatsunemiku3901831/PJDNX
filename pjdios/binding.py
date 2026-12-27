@@ -27,7 +27,6 @@ def catalog_header(manifest, obj, policy, songs, *, chart_masks=None):
     body.append("};")
     if chart_masks is not None:
         extra, native = chart_masks
-        body.append("#define PJD_CHART_MASKS 1")
         body.append("static const uint8_t pjd_extra_masks[] = {" +
                     ", ".join(str(extra[key]) for _, key, _ in songs) + "};")
         body.append("static const uint8_t pjd_native_masks[] = {" +

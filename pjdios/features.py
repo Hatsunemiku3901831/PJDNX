@@ -43,9 +43,6 @@ def discover(folder):
         for src, dst in doc["sources"].items():
             require((path / src).resolve().is_relative_to(path.resolve()) and (path / src).is_file()
                     and dst.startswith("dm/") and ".." not in Path(dst).parts, f"{key}: {src} → {dst}")
-        if doc["kind"] == "content":
-            require(doc.get("when") in ({"spriteSetBits": 12}, {"spriteSetBits": 13}, {"device": True}),
-                    f"{key}: expected spriteSetBits 12 or 13, or device true")
         doc["folder"] = path
         result[key] = doc
     return result
@@ -76,16 +73,9 @@ def merge(dest, items, owner):
 
 
 class Registry:
-    def __init__(self, available, enabled, bits, device=False):
+    def __init__(self, available, enabled):
         self.available = available
-        self.bits = bits
-        self.device = device
         self.settings = dict(enabled)
-        for key, doc in available.items():
-            if doc["kind"] == "content":
-                require(key not in enabled, f"{key} 按内容自动启用，请从 enabled 移出")
-                if doc["when"] in ({"spriteSetBits": bits}, {"device": device}):
-                    self.settings[key] = {}
         unknown = self.settings.keys() - available.keys()
         require(not unknown, f"unknown features: {sorted(unknown)}")
         self.active = {key: available[key] for key in sorted(self.settings)}
@@ -111,7 +101,8 @@ class Registry:
 
     def fingerprint(self):
         config = {key: [doc["version"], self.settings[key]] for key, doc in self.active.items()}
-        return hashlib.sha256(canonical([config, self.bits])).hexdigest()
+        # The registered ARM combination includes the 13-bit sprite width.
+        return hashlib.sha256(canonical([config, 13])).hexdigest()
 
     def invoke(self, name, arg, ctx):
         for key, hooks in self.hooks.items():
@@ -121,7 +112,7 @@ class Registry:
                 yield key, hooks[name](arg, ctx)
 
     def content(self, mod, phase, **ctx):
-        ctx.update(phase=phase, wide=self.bits == 13)
+        ctx["phase"] = phase
         for _ in self.invoke("content", mod, ctx):
             pass
         return ctx
@@ -182,13 +173,11 @@ def environment(doc, values):
 
 AVAILABLE = discover(ROOT / "features")
 ENABLED = read(PROFILE / "features.json")["enabled"]
-REGISTRIES = {bits: Registry(AVAILABLE, ENABLED, bits) for bits in (12, 13)}
-DEVICE = Registry(AVAILABLE, ENABLED, 13, device=True)
-DEFAULT = REGISTRIES[12]
-MODS = DEFAULT.mods
-HOOKS = dict(DEFAULT.rules, functionMods=MODS)
+ACTIVE = Registry(AVAILABLE, ENABLED)
+MODS = ACTIVE.mods
+HOOKS = dict(ACTIVE.rules, functionMods=MODS)
 FRAME = MODS["High Frame Rate"]
-PRESENTATION = DEFAULT.env
+PRESENTATION = ACTIVE.env
 
 
 CORE = ["eden/eden.c", "eden/eden.h", "eden/fixed.h", "eden/host.h"]

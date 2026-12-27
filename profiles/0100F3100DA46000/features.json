@@ -2,6 +2,9 @@
   "enabled": {
     "achievement-display": {},
     "chart-unlock": {},
+    "device-names": {},
+    "dlc-patch": {},
+    "edit-motion-stop": {},
     "high-frame-rate": {
       "vsync": true,
       "framerate": 120
@@ -13,6 +16,7 @@
     "song-id": {},
     "song-limit": {},
     "touch-pad": {},
+    "wide-sprites": {},
     "zh-hans": {}
   }
 }

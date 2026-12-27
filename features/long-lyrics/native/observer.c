@@ -1,9 +1,7 @@
 #include "observer.h"
-#ifdef PJD_OBSERVER_LOG
 #include <stdio.h>
 #include <string.h>
 static int report_next_display;
-#endif
 #include <stdlib.h>
 #include <stdint.h>
 extern void gate_obs_set(int id,void (*fn)(uint64_t *,int));
@@ -45,20 +43,16 @@ static const char *handle(uint64_t *r,int event) {
             if(pending(owner))return "lyric: unpublished long copy";
         } else if(pjd_lyric_publish(state,owner,(const char *)(uintptr_t)r[19],(size_t)r[0]))
             return "lyric: copy did not match";
-#ifdef PJD_OBSERVER_LOG
         else report_next_display=1;
-#endif
     } else {
         if(r[21]!=native)return "lyric: display pointer differs";
         const char *display=pjd_lyric_display(state,owner,(const char *)native);
         if(display) {
             r[21]=(uintptr_t)display;
-#ifdef PJD_OBSERVER_LOG
             if(report_next_display) {
                 fprintf(stderr,"PJDIOS: displaying long lyric (%zu UTF-8 bytes)\n",strlen(display));
                 report_next_display=0;
             }
-#endif
         }
     }
     return NULL;

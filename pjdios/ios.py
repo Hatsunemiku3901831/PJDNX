@@ -109,18 +109,17 @@ def licenses():
 
 def build_header():
     presentation = f'#define PJD_FUNCTION_MODS "{fingerprint(features.MODS)}"\n'
-    env = features.DEVICE.env
+    env = features.ACTIVE.env
     presentation += "".join(f'#define PJD_{key} {json.dumps(str(value), ensure_ascii=False)}\n' for key, value in env.items())
     presentation += '#define PJD_ENV_KEYS "' + " ".join(env) + '"\n'
     presentation += '#define PJD_SET_ENV (' + " || ".join(
         f'setenv("{key}", PJD_{key}, 1)' for key in env) + ')\n'
     return (f'#define PJD_VERSION "{VERSION}"\n'
-            f'#define PJD_PACKAGE "{PACKAGE}"\n'
-            '#define PJD_ENSEMBLE 1\n' + presentation)
+            f'#define PJD_PACKAGE "{PACKAGE}"\n' + presentation)
 
 
 def validate_artifacts(arm):
-    report = mac_session.check_rewrite(arm, "ensemble")
+    report = mac_session.check_rewrite(arm)
     gfx = read(GRAPHICS / "report.json")
     require(gfx["upstream"] == MAC_PIN and not gfx["sources_only"] and gfx["chain"] == metal.CHAIN and
             gfx["stages"] == {"vs": 404, "ps": 404}, "wrong Metal build")
@@ -142,7 +141,6 @@ def environment(work, arm, identifier, team):
                DM_BUNDLE_ID=identifier, DM_LANG=LANGUAGE,
                DM_LAUNCHER="0", DM_NETWORK="off", DM_SAVED_CHOICES="0", DM_PSO_GPUS="none",
                PJD_RUNTIME_ID=runtime_id(), PJD_BUILD_NUMBER=ios_pad.BUILD_NUMBER,
-               PJD_SWIFT_FLAGS="PJD_ENSEMBLE",
                PATH=f"{Path(sys.executable).parent}:{env['PATH']}")
     if team:
         env["DM_TEAM_ID"] = team
@@ -208,7 +206,7 @@ def verify_app(app, arm, identifier, proof, signed):
     require(proof["manifest"].encode() in executable, "底层覆盖清单摘要未链入应用")
     require(fingerprint(features.MODS).encode() in executable, "function MOD profile differs from the linked host")
     proof["functionMods"] = features.MODS
-    features.DEVICE.check(app, executable, proof)
+    features.ACTIVE.check(app, executable, proof)
     proof["appBuild"] = info["CFBundleVersion"]
     parts = embed.sections(executable, linked=True)
     require(parts == embed.sections((arm / "modules.o").read_bytes()), "linked module sections differ")
