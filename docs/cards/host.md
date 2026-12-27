@@ -84,7 +84,7 @@
 - [ ] 原生提交后才写扩展库，主存档与扩展库的跨库断电一致性未验证，细节见 [scores](scores.md) [APPLE](../../PROJECT/host/history/APPLE.md)（M5）
 - [ ] 整合版在指定 iPad 上离线运行和重开。（M5）
 - [ ] 小 IPA 还要在真机上试：删补 DLC、从外接盘导入和中途拔盘、导到一半划掉再续、Eden 的 144 首、iPhone（A17 Pro 以后的芯片）。1.0.8 只编译、核镜像和底，不上真机。
-- [ ] 2026-12-28 验收查出 9 处待修，代码还没动，等用户点头：一处会闪退（缺官方特效文件的 3D 歌，见 [media](media.md)），其余大半在导入流程上；许可文本还缺 libarchive 里 NetBSD 基金会和加州大学两段声明，公开 IPA 以前要补。逐条在本机 `local/memory/nspimport/reports/WA.md` 第 7 节。
+- [ ] 2026-12-28 验收查出 8 处待修，代码还没动，等用户点头，大半在导入流程上；许可文本还缺 libarchive 里 NetBSD 基金会和加州大学两段声明，公开 IPA 以前要补。逐条在本机 `local/memory/nspimport/reports/WA.md` 第 7 节第 2–9 条。第 1 条是缺官方特效文件的 3D 歌会闪退，属上游限制，用户定了不修，见 [media](media.md)。
 - [ ] 衣装增量在覆盖层新增的七个动作归档只证明可读，游戏内动作匹配未验 [VFS](../../PROJECT/host/history/VFS.md)（M5）
 
 ## 归属
