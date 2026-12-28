@@ -43,6 +43,9 @@ final class DeviceInboxTests {
         try store.receive(source)
         let batch = try #require(store.list().first).url.deletingLastPathComponent()
         try Data().write(to: batch.appendingPathComponent(".DS_Store"))
+        let hidden = root.appendingPathComponent(".song.zip")
+        try Data([2]).write(to: hidden)
+        try store.receive(hidden)
         #expect(try store.list().map(\.name) == ["song.zip"])
     }
 

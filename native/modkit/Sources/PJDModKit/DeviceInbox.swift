@@ -78,10 +78,10 @@ public struct DeviceInbox {
         let fm = FileManager.default
         let directories = try fm.contentsOfDirectory(at: inbox, includingPropertiesForKeys: [.creationDateKey])
             .filter { !$0.lastPathComponent.hasPrefix(".") }
-        return try directories.map { dir in
+        return try directories.compactMap { dir -> (Date, DevicePending)? in
+            let files = try fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: [.isDirectoryKey])
+            guard let file = files.first(where: { !$0.lastPathComponent.hasPrefix(".") }) else { return nil }
             let date = try dir.resourceValues(forKeys: [.creationDateKey]).creationDate!
-            let file = try fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: [.isDirectoryKey])
-                .filter { !$0.lastPathComponent.hasPrefix(".") }[0]
             let directory = try file.resourceValues(forKeys: [.isDirectoryKey]).isDirectory!
             let size = try Snapshot(file, directory: directory).bytes
             return (date, DevicePending(url: file, bytes: size, inbox: true))
