@@ -3,6 +3,8 @@ import Foundation
 struct PCBatch {
     let folder: URL
     let packs: [(URL, PCOrder)]
+    var keys = [URL]()
+    var hasGame = false
 }
 
 package struct PCOrder: Codable, Equatable {
@@ -55,9 +57,10 @@ public struct DeviceIntake {
             return false
         }
 
-        if let batch = try pcList(url) {
+        if let batch = try pcList(url, receiving: true) {
             add(batch)
-            return false
+            keys += batch.keys
+            return batch.hasGame
         }
         let children = try Self.entries(in: url)
         if try children.contains(where: { child in

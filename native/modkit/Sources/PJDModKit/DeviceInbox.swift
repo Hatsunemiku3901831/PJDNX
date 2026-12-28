@@ -46,7 +46,7 @@ public struct DeviceInbox {
         let scoped = source.startAccessingSecurityScopedResource()
         defer { if scoped { source.stopAccessingSecurityScopedResource() } }
         if intake == nil, try source.resourceValues(forKeys: [.isDirectoryKey]).isDirectory!,
-           let batch = try pcList(source) {
+           let batch = try pcList(source, receiving: true) {
             for (pack, order) in batch.packs { try copy(pack, pc: order) }
         } else {
             try copy(source, pc: intake?.orders[source])
@@ -138,6 +138,16 @@ public struct DeviceInbox {
         samples = current
         let ordinary = items.filter { $0.pc == nil }.sorted { $0.name.utf8.lexicographicallyPrecedes($1.name.utf8) }
         return (ordinary + items.filter { $0.pc != nil }, items.count < current.count)
+    }
+
+    package func forImport(_ pending: [DevicePending]) throws -> [DevicePending] {
+        guard pending.contains(where: { !$0.inbox }) else { return pending }
+        let intake = try DeviceIntake(entries())
+        let items = pending.map { item in
+            if item.inbox { return item }
+            return DevicePending(url: item.url, bytes: item.bytes, inbox: false, pc: intake.orders[item.url])
+        }
+        return ordered(items)
     }
 
     public func finish(_ item: DevicePending, failure: String?) throws {

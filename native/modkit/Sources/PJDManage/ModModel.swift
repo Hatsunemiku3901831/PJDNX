@@ -127,17 +127,27 @@ public final class ModModel: ObservableObject {
     public func importAll(movies: Bool = true) {
         let task = host.task(title: "导入 MOD", background: true)
         self.task = task
-        let items = pending, flag = task.flag
+        let selected = pending, flag = task.flag
         results = []
         importing = true
-        beginSource(items[0], index: 1, count: items.count)
         showingImport = true
         queue.async { [inbox = intake.inbox] in
+            let items: [DevicePending]
+            do {
+                items = try inbox.forImport(selected)
+            } catch {
+                DispatchQueue.main.async {
+                    task.finish(success: false)
+                    self.task = nil
+                    self.importing = false
+                    self.showingImport = false
+                    self.refused = (DeviceText.cannotReceive, DeviceText.reason(error))
+                }
+                return
+            }
             var rows = [DeviceResultRow](), cancelled = false
             for (i, item) in items.enumerated() {
-                if i > 0 {
-                    DispatchQueue.main.async { self.beginSource(item, index: i + 1, count: items.count) }
-                }
+                DispatchQueue.main.async { self.beginSource(item, index: i + 1, count: items.count) }
                 let result = autoreleasepool { self.receive(item, inbox: inbox, flag: flag, movies: movies) }
                 let report = DispatchQueue.main.sync {
                     if flag.isCancelled { return DeviceImportReport(cancelled: item.name) }

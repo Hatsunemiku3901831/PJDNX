@@ -74,7 +74,8 @@ func dllNames(_ folder: URL, _ config: JSON) throws -> [String] {
     return names
 }
 
-func pcList(_ root: URL, picked: [URL]? = nil, single: Bool = false) throws -> PCBatch? {
+func pcList(_ root: URL, picked: [URL]? = nil, single: Bool = false,
+            receiving: Bool = false) throws -> PCBatch? {
     func key(_ name: String) -> String { name.precomposedStringWithCanonicalMapping.uppercased() }
     // Malformed pack configs are reported by DevicePackage, independently for each child.
     func config(_ file: URL) -> JSON? {
@@ -107,6 +108,15 @@ func pcList(_ root: URL, picked: [URL]? = nil, single: Bool = false) throws -> P
     let group = UUID().uuidString
     var batch = [(URL, PCOrder)]()
     let children = try DeviceIntake.entries(in: folder).sorted { key($0.lastPathComponent) < key($1.lastPathComponent) }
+    if receiving && settings == nil {
+        let nested = try DeviceIntake(children)
+        for pack in nested.mods {
+            let file = pack.appendingPathComponent("config.toml")
+            let own = nested.orders[pack]?.enabled ?? config(file)?.get("enabled")?.truth
+            batch.append((pack, PCOrder(group: group, rank: batch.count, enabled: own ?? true)))
+        }
+        return PCBatch(folder: folder, packs: batch, keys: nested.keys, hasGame: !nested.game.isEmpty)
+    }
     for pack in children where try checkPlain(pack.path) {
         let declaration = pack.appendingPathComponent("config.toml")
         guard exists(declaration) || exists(pack.appendingPathComponent("pack.json")) else { continue }

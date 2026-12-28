@@ -32,7 +32,7 @@ extension DeviceLibrary {
                 size = packages.reduce(0) { $0 + $1.bytes }
             } else {
                 size = try deviceSize(source, directory: false)
-                packages = try archivePackages(source, size: size, to: output, movies: movies,
+                packages = try archivePackages(source, size: size, to: output, movies: movies, pc: pc,
                                                written: &written, cancelled: cancelled)
             }
             let needed = directory ? size : packages.reduce(0) { $0 + $1.bytes } + packages.map(\.bytes).max()!
@@ -364,7 +364,7 @@ private func noMods(_ names: [String], name: String, archiveSize: Int? = nil) th
     throw ModKitError("\(name) 中找不到 config.toml 或 pack.json")
 }
 
-private func archivePackages(_ source: URL, size: Int, to output: URL, movies: Bool,
+private func archivePackages(_ source: URL, size: Int, to output: URL, movies: Bool, pc: PCOrder?,
                              written: inout Int, cancelled: () -> Bool) throws -> [DevicePackage] {
     func check(_ count: Int) throws { try require(!cancelled(), "已取消") }
     let files = try readArchive(source, to: nil, want: { _ in true }, member: check)
@@ -399,7 +399,7 @@ private func archivePackages(_ source: URL, size: Int, to output: URL, movies: B
     return entries.map { prefix, order in
         let folder = output.appendingPathComponent(prefix)
         var pack = DevicePackage(folder, ready: names.contains(prefix + "pack.json"))
-        pack.pc = order
+        pack.pc = order ?? pc
         for file in files where file.name.hasPrefix(prefix) {
             pack.directories.insert((file.name as NSString).deletingLastPathComponent)
             if pack.uses(String(file.name.dropFirst(prefix.count)), movies: movies) {
@@ -417,7 +417,7 @@ private struct DevicePackage {
     let corePack: Bool
     var members = Set<String>(), directories = Set<String>(), bytes = 0
     var pc: PCOrder?
-    var enabled: Bool { pc?.enabled ?? (config == nil || (fields.get("enabled")?.truth ?? true)) }
+    var enabled: Bool { pc?.enabled != false && (config == nil || (fields.get("enabled")?.truth ?? true)) }
     var id = ""
     var fields: JSON = [:]
     var files: DevicePackFiles?

@@ -53,6 +53,50 @@ import Testing
         }
     }
 
+    @Test func mixedPCFolder() async throws {
+        let fm = FileManager.default
+        let folder = root.appendingPathComponent("mods")
+        try fm.createDirectory(at: folder.appendingPathComponent("合集"), withIntermediateDirectories: true)
+        try fm.moveItem(at: resource("A"), to: folder.appendingPathComponent("A"))
+        try fm.moveItem(at: resource("C"), to: folder.appendingPathComponent("合集/C"))
+        _ = try resource("B")
+        let zip = Process()
+        zip.executableURL = URL(fileURLWithPath: "/usr/bin/zip")
+        zip.currentDirectoryURL = root
+        zip.arguments = ["-qr", "mods/B.zip", "B"]
+        try zip.run()
+        zip.waitUntilExit()
+        try #require(zip.terminationStatus == 0)
+        let picked = try DeviceIntake([folder])
+        #expect(picked.mods.map(\.lastPathComponent) == ["A", "B.zip", "C"])
+        for pack in picked.mods { try intake.inbox.receive(pack, intake: picked) }
+        let mods = try model()
+        #expect(mods.pending.map(\.name) == ["A", "B.zip", "C"])
+        mods.importAll()
+        await drain(host.modQueue)
+        #expect(mods.page.resources.map(\.title) == ["A", "B", "C"])
+    }
+
+    @Test func changedPCPriority() async throws {
+        let fm = FileManager.default
+        let folder = home.inbox.appendingPathComponent("mods")
+        try fm.createDirectory(at: folder, withIntermediateDirectories: true)
+        for name in ["A", "B"] { try fm.moveItem(at: resource(name), to: folder.appendingPathComponent(name)) }
+        let config = home.inbox.appendingPathComponent("config.toml")
+        try Data("mods = \"mods\"\npriority = [\"A\"]".utf8).write(to: config)
+        let mods = try model()
+        var inbox = intake.inbox
+        let now = Date()
+        _ = try inbox.scan(at: now)
+        mods.pending = try inbox.scan(at: now.addingTimeInterval(3)).items
+        #expect(mods.pending.map(\.name) == ["A", "B"])
+        try Data("mods = \"mods\"\npriority = [\"B\"]".utf8).write(to: config)
+        mods.importAll()
+        await drain(host.modQueue)
+        #expect(mods.page.resources.map(\.title) == ["B", "A"])
+        #expect(mods.page.resources.map(\.enabled) == [true, false])
+    }
+
     @Test func shareAndReopen() async throws {
         _ = try resource("alpha")
         let zip = Process()
