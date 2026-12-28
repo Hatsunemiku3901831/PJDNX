@@ -20,6 +20,32 @@ final class DeviceInboxTests {
 
     deinit { try? fm.removeItem(at: root) }
 
+    @Test func backupAfterUpgrade() throws {
+        let home = DeviceHome(root)
+        try fm.createDirectory(at: home.base, withIntermediateDirectories: true)
+        try keepOutOfBackups(home.mods)
+        let records = ["mods.json", "ledger.json"].map { home.mods.appendingPathComponent($0) }
+        for file in records { try Data().write(to: file) }
+        try store.start()
+        let folders = ["Packs", "ready", "Layers", "Inbox", "tmp"].map { home.mods.appendingPathComponent($0) }
+        for url in folders + [home.base] {
+            #expect(try url.resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup == true)
+        }
+        for url in records + [home.mods] {
+            #expect(try url.resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup == false)
+        }
+    }
+
+    @Test func finderFiles() throws {
+        let source = root.appendingPathComponent("song.zip")
+        try Data([1]).write(to: source)
+        try Data().write(to: inbox.appendingPathComponent(".DS_Store"))
+        try store.receive(source)
+        let batch = try #require(store.list().first).url.deletingLastPathComponent()
+        try Data().write(to: batch.appendingPathComponent(".DS_Store"))
+        #expect(try store.list().map(\.name) == ["song.zip"])
+    }
+
     @Test func receiveFile() throws {
         let source = root.appendingPathComponent("pack.zip")
         #expect(throws: (any Error).self) { try store.receive(source) }

@@ -23,14 +23,16 @@ struct Additions {
 
 extension MergeInputs {
     func collect(_ root: URL, product: inout Product, choices: [JSON], bindings: JSON, labels: [String:String],
-                 sources: [String:URL] = [:]) throws -> Additions {
+                 sources: [String:URL] = [:],
+                 step: (String, Int, Int) throws -> Void = { _,_,_ in }) throws -> Additions {
         var known = [String:String](), additions = Additions()
         for row in product.songs {
             let identity = try SongIdentity(row)
             known[identity.revision] = identity.key
         }
         var available = try costumes(product.rom)
-        for choice in choices {
+        for (index, choice) in choices.enumerated() {
+            try step(DeviceText.reading, index + 1, choices.count)
             let pid = try choice["id"].text, refs = bindings.get(pid)
             let loaded: LoadedPack
             do {
@@ -73,7 +75,8 @@ extension MergeInputs {
         return additions
     }
 
-    func mergedTables(_ product: Product, _ additions: Additions) throws -> [String:Data] {
+    func mergedTables(_ product: Product, _ additions: Additions,
+                      step: (String, Int, Int) throws -> Void = { _,_,_ in }) throws -> [String:Data] {
         let rom = product.rom, fields = additions.fields
         let current = try Data(contentsOf: rom.appendingPathComponent(databasePath))
         let gm = try Data(contentsOf: rom.appendingPathComponent(listPath))
@@ -82,7 +85,7 @@ extension MergeInputs {
             patch[spritePath] = try Data(contentsOf: sprites)
             patch[albumPath] = try farcPack("spr_sel_pvtmb.bin", jpAtlas(jp))
         } else {
-            let images = try mergeArt(sprites, additions.art, jp: jp)
+            let images = try mergeArt(sprites, additions.art, jp: jp, step: step)
             for (name, data) in images { patch[name] = data }
         }
         let db = additions.parts.isEmpty ? current : try extendPV(current, additions.parts)

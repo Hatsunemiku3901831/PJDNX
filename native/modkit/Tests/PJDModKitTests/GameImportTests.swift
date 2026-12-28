@@ -184,7 +184,7 @@ struct GameImportTests {
         #expect(try note(Array(entries.dropFirst())) == GameNote(GameText.lost("6f3ae7f4")))
         var packed = entries
         packed[0].name = packed[0].name.replacingOccurrences(of: ".nca", with: ".ncz")
-        #expect(try note(packed) == GameNote(GameText.packed))
+        #expect(try note(packed) == GameNote(GameText.packed()))
     }
 
     @Test func mixedFolder() throws {

@@ -24,39 +24,55 @@ extension DeviceCatalog {
 
     func compose(_ root: URL, out: URL, choices: [JSON], bindings: JSON, labels: [String:String],
                  core: EdenCore? = nil, sources: [String:URL] = [:],
+                 progress: (String, Int, Int) -> Void = { _,_,_ in }, cancelled: () -> Bool = { false },
                  missing: ([Unicode.Scalar]) -> Void = { _ in }) throws -> String {
+        func check() throws { try require(!cancelled(), "已取消") }
+        func step(_ stage: String, _ index: Int, _ total: Int) throws {
+            progress(stage, index, total)
+            try check()
+        }
         let layer = try DeviceLayer(out, base: manifest, files: product.doc["files"])
         let voices = core?.voices ?? []
         let audio = Dictionary(uniqueKeysWithValues: voices.map {
             (switchRoot + "sound/song/" + $0.file, ($0.source, $0.sha256))
         })
         if choices.isEmpty, let core {
+            try step(DeviceText.writing, 0, 0)
             let db = try Data(contentsOf: product.rom.appendingPathComponent(databasePath))
-            try layer.write([databasePath: core.addVoices(to: db)], media: audio, romfs: romfs)
+            try layer.write([databasePath: core.addVoices(to: db)], media: audio, romfs: romfs, check: check)
+            try check()
             try layer.tables([], rows: [], font: FontPlan(raw: nil, cells: [], extra: []))
+            try check()
             return try layer.finish()
         }
         var merged = product
         let sorted = try choices.sorted { try $0["slot"].integer < $1["slot"].integer }
         var additions = try inputs.collect(root, product: &merged, choices: sorted, bindings: bindings, labels: labels,
-                                           sources: sources)
+                                           sources: sources, step: step)
+        try check()
         let lyrics = try core?.addLyrics(to: &additions)
         let chart: (String) -> URL = { path in
             let name = "romfs/" + path
             return (layer.original[Data(name.utf8)] == nil ? out : mod).appendingPathComponent(name)
         }
-        var patch = try inputs.mergedTables(merged, additions)
+        var patch = try inputs.mergedTables(merged, additions, step: step)
+        try step(DeviceText.writing, 0, 0)
         if let lyrics { patch.merge(lyrics.charts) { _, chart in chart } }
         if let core, !voices.isEmpty {
             patch[databasePath] = try core.addVoices(to: patch[databasePath]!)
             additions.media.merge(audio) { _, voice in voice }
         }
-        try layer.write(patch, media: additions.media, romfs: romfs)
+        try layer.write(patch, media: additions.media, romfs: romfs, check: check)
+        try check()
         let plan = try font.plan(out, catalog: merged.songs, chartURL: chart, lenient: true, later: lyrics?.slots ?? [])
+        try check()
         try layer.localize(self, product: merged, choices: sorted, font: plan, voices: voices.map(\.file))
+        try check()
         _ = try checkExtension(out.appendingPathComponent("romfs"), slots: additions.identities.map(\.slot))
         missing(plan.missing)
+        try check()
         try layer.tables(additions.identities, rows: merged.songs, font: plan)
+        try check()
         return try layer.finish()
     }
 }
@@ -72,15 +88,18 @@ struct DeviceLayer {
         try FileManager.default.createDirectory(at: out.appendingPathComponent("romfs"), withIntermediateDirectories: true)
     }
 
-    func write(_ patch: [String:Data], media: [String:(URL,String)], romfs: Set<Data>) throws {
+    func write(_ patch: [String:Data], media: [String:(URL,String)], romfs: Set<Data>,
+               check: () throws -> Void = {}) throws {
         let fm = FileManager.default
         for (path, data) in patch {
+            try check()
             let name = "romfs/" + path
             if try original[Data(name.utf8)]?.matches(data.fileRecord) != true {
                 try data.writeFile(out.appendingPathComponent(name))
             }
         }
         for (path, (source, expected)) in media {
+            try check()
             let name = "romfs/" + path
             try require(original[Data(name.utf8)] == nil && patch[path] == nil && !romfs.contains(Data(path.utf8)),
                         "文件冲突 \(path)")

@@ -5,8 +5,18 @@ public struct DeviceLine {
     public let subtitle: String
 }
 
+public struct DeviceWords {
+    let storage: String, unpack: String, mods: String
+    public static let iPad = DeviceWords(storage: "这台设备", unpack: "先在电脑上", mods: "MOD 管理")
+    public static let mac = DeviceWords(storage: "这块盘", unpack: "先", mods: "MOD")
+    public static var current = iPad
+}
+
 public enum DeviceText {
-    public static let title = "MOD 管理"
+    public static var title: String { DeviceWords.current.mods }
+    static let reading = "读歌"
+    static let covers = "做封面"
+    static let writing = "最后写文件、核对"
     public static let receive = "导入"
     public static let pickFiles = "选择文件"
     public static let pickFolder = "选择文件夹"
@@ -55,6 +65,14 @@ public enum DeviceText {
         return DeviceLine(title: step, subtitle: String(format: "%.1f MB/s", Double(written) / seconds / 1048576))
     }
 
+    public static func applyProgress(_ stage: String, _ index: Int, _ total: Int) -> String {
+        total == 0 ? stage : "\(stage)，第 \(index) 首，共 \(total) 首"
+    }
+
+    static func gameInside(_ name: String, words: DeviceWords = .current) -> String {
+        "\(name)里面是游戏文件，\(words.unpack)解开，再选进来"
+    }
+
     public static func reason(_ error: Error) -> String {
         importReason(error)
     }
@@ -91,10 +109,10 @@ public struct DeviceManagement {
         canApply = try list["pending"].boolean || error.truth
         let rows = try list["packs"].items, covered = try coveredFiles(rows), pv = try list["pv"]
         let all = try rows.map { row in
-            try (kind: packKind(row), pack: DevicePack(row, covered: covered[row["id"].text] ?? [:], pv: pv))
+            try DevicePack(row, covered: covered[row["id"].text] ?? [:], pv: pv)
         }
-        func members(_ kind: PackKind) -> [DevicePack] { all.filter { $0.kind == kind }.map(\.pack) }
-        packs = all.map(\.pack)
+        func members(_ kind: PackKind) -> [DevicePack] { all.filter { $0.kind == kind } }
+        packs = all
         resources = members(.resources)
         sections = [
             DeviceSection(title: DeviceText.songs, packs: members(.songs), sortable: false),
@@ -120,7 +138,7 @@ private func coveredFiles(_ packs: [JSON]) throws -> [String: [String: String]] 
     return covered
 }
 
-enum PackKind { case songs, costumes, resources }
+public enum PackKind { case songs, costumes, resources }
 
 // Only successful rows count, with songs taking precedence over costumes and accessories.
 func packKind(_ pack: JSON) throws -> PackKind {
@@ -172,6 +190,10 @@ public struct DeviceGroup {
 }
 
 public struct DevicePack {
+    public let author: String, version: String, imported: String
+    public let kind: PackKind
+    public let content: String, problem: String
+    public var hasProblem: Bool { !problem.isEmpty }
     public let id: String
     public let title: String
     public let enabled: Bool
@@ -187,12 +209,16 @@ public struct DevicePack {
         title = try displayName(pack)
         enabled = try pack["enabled"].boolean
         confirm = "删除“\(title)”？"
-        let author = try pack["author"].text, version = try pack["version"].text
+        author = try pack["author"].text
+        version = try pack["version"].text
+        kind = try packKind(pack)
         let count = try PackCount(pack)
-        let summary = count.accepted + (count.rejected == 0 ? "" : "，\(count.rejected) \(count.unit)未通过")
+        content = kind == .resources ? "替换 " + count.accepted : count.accepted
+        let rejected = count.rejected == 0 ? "" : "\(count.rejected) \(count.unit)未通过"
+        let summary = count.accepted + (rejected.isEmpty ? "" : "，" + rejected)
         subtitle = [author, version, summary].filter { !$0.isEmpty }.joined(separator: " · ")
         heading = count.songHeading
-        let imported = try pack["imported"].text
+        imported = try pack["imported"].text
         let time = DateFormatter()
         time.locale = Locale(identifier: "en_US_POSIX")
         time.dateFormat = "yyyy-MM-dd HH:mm"
@@ -200,11 +226,14 @@ public struct DevicePack {
         let fields = try [("包名", id), ("作者", author), ("版本", version), ("导入时间", local), ("来源", pack["source"]["name"].text)]
         info = try fields.filter { !$0.1.isEmpty }.map { "\($0.0)　\($0.1)" } + (pack.get("notes")?.strings ?? [])
         songs = try pack["songs"].items.map { try Self.song($0, backgrounds: pv) }
+        var issue = rejected
         let files = try pack.rows("resources").map { file in
             let path = try file["path"].text
             let note = try covered[path].map { "被《\($0)》盖住" } ?? file.joinedNotes
+            if issue.isEmpty, covered[path] != nil { issue = note }
             return DeviceLine(title: path, subtitle: note)
         }
+        problem = issue
         let skipped = try pack.rows("skipped").map { row in
             let paths = try row["paths"].strings
             let summary = "\(paths.count) 个：" + paths.prefix(3).joined(separator: "、")

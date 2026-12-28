@@ -71,8 +71,12 @@ public enum GameText {
     }
 
     public static func received(_ count: Int) -> String { "收到 \(count) 个歌曲包或衣装包。" }
-    public static let openMods = "到“MOD 管理”里导入。"
-    public static let openModsLater = "游戏内容装好以后，在“MOD 管理”里导入。里面要是游戏，先在电脑上解开再选。"
+    public static var openMods: String { openMods() }
+    public static var openModsLater: String { openModsLater() }
+    public static func openMods(_ words: DeviceWords = .current) -> String { "到“\(words.mods)”里导入。" }
+    public static func openModsLater(_ words: DeviceWords = .current) -> String {
+        "游戏内容装好以后，在“\(words.mods)”里导入。里面要是游戏，\(words.unpack)解开再选。"
+    }
     public static let found = "找到的内容"
     public static let scanning = "正在看这些文件…"
 
@@ -101,12 +105,12 @@ public enum GameText {
 
     public static func fits(need: Int, available: Int) -> Bool { need + reserve <= available }
 
-    public static func space(write: Int, need: Int, available: Int) -> String {
+    public static func space(write: Int, need: Int, available: Int, words: DeviceWords = .current) -> String {
         if fits(need: need, available: available) {
             let tail = fits(need: write, available: available) ? "" : "边导边删，放得下。"
-            return "要写 \(size(write))，这台设备还能放 \(size(available))。\(tail)"
+            return "要写 \(size(write))，\(words.storage)还能放 \(size(available))。\(tail)"
         }
-        return "放不下。要写 \(size(write))，还要给游戏留 2.15 GB，这台设备只剩 \(size(available))，"
+        return "放不下。要写 \(size(write))，还要给游戏留 2.15 GB，\(words.storage)只剩 \(size(available))，"
             + "还差 \(size(need + reserve - available))。可以少选几份 DLC，或者先腾出地方。"
     }
 
@@ -121,7 +125,8 @@ public enum GameText {
     public static let mods = "歌曲包和衣装"
     public static let originals = "“导入”文件夹里的原文件"
     public static let keys = "密钥文件"
-    public static let available = "这台设备还能放"
+    public static var available: String { available() }
+    public static func available(_ words: DeviceWords = .current) -> String { "\(words.storage)还能放" }
     public static let delete = DeviceText.delete
     public static let erase = "删掉"
     public static let cancel = DeviceText.cancel
@@ -157,8 +162,8 @@ public enum GameText {
 
     public static let finishing = "正在收尾…"
     public static let updating = "正在更新装好的歌曲包…"
-    public static func updateFailed(_ reason: String) -> String {
-        "游戏内容导好了，装着的歌曲包没能一起更新：\(reason)。到“MOD 管理”里点一次“应用更改”。"
+    public static func updateFailed(_ reason: String, words: DeviceWords = .current) -> String {
+        "游戏内容导好了，装着的歌曲包没能一起更新：\(reason)。到“\(words.mods)”里点一次“应用更改”。"
     }
     public static let external = "外接盘别拔。"
     public static let stopped = "停下了。导好的都在，再点“开始导入”接着导。"
@@ -171,7 +176,9 @@ public enum GameText {
     }
     static let noPackage = "不是 NSP 或 XCI，也可能没拷完。\n请换一份，或者重新拷一份。\n别的照常。"
     static let altered = "这个文件被改过，用不了。\n请换一份没改过的。\n别的照常。"
-    static let packed = "这是压缩过的包（NSZ、XCZ）。\n请先在电脑上用 nsz 还原成 NSP 或 XCI。\n别的照常。"
+    static func packed(_ words: DeviceWords = .current) -> String {
+        "这是压缩过的包（NSZ、XCZ）。\n请\(words.unpack)用 nsz 还原成 NSP 或 XCI。\n别的照常。"
+    }
     static let noTicket = "没有票据（.tik），解不开。\n请换一份带票据的。\n别的照常。"
     static let boundTicket = "票据绑定了原来的主机，解不开。\n请重新转储，在 nxdumptool 里打开“remove console specific data”。\n别的照常。"
     static let noUpdate = "只有本体，没有更新。\n请把更新一起选上。\n没有写入任何内容。"

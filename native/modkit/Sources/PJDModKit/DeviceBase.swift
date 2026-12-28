@@ -66,6 +66,7 @@ public struct DeviceBase {
                   manifest: manifest, costumes: costumes)
         // The running game can still be reading the previous overlay by path.
         _ = try FileManager.default.replaceItemAt(home.base, withItemAt: root)
+        try keepOutOfBackups(home.base)
     }
 
     static func write(_ root: URL, files: [(String, JSON)], occupied: Set<Int>, ledger: [JSON],

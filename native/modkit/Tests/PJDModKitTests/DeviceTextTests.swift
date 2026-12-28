@@ -65,6 +65,14 @@ struct DeviceTextTests {
                                          "bootError": .string("current 无法读取")])
         #expect(page.bootError == "上次启动时设备层校验失败，已停用：current 无法读取\n点“应用更改”重新生成。")
         let summer = page.packs[0], spring = page.packs[3]
+        #expect(summer.author == "青鸟")
+        #expect(summer.version == "1.2")
+        #expect(summer.kind == .songs)
+        #expect(summer.imported == imported)
+        #expect(summer.content == "2 首")
+        #expect(summer.hasProblem)
+        #expect(summer.problem == "1 首未通过")
+        #expect(!spring.hasProblem)
         #expect(summer.title == "夏日")
         #expect(summer.subtitle == "青鸟 · 1.2 · 2 首，1 首未通过")
         #expect(page.packs[1].subtitle == "2.0 · 1 首")
@@ -249,6 +257,9 @@ struct DeviceTextTests {
     @Test func coveredFiles() throws {
         let packs = try samples, neon = packs[0], dawn = packs[1], snow = packs[3]
         let all = try page([neon, dawn, snow]).packs
+        #expect(all[1].kind == .resources)
+        #expect(all[1].content == "替换 2 个文件")
+        #expect(all[1].problem == "被《霓虹界面》盖住")
         #expect(all[1].groups[0].lines[0].subtitle == "被《霓虹界面》盖住")
         #expect(all[2].groups[1].lines[0].subtitle == "被《霓虹界面》盖住")
         let off: JSON = ["enabled": .bool(false)]

@@ -414,7 +414,7 @@ private struct GameShelf {
     private func nca(_ title: GameTitle) throws -> NCA {
         let id = title.main ?? ""
         guard let nca = ncas[id] else {
-            throw ModKitError(packed.contains(id) ? GameText.packed : GameText.lost(id))
+            throw ModKitError(packed.contains(id) ? GameText.packed() : GameText.lost(id))
         }
         return nca
     }

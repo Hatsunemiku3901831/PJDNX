@@ -31,7 +31,10 @@ let libraryCommands: [String: Operation] = [
         return [:]
     },
     "device-apply": { request in
-        try request.library.apply(mounted: request["mounted"].strings)
+        try request.library.apply(mounted: request["mounted"].strings, progress: { stage, index, total in
+            let line = DeviceText.applyProgress(stage, index, total)
+            FileHandle.standardError.write(Data((line + "\n").utf8))
+        })
         return [:]
     },
 ]

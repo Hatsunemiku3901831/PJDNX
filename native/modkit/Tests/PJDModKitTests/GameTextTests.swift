@@ -1,5 +1,5 @@
 import Testing
-import PJDModKit
+@testable import PJDModKit
 
 struct GameTextTests {
     @Test func size() {
@@ -26,6 +26,26 @@ struct GameTextTests {
             == "放不下。要写 41.94 GB，还要给游戏留 2.15 GB，这台设备只剩 30.00 GB，还差 14.09 GB。可以少选几份 DLC，或者先腾出地方。")
         #expect(GameText.space(write: 41_944_453_214, need: 10_000_000_000, available: 30_000_000_000)
             == "要写 41.94 GB，这台设备还能放 30.00 GB。边导边删，放得下。")
+    }
+
+    @Test func deviceWords() {
+        #expect(GameText.available == "这台设备还能放")
+        #expect(GameText.available(.mac) == "这块盘还能放")
+        #expect(GameText.space(write: 41_944_453_214, need: 41_944_453_214, available: 57_300_000_000, words: .mac)
+            == "要写 41.94 GB，这块盘还能放 57.30 GB。")
+        #expect(GameText.space(write: 41_944_453_214, need: 41_944_453_214, available: 30_000_000_000, words: .mac)
+            == "放不下。要写 41.94 GB，还要给游戏留 2.15 GB，这块盘只剩 30.00 GB，还差 14.09 GB。可以少选几份 DLC，或者先腾出地方。")
+        #expect(GameText.space(write: 41_944_453_214, need: 10_000_000_000, available: 30_000_000_000, words: .mac)
+            == "要写 41.94 GB，这块盘还能放 30.00 GB。边导边删，放得下。")
+        #expect(GameText.openMods == "到“MOD 管理”里导入。")
+        #expect(GameText.openMods(.mac) == "到“MOD”里导入。")
+        #expect(GameText.openModsLater == "游戏内容装好以后，在“MOD 管理”里导入。里面要是游戏，先在电脑上解开再选。")
+        #expect(GameText.openModsLater(.mac) == "游戏内容装好以后，在“MOD”里导入。里面要是游戏，先解开再选。")
+        #expect(GameText.updateFailed("空间不足", words: .mac) == "游戏内容导好了，装着的歌曲包没能一起更新：空间不足。到“MOD”里点一次“应用更改”。")
+        #expect(GameText.packed() == "这是压缩过的包（NSZ、XCZ）。\n请先在电脑上用 nsz 还原成 NSP 或 XCI。\n别的照常。")
+        #expect(GameText.packed(.mac) == "这是压缩过的包（NSZ、XCZ）。\n请先用 nsz 还原成 NSP 或 XCI。\n别的照常。")
+        #expect(DeviceText.gameInside("包") == "包里面是游戏文件，先在电脑上解开，再选进来")
+        #expect(DeviceText.gameInside("包", words: .mac) == "包里面是游戏文件，先解开，再选进来")
     }
 
     @Test func progress() {

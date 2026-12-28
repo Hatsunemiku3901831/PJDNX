@@ -26,14 +26,19 @@ public struct DeviceInbox {
     public func start() throws {
         try home.prepare()
         let fm = FileManager.default
-        for directory in [inbox, folder.appendingPathComponent("已导入"), folder.appendingPathComponent("未通过")] {
+        for directory in [folder.appendingPathComponent("已导入"), folder.appendingPathComponent("未通过")] {
             try fm.createDirectory(at: directory, withIntermediateDirectories: true)
         }
-        var root = mods, values = URLResourceValues()
-        values.isExcludedFromBackup = true
-        try root.setResourceValues(values)
         if exists(tmp) { try fm.removeItem(at: tmp) }
-        try fm.createDirectory(at: tmp, withIntermediateDirectories: false)
+        for name in ["Packs", "ready", "Layers", "Inbox", "tmp"] {
+            let directory = mods.appendingPathComponent(name)
+            try fm.createDirectory(at: directory, withIntermediateDirectories: true)
+            try keepOutOfBackups(directory)
+        }
+        var root = mods, values = URLResourceValues()
+        values.isExcludedFromBackup = false
+        try root.setResourceValues(values)
+        if exists(home.base) { try keepOutOfBackups(home.base) }
     }
 
     public func receive(_ source: URL) throws {
@@ -72,9 +77,11 @@ public struct DeviceInbox {
     public func list() throws -> [DevicePending] {
         let fm = FileManager.default
         let directories = try fm.contentsOfDirectory(at: inbox, includingPropertiesForKeys: [.creationDateKey])
+            .filter { !$0.lastPathComponent.hasPrefix(".") }
         return try directories.map { dir in
             let date = try dir.resourceValues(forKeys: [.creationDateKey]).creationDate!
-            let file = try fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: [.isDirectoryKey])[0]
+            let file = try fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: [.isDirectoryKey])
+                .filter { !$0.lastPathComponent.hasPrefix(".") }[0]
             let directory = try file.resourceValues(forKeys: [.isDirectoryKey]).isDirectory!
             let size = try Snapshot(file, directory: directory).bytes
             return (date, DevicePending(url: file, bytes: size, inbox: true))

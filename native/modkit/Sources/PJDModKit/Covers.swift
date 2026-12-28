@@ -32,10 +32,11 @@ package func jpAtlas(_ jp: URL) throws -> Data {
     try Data(contentsOf: jp.appendingPathComponent("spr_sel_pvtmb.bin"))
 }
 
-package func mergeArt(_ sprites: URL, _ art: [CoverInput], jp: URL) throws -> [(String, Data)] {
+package func mergeArt(_ sprites: URL, _ art: [CoverInput], jp: URL,
+                      step: (String, Int, Int) throws -> Void = { _,_,_ in }) throws -> [(String, Data)] {
     let raw = try Data(contentsOf: sprites)
     let thumb = try jpAtlas(jp)
-    return try appendArt(SpriteDB(raw), thumb, art)
+    return try appendArt(SpriteDB(raw), thumb, art, step: step)
 }
 
 package func checkExtension(_ rom: URL, slots: [Int]) throws -> JSON {
@@ -66,7 +67,8 @@ package func checkExtension(_ rom: URL, slots: [Int]) throws -> JSON {
             "pages": .int(atlas.nt), "thumbnails": .int(atlas.ns)]
 }
 
-func appendArt(_ base: SpriteDB, _ thumb: Data, _ art: [CoverInput]) throws -> [(String, Data)] {
+func appendArt(_ base: SpriteDB, _ thumb: Data, _ art: [CoverInput],
+               step: (String, Int, Int) throws -> Void = { _,_,_ in }) throws -> [(String, Data)] {
     let shift = 15, capacity = wideCapacity
     let available = capacity - base.groups.count
     try require(!art.isEmpty, "未指定新增封面")
@@ -83,7 +85,9 @@ func appendArt(_ base: SpriteDB, _ thumb: Data, _ art: [CoverInput]) throws -> [
     }
 
     var output = [(String, Data)](), seen = Set<Int>(), thumbs = [(Int,Int,String)](), shared = [String: Data]()
-    for (source, target, archive, thumbnail) in art {
+    for (offset, item) in art.enumerated() {
+        try step(DeviceText.covers, offset + 1, art.count)
+        let (source, target, archive, thumbnail) = item
         try require((0...maxSourcePV).contains(source) && (0...9999).contains(target) && seen.insert(target).inserted,
                     "invalid or duplicate PV")
         let code = label(target), src = label(source)

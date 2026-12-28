@@ -89,7 +89,10 @@ extension DeviceLibrary {
         try edit { try $0.saveMods(disabled: disabledIDs(), order: ids) }
     }
 
-    public func apply(mounted: [String]) throws {
+    public func apply(mounted: [String], progress: (String, Int, Int) -> Void = { _,_,_ in },
+                      cancelled: () -> Bool = { false }) throws {
+        func check() throws { try require(!cancelled(), "已取消") }
+        try check()
         let packs = try orderedPackages()
         let selected = try selections(packs)
         let previous = try Self.layerRecords(root)
@@ -98,7 +101,10 @@ extension DeviceLibrary {
         try edit { update in
             var keep = mounted, next = names.compactMap(Int.init).max() ?? 0
             var current: JSON = [:]
+            var composedSongs = false
             for (index, key) in ["songs", "scenes", "costumes", "resources"].enumerated() {
+                if index == 1 && !composedSongs { progress(DeviceText.writing, 0, 0) }
+                try check()
                 let choices = selected.choices[index]
                 if choices.isEmpty { continue }
                 let selection = try selection(choices)
@@ -114,7 +120,8 @@ extension DeviceLibrary {
                         let core = try selected.core.map { try EdenCore($0.folder, songs: Set($0.songs)) }
                         hash = try catalog.compose(root, out: output, choices: selected.songs.choices,
                                                    bindings: selected.songs.bindings, labels: selected.songs.labels,
-                                                   core: core)
+                                                   core: core, progress: progress, cancelled: cancelled)
+                        composedSongs = true
                     } else if key == "scenes" {
                         let layer = try layers.appendingPathComponent(current["layer"].text)
                         let database = layer.appendingPathComponent("romfs/" + databasePath)
@@ -129,6 +136,7 @@ extension DeviceLibrary {
                         let compose = key == "costumes" ? costumeLayer : resourceLayer
                         hash = try compose(folders, output, catalog.manifest)
                     }
+                    try check()
                     try update.move(output, to: "Layers/\(next)")
                     record = ["layer": .string(String(next)), "manifest": .string(hash),
                               "selection": .string(selection)]
@@ -136,9 +144,11 @@ extension DeviceLibrary {
                 current = try key == "songs" ? record : current.merging(.object([(key, record)]))
                 keep.append(try record["layer"].text)
             }
+            try check()
             if current.truth { try update.save(current, as: "current") } else { try update.remove("current") }
             for name in names where !keep.contains(name) { try update.remove("Layers/" + name) }
             try update.remove("boot-error.txt")
+            try check()
         }
     }
 
@@ -294,7 +304,7 @@ extension DeviceLibrary {
         let packs = root.appendingPathComponent("Packs")
         if !exists(packs) { return [] }
         let disabled = try disabledIDs()
-        let names = try FileManager.default.contentsOfDirectory(atPath: packs.path)
+        let names = try FileManager.default.contentsOfDirectory(atPath: packs.path).filter { !$0.hasPrefix(".") }
         return try names.sorted { $0.utf8.lexicographicallyPrecedes($1.utf8) }.map { name in
             let pack = try JSON.read(packs.appendingPathComponent(name + "/pack.json").path)
             return try pack.merging(["enabled": .bool(!disabled.contains(name))])

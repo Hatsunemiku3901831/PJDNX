@@ -332,6 +332,32 @@ struct DeviceLibraryTests {
         #expect(try JSON.read(f.mods.appendingPathComponent("Layers/2/layer.json").path)["base"].text == "another")
     }
 
+    @Test func cancelApplyKeepsLayer() throws {
+        _ = try importSong("first", chart: 1)
+        try Data().write(to: f.mods.appendingPathComponent("Packs/.DS_Store"))
+        try f.library.apply(mounted: [])
+        let current = f.mods.appendingPathComponent("current"), layers = f.mods.appendingPathComponent("Layers")
+        let before = try Data(contentsOf: current), files = try payloadFiles(layers.path)
+        _ = try importSong("other", chart: 2)
+        #expect(try f.library.list()["packs"].items.count == 2)
+        let expected = ["读歌，第 1 首，共 2 首", "读歌，第 2 首，共 2 首",
+                        "做封面，第 1 首，共 2 首", "做封面，第 2 首，共 2 首", "最后写文件、核对"]
+        let oldLayer = layers.appendingPathComponent("1")
+        for stop in [2, 4, 5, 6] {
+            var steps = [String]()
+            let error = #expect(throws: ModKitError.self) {
+                try f.library.apply(mounted: [], progress: {
+                    steps.append(DeviceText.applyProgress($0, $1, $2))
+                }, cancelled: { steps.count == stop || !exists(oldLayer) })
+            }
+            #expect(error?.message == "已取消")
+            #expect(steps == Array(expected.prefix(stop)))
+            #expect(try Data(contentsOf: current) == before)
+            #expect(try payloadFiles(layers.path).matches(files))
+            #expect(try fm.contentsOfDirectory(atPath: f.mods.appendingPathComponent("tmp").path).isEmpty)
+        }
+    }
+
     @Test func failedComposeKeepsLayer() throws {
         let song = try importSong("broken", chart: 1)
         try f.library.apply(mounted: [])

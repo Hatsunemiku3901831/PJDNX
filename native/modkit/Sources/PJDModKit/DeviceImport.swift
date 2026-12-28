@@ -347,7 +347,7 @@ private func noMods(_ names: [String], name: String, archiveSize: Int? = nil) th
     }
     let game = ["nsp", "xci", "nca", "nsz", "xcz"]
     if names.contains(where: { game.contains(($0 as NSString).pathExtension.lowercased()) }) {
-        throw ModKitError("\(name)里面是游戏文件，先在电脑上解开，再选进来")
+        throw ModKitError(DeviceText.gameInside(name))
     }
     let dlls = names.filter { $0.lowercased().hasSuffix(".dll") }.map { ($0 as NSString).lastPathComponent }
     if !dlls.isEmpty { throw try ModKitError(dllMessage(dlls, name)) }
