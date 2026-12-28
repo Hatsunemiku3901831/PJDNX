@@ -50,7 +50,8 @@ class MacRunTests(unittest.TestCase):
     def test_not_ready_stops(self):
         runs = Path(self.enterContext(TemporaryDirectory()))
         plan = dict(state="empty", message="还没有导入游戏。", environment={}, mounted=[])
-        with patch.object(mac_run, "RUNS", runs), patch.object(mac_run, "host_identity", return_value={}), \
+        with patch.object(mac_app, "APP", runs / "app/游戏.app"), \
+                patch.object(mac_run, "RUNS", runs), patch.object(mac_run, "host_identity", return_value={}), \
                 patch.object(mac_run, "read", return_value={}), patch.object(mac_run.modkit, "call", return_value=plan):
             with self.assertRaises(SystemExit) as error:
                 mac_run.run(Path("/home"), 120)
