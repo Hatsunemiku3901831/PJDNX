@@ -73,6 +73,38 @@ final class SessionTests {
         #expect(allowed == !playing && changed == !playing)
     }
 
+    @MainActor @Test func removeDLC() async throws {
+        let host = StartupHost(session: session)
+        _ = try session.start(host: host)
+        let game = try gameModel(host)
+        let source = place.appendingPathComponent("game.xci")
+        try FileManager.default.copyItem(at: fixtures.appendingPathComponent("plain.pkg"), to: source)
+        game.take(try DeviceIntake([source]), scoped: [])
+        await host.drain()
+        game.run()
+        while game.busy { await host.drain() }
+        let image = home.aoc.appendingPathComponent("1.img")
+        let save = session.data.appendingPathComponent("Documents/save.lock")
+        try #"{"package":"v589824","data":"\#(session.data.path)","mounted":[]}"#
+            .write(to: place.appendingPathComponent("running.json"), atomically: true, encoding: .utf8)
+        var player = try SessionLock(save)
+        #expect(player != nil)
+        game.remove("1")
+        await host.drain()
+        #expect(!game.deleted && !game.busy)
+        #expect(FileManager.default.fileExists(atPath: image.path))
+        player = nil
+        var writer = try SessionLock(place.appendingPathComponent("library.lock"))
+        #expect(writer != nil)
+        game.remove("1")
+        try await Task.sleep(for: .milliseconds(250))
+        #expect(game.busy && !game.deleted)
+        #expect(FileManager.default.fileExists(atPath: image.path))
+        writer = nil
+        while game.busy { await host.drain() }
+        #expect(game.deleted && !FileManager.default.fileExists(atPath: image.path))
+    }
+
     @MainActor @Test func tasks() async throws {
         let host = StartupHost(session: session)
         let opened = try #require(try session.start(host: host))
@@ -164,6 +196,7 @@ private struct StartupHost: ManageHost {
     let modQueue = DispatchQueue(label: "test.library")
     var gameQueue: DispatchQueue { modQueue }
     let receiveQueue = DispatchQueue(label: "test.receive")
+    func changeData(_ work: () throws -> Void) throws -> Bool { try session.changeData(work) }
     func pick(folder: Bool, game: GameModel) {}
     func task(title: String, background: Bool) -> ManageTask {
         session.task(Job(), background: background, queue: modQueue) { Issue.record($0) }

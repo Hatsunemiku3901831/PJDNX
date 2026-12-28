@@ -12,6 +12,7 @@ public protocol ManageHost {
     var gameQueue: DispatchQueue { get }
     var mounted: [String] { get }
     var canRemoveDLC: Bool { get }
+    func changeData(_ work: () throws -> Void) throws -> Bool
     func pick(folder: Bool, game: GameModel)
     func task(title: String, background: Bool) -> ManageTask
     func logMemory(_ event: String)

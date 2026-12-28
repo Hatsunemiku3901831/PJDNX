@@ -18,6 +18,11 @@ struct PJDHost: ManageHost {
     var mounted: [String] { pjdBoot.mounted }
     let canRemoveDLC = true
 
+    func changeData(_ work: () throws -> Void) throws -> Bool {
+        try work()
+        return true
+    }
+
     func pick(folder: Bool, game: GameModel) {
         PJDPicker.show(folder: folder, from: controller!) { urls in
             game.receiving = true

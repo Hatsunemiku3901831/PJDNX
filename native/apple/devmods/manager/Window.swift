@@ -40,7 +40,7 @@ private struct ManagerWindow: View {
                     if let mods = model.mods { ModView(model: model, mods: mods) }
                     else if !model.hasGame { Text(ManagerText.needGame) }
                 }
-                else { Color.clear }
+                else if model.page == .game, let game = model.game { GameView(model: model, game: game) }
             }
             .safeAreaInset(edge: .top) {
                 if model.interrupted {
@@ -61,7 +61,7 @@ private struct ManagerWindow: View {
                         .disabled(!model.pendingChanges || model.modBusy || model.game?.busy == true)
                     Button(model.playTitle, systemImage: "play.fill", action: model.play)
                         .buttonStyle(.borderedProminent)
-                        .disabled(!model.playing && !model.hasGame)
+                        .disabled(!model.playing && !model.hasGame && !model.needsPreparation)
                 }
             }
             .alert(model.modsState.notice?.title ?? "",
@@ -80,8 +80,13 @@ private struct ManagerWindow: View {
                         ProgressView(value: progress.value).accessibilityLabel(progress.title)
                         Text(progress.line).foregroundStyle(.secondary)
                         if importing { Text(ManagerText.leave) }
-                        Button(DeviceText.cancel, role: .cancel) { progress.flag.cancel() }
-                            .frame(maxWidth: .infinity, alignment: .trailing)
+                        if model.game?.phase == nil {
+                            if let game = model.game, game.doing != nil {
+                                Text(ManagerText.leave + (game.external ? GameText.external : ""))
+                            }
+                            Button(DeviceText.cancel, role: .cancel) { progress.flag.cancel() }
+                                .frame(maxWidth: .infinity, alignment: .trailing)
+                        }
                     }
                     .padding(20)
                     .frame(width: 380)

@@ -188,6 +188,7 @@ public final class GameModel: ObservableObject {
     }
 
     public func run() {
+        deleted = false
         let job = host.task(title: "导入游戏内容", background: true)
         task = job
         failed = []
@@ -249,6 +250,7 @@ public final class GameModel: ObservableObject {
     }
 
     public func verify() {
+        deleted = false
         let job = host.task(title: "检查游戏内容", background: true)
         task = job
         progress = nil
@@ -283,7 +285,10 @@ public final class GameModel: ObservableObject {
         scanning = true
         queue.async { [self] in
             do {
-                try importer.remove([name])
+                guard try host.changeData({ try importer.remove([name]) }) else {
+                    DispatchQueue.main.async { self.scanning = false }
+                    return
+                }
                 let current = try! importer.scan([])
                 DispatchQueue.main.async { [self] in
                     disk = current

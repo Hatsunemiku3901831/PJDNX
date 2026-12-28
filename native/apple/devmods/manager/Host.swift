@@ -35,6 +35,7 @@ final class Manager: ObservableObject, ManageHost {
     @Published var state = State.opening
     @Published var page: Page? = .game
     @Published var hasGame = false
+    @Published var needsPreparation = false
     @Published var playing = false
     @Published var interrupted = false
     @Published var pendingChanges = false
@@ -80,6 +81,7 @@ final class Manager: ObservableObject, ManageHost {
                     DispatchQueue.main.async { self.state = .missing(self.session.data.path) }
                     return
                 }
+                let boot = DeviceBoot(home).state
                 let saved = try Preferences(app: app, place: session.place)
                 let notes = try Notes(home: home)
                 let received = library.intake.pending.count
@@ -93,7 +95,9 @@ final class Manager: ObservableObject, ManageHost {
                     watchGame()
                     hasGame = mods != nil
                     page = hasGame ? .mods : .game
+                    needsPreparation = boot == .prepare
                     state = .ready
+                    game.enter(boot)
                 }
             } catch { failed(error) }
         }
@@ -102,6 +106,9 @@ final class Manager: ObservableObject, ManageHost {
     func play() {
         if playing {
             NSRunningApplication.runningApplications(withBundleIdentifier: gameID).first?.activate()
+        } else if needsPreparation {
+            page = .game
+            game.prepare()
         } else if pendingChanges {
             playAfterApply = true
             mods?.apply()
@@ -218,9 +225,37 @@ final class Manager: ObservableObject, ManageHost {
         NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)
             .sink { [weak self] _ in self?.intake?.scan() }.store(in: &observations)
         intake!.scan()
+        game.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }.store(in: &observations)
+        game.$doing.dropFirst().sink { [weak self] action in
+            if action == nil { self?.refreshGame() }
+        }.store(in: &observations)
         game.$phase.sink { [weak self] phase in
             if let phase { self?.progress?.line = phase }
         }.store(in: &observations)
+    }
+
+    private func refreshGame() {
+        modQueue.async { [self] in
+            let boot = DeviceBoot(home).state
+            DispatchQueue.main.async { [self] in
+                if boot == .ready {
+                    if let mods {
+                        mods.reload()
+                    } else {
+                        mods = ModModel(intake: intake!)
+                        observeMods()
+                    }
+                }
+                hasGame = boot == .ready
+                needsPreparation = boot == .prepare
+            }
+        }
+    }
+
+    func changeData(_ work: () throws -> Void) throws -> Bool {
+        let changed = try session.changeData(work)
+        if !changed { DispatchQueue.main.async { self.game.deleteError = ManagerText.quitFirst } }
+        return changed
     }
 
     func save() {

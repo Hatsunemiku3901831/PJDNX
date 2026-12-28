@@ -22,6 +22,11 @@ final class Host: ManageHost {
     var stopAfterFirst = false
 
     init(_ root: URL) { home = DeviceHome(root) }
+    func changeData(_ work: () throws -> Void) throws -> Bool {
+        try work()
+        return true
+    }
+
     func pick(folder: Bool, game: GameModel) {}
     func task(title: String, background: Bool) -> ManageTask {
         let job = Job()
@@ -190,7 +195,7 @@ final class Host: ManageHost {
         #expect(game.phase == nil)
     }
 
-    @Test func remove() async throws {
+    @Test(arguments: [true, false]) func remove(verify: Bool) async throws {
         let game = try model()
         try await select(game)
         game.run()
@@ -199,6 +204,10 @@ final class Host: ManageHost {
         await settle(game)
         #expect(game.deleted)
         #expect(game.installedDLC.map(\.name) == ["23", "24", "26"])
+        if verify { game.verify() } else { game.run() }
+        await settle(game)
+        #expect(!game.deleted)
+        #expect(game.installedDLC.count == (verify ? 3 : 4))
     }
 
     @Test func repair() async throws {
