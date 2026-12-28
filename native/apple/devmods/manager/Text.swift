@@ -2,7 +2,22 @@ import PJDModKit
 
 enum ManagerText {
     static let suffix = " 管理器"
-    static let title = "默认"
+    static let profiles = "配置"
+    static let create = "新建…"
+    static let copy = "复制…"
+    static let rename = "改名…"
+    static let cannotChange = "不能改配置"
+    static let createTitle = "新建配置"
+    static let renameAction = "改配置名"
+    static func copyTitle(_ name: String) -> String { "复制“\(name)”" }
+    static func renameTitle(_ name: String) -> String { "给“\(name)”改名" }
+    static func copyName(_ name: String) -> String { "\(name) 副本" }
+    static func duplicate(_ name: String) -> String { "已经有“\(name)”了。" }
+    static func deleteProfile(_ name: String) -> String { "删除“\(name)”" }
+    static func switchAction(_ name: String) -> String { "换到“\(name)”" }
+    static func createAction(_ name: String) -> String { "新建配置“\(name)”" }
+    static func copyAction(_ name: String) -> String { "复制配置“\(name)”" }
+    static func deleteAction(_ name: String) -> String { "删除配置“\(name)”" }
     static let search = "名字、作者、歌名"
     static let switchGame = "切到游戏"
     static let applyPlay = "应用并开始"

@@ -11,6 +11,7 @@ public protocol ManageHost {
     var receiveQueue: DispatchQueue { get }
     var gameQueue: DispatchQueue { get }
     var mounted: [String] { get }
+    var profiles: Profiles? { get }
     var canRemoveDLC: Bool { get }
     func changeData(_ work: () throws -> Void) throws -> Bool
     func pick(folder: Bool, game: GameModel)
@@ -32,6 +33,13 @@ extension ManageHost {
         let values = try volume.resourceValues(forKeys: [.volumeAvailableCapacityKey,
                                                              .volumeAvailableCapacityForImportantUsageKey])
         return max(values.volumeAvailableCapacity!, Int(values.volumeAvailableCapacityForImportantUsage!))
+    }
+
+    func apply(_ library: DeviceLibrary, progress: (String, Int, Int) -> Void = { _,_,_ in },
+               cancelled: () -> Bool = { false }) throws {
+        var saved = profiles
+        try library.apply(mounted: mounted, histories: saved?.histories, progress: progress, cancelled: cancelled)
+        try saved?.applied(home)
     }
 
     func library() throws -> DeviceLibrary {

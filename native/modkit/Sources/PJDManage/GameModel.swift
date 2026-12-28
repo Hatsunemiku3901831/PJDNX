@@ -349,7 +349,7 @@ public final class GameModel: ObservableObject {
                     let library = try host.library()
                     if try !library.management().packs.isEmpty {
                         DispatchQueue.main.async { self.phase = GameText.updating }
-                        try library.apply(mounted: host.mounted)
+                        try host.apply(library)
                         DispatchQueue.main.async { self.onApply?() }
                         host.logMemory("gameapply")
                     }

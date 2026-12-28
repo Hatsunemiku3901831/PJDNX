@@ -17,6 +17,7 @@ final class Host: ManageHost {
     let receiveQueue = DispatchQueue(label: "test.receive")
     let gameQueue = DispatchQueue(label: "test.game")
     var mounted = [String]()
+    var profiles: Profiles? { nil }
     let canRemoveDLC = true
     var jobs = [Job]()
     var stopAfterFirst = false

@@ -16,6 +16,7 @@ struct PJDHost: ManageHost {
     let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as! String
     let app = Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as! String
     var mounted: [String] { pjdBoot.mounted }
+    var profiles: Profiles? { nil }
     let canRemoveDLC = true
 
     func changeData(_ work: () throws -> Void) throws -> Bool {

@@ -23,7 +23,11 @@ struct ManagerScene: Scene {
 }
 
 extension Manager {
-    var showingSheet: Bool { progress != nil || mods?.showingImport == true }
+    var showingSheet: Bool { progress != nil || mods?.showingImport == true || modsState.form != nil }
+    var busy: Bool {
+        guard case .ready = state else { return true }
+        return modBusy || game?.busy == true || showingSheet
+    }
     var canPlay: Bool { playing || (!showingSheet && (hasGame || needsPreparation)) }
 }
 
@@ -64,10 +68,15 @@ private struct ManagerWindow: View {
                     }
                 }
             }
-            .navigationTitle(ManagerText.title)
+            .navigationTitle(model.modsState.profiles.name)
             .navigationSubtitle(ManagerText.summary(model.mods?.page))
             .toolbar {
-                ToolbarItem { SearchBox(model: model).frame(width: 240) }
+                ToolbarItem {
+                    ProfileMenu(model: model)
+                        .labelStyle(.iconOnly)
+                        .accessibilityLabel(ManagerText.profiles)
+                }
+                ToolbarItem { SearchBox(model: model).frame(width: 160) }
                 ToolbarItemGroup(placement: .automatic) {
                     Button(DeviceText.receive, systemImage: "square.and.arrow.down") { model.pickMods(folder: false) }
                         .disabled(model.modBusy || model.game?.busy == true)
@@ -107,12 +116,53 @@ private struct ManagerWindow: View {
                     .frame(width: 380)
                     .dropDestination(for: URL.self) { files, _ in model.receive(files) }
                     .interactiveDismissDisabled()
+                } else if let form = model.modsState.form {
+                    ProfileForm(model: model, form: form)
                 } else if let mods = model.mods {
                     ModResults(mods: mods, waiting: model.game?.scanning == true)
                         .dropDestination(for: URL.self) { files, _ in model.receive(files) }
                 }
             }
         }
+    }
+}
+
+private struct ProfileForm: View {
+    @ObservedObject var model: Manager
+    let form: ModsState.Form
+
+    var body: some View {
+        let profiles = model.modsState.profiles
+        let current = profiles.name
+        let name = model.modsState.profileName.trimmingCharacters(in: .whitespacesAndNewlines)
+        let duplicate = profiles.names.contains(name) && !(form == .rename && name == current)
+        VStack(alignment: .leading, spacing: 12) {
+            Group {
+                switch form {
+                case .create: Text(ManagerText.createTitle)
+                case .copy: Text(ManagerText.copyTitle(current))
+                case .rename: Text(ManagerText.renameTitle(current))
+                }
+            }.font(.headline)
+            TextField(ManagerText.name, text: $model.modsState.profileName)
+            if duplicate { Text(ManagerText.duplicate(name)).foregroundStyle(.red) }
+            HStack {
+                Spacer()
+                Button(DeviceText.cancel) { model.modsState.form = nil }.keyboardShortcut(.cancelAction)
+                Button(DeviceText.ok) {
+                    model.modsState.form = nil
+                    switch form {
+                    case .create: model.changeProfile(.create(name), action: ManagerText.createAction(name))
+                    case .copy: model.changeProfile(.copy(name), action: ManagerText.copyAction(current))
+                    case .rename: model.changeProfile(.rename(name), action: ManagerText.renameAction)
+                    }
+                }
+                .keyboardShortcut(.defaultAction)
+                .disabled(name.isEmpty || duplicate)
+            }
+        }
+        .padding(20)
+        .frame(width: 360)
     }
 }
 

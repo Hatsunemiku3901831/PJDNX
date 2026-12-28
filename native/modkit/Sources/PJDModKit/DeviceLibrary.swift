@@ -21,7 +21,10 @@ extension DeviceLibrary {
         let file = mods.appendingPathComponent("current")
         // A boot failure may have been caused by current itself.
         guard !exists(mods.appendingPathComponent("boot-error.txt")), exists(file) else { return [nil, nil, nil, nil] }
-        let current = try JSON.read(file.path)
+        return try records(JSON.read(file.path))
+    }
+
+    private static func records(_ current: JSON) throws -> [JSON?] {
         let songs: JSON? = try current.get("layer") == nil ? nil
             : .object(current.pairs.filter { $0.0 != "scenes" && $0.0 != "costumes" && $0.0 != "resources" })
         return [songs, current.get("scenes"), current.get("costumes"), current.get("resources")]
@@ -89,13 +92,18 @@ extension DeviceLibrary {
         try edit { try $0.saveMods(disabled: disabledIDs(), order: ids) }
     }
 
-    public func apply(mounted: [String], progress: (String, Int, Int) -> Void = { _,_,_ in },
-                      cancelled: () -> Bool = { false }) throws {
+    package func replaceMods(disabled: [String], order: [String]) throws {
+        try edit { try $0.saveMods(disabled: Set(disabled), order: order) }
+    }
+
+    package func apply(mounted: [String], histories: [JSON]? = nil,
+                       progress: (String, Int, Int) -> Void = { _,_,_ in },
+                       cancelled: () -> Bool = { false }) throws {
         func check() throws { try require(!cancelled(), "已取消") }
         try check()
         let packs = try orderedPackages()
         let selected = try selections(packs)
-        let previous = try Self.layerRecords(root)
+        let previous = try [Self.layerRecords(root)] + (histories ?? []).map(Self.records)
         let layers = root.appendingPathComponent("Layers")
         let names = try exists(layers) ? FileManager.default.contentsOfDirectory(atPath: layers.path) : []
         try edit { update in
@@ -109,7 +117,12 @@ extension DeviceLibrary {
                 if choices.isEmpty { continue }
                 let selection = try selection(choices)
                 let record: JSON
-                if let old = previous[index], try old.get("selection")?.text == selection {
+                let match = try previous.lazy.compactMap { $0[index] }.first { part in
+                    guard try part.get("selection")?.text == selection else { return false }
+                    if histories == nil { return true }
+                    return (try? checkedLayer(root, part, base: catalog.manifest, prefix: "")) != nil
+                }
+                if let old = match {
                     record = old
                 } else {
                     next += 1

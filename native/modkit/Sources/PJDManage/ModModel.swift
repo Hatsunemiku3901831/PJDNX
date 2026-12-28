@@ -100,7 +100,7 @@ public final class ModModel: ObservableObject {
         queue.async {
             let failure: String?
             do {
-                try self.library.apply(mounted: self.host.mounted, progress: { stage, index, total in
+                try self.host.apply(self.library, progress: { stage, index, total in
                     let line = DeviceText.applyProgress(stage, index, total)
                     let value = total == 0 ? nil : (stage == "读歌" ? 0.0 : 0.5) + Double(index) / Double(2 * total)
                     DispatchQueue.main.async { self.applyProgress = (line, value) }
@@ -214,9 +214,16 @@ extension ModModel {
     public func delete(_ ids: [String], notes: inout Notes) throws {
         for id in ids {
             try library.delete(id)
+            var profiles = try Profiles(home: host.home)
+            try profiles.remove(id, home: host.home)
             notes[id] = ""
             try notes.save(home: host.home)
         }
+    }
+
+    public func changeProfile(_ change: Profiles.Change) throws {
+        var profiles = try Profiles(home: host.home)
+        try profiles.change(change, home: host.home, library: library)
     }
 
     public func management() throws -> DeviceManagement { try library.management() }

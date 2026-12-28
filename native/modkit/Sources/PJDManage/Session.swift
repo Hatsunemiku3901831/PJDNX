@@ -26,6 +26,7 @@ public final class Session {
     public let place: URL
     private let manager: SessionLock
     public private(set) var data: URL
+    public private(set) var profiles: Profiles?
     public private(set) var mounted = [String]()
     public private(set) var playing = false
     public var canRemoveDLC: Bool { !playing }
@@ -99,6 +100,12 @@ public final class Session {
         let lock = try SessionLock(place.appendingPathComponent("library.lock"), wait: true)!
         playing = try SessionLock(data.appendingPathComponent("Documents/save.lock")) == nil
         mounted = playing ? try readJSON(Running.self, place.appendingPathComponent("running.json")).mounted : []
+        let saved = try Profiles(home: DeviceHome(data))
+        profiles = saved
+        for current in saved.histories {
+            let parts = [current] + ["scenes", "costumes", "resources"].compactMap(current.get)
+            mounted += try parts.compactMap { try $0.get("layer")?.text }
+        }
         return lock
     }
 

@@ -1065,3 +1065,56 @@ struct DeviceLibraryTests {
         #expect(paths.filter { $0 != "tmp" }.isEmpty)
     }
 }
+
+extension DeviceLibraryTests {
+    @Test func profileSongs() throws {
+        _ = try importSong("first", chart: 1)
+        _ = try importSong("second", chart: 2)
+        let current = f.mods.appendingPathComponent("current"), layers = f.mods.appendingPathComponent("Layers")
+        try f.library.apply(mounted: [], histories: [])
+        let a = try JSON.read(current.path), first = layers.appendingPathComponent("1")
+        let files = try inventory(first.path)
+        let bytes = try files.map { try Data(contentsOf: first.appendingPathComponent($0)) }
+        try f.library.setEnabled(identityPrefix("second"), enabled: false)
+        try f.library.apply(mounted: ["1"], histories: [a])
+        let b = try JSON.read(current.path)
+        #expect(try b["layer"].text == "2")
+        try f.library.setEnabled(identityPrefix("second"), enabled: true)
+        var reports = [String]()
+        try f.library.apply(mounted: ["1", "2"], histories: [a, b], progress: { line, _, _ in reports.append(line) })
+        #expect(reports == ["最后写文件、核对"])
+        #expect(try JSON.read(current.path).matches(a))
+        #expect(try inventory(first.path) == files)
+        #expect(try files.map { try Data(contentsOf: first.appendingPathComponent($0)) } == bytes)
+    }
+
+    @Test(arguments: ["missing", "replaced", "incomplete"])
+    func profileRebuild(_ reason: String) throws {
+        _ = try importSong("first", chart: 1)
+        _ = try importSong("second", chart: 2)
+        try importCostume("suit")
+        let current = f.mods.appendingPathComponent("current"), layers = f.mods.appendingPathComponent("Layers")
+        try f.library.apply(mounted: [], histories: [])
+        let a = try JSON.read(current.path)
+        try f.library.setEnabled(identityPrefix("second"), enabled: false)
+        try f.library.apply(mounted: ["1", "2"], histories: [a])
+        let b = try JSON.read(current.path)
+        #expect(try b["costumes"]["layer"].text == "2")
+        let original = layers.appendingPathComponent("1")
+        if reason == "missing" {
+            try fm.moveItem(at: layers, to: f.root.appendingPathComponent("old"))
+        } else if reason == "replaced" {
+            try fm.moveItem(at: original, to: f.root.appendingPathComponent("old"))
+            try fm.copyItem(at: layers.appendingPathComponent("3"), to: original)
+        } else {
+            try fm.removeItem(at: original.appendingPathComponent("romfs/" + databasePath))
+        }
+        try f.library.setEnabled(identityPrefix("second"), enabled: true)
+        var steps = [String]()
+        try f.library.apply(mounted: ["1", "2", "3"], histories: [a, b],
+                            progress: { line, _, _ in steps.append(line) })
+        #expect(steps.filter { $0 == "读歌" }.count == 2)
+        let loaded = try mountedLayers(f.mods, base: f.library.catalog.manifest)
+        #expect(loaded.map(\.root.lastPathComponent) == (reason == "missing" ? ["1", "2"] : ["4", "2"]))
+    }
+}

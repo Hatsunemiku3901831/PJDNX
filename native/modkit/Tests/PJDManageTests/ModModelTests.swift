@@ -286,3 +286,101 @@ extension ModModelTests {
         #expect(intake.pending.map(\.name).sorted() == ["first.zip", "folder", "second.zip"])
     }
 }
+
+extension ModModelTests {
+    @Test func profilePackages() async throws {
+        for name in ["alpha", "beta"] { try intake.inbox.receive(resource(name)) }
+        let mods = try model()
+        mods.importAll()
+        await drain(host.modQueue)
+        let a = "mods-alpha-8ed3f6ad", b = "mods-beta-f44e64e7"
+        try mods.setEnabled([a], enabled: false)
+        try mods.changeProfile(.create("乙"))
+        try mods.setOrder([a, b])
+        try mods.setEnabled([b], enabled: false)
+        try mods.changeProfile(.select("默认"))
+        try intake.inbox.receive(resource("gamma"))
+        let pc = root.appendingPathComponent("pc"), fm = FileManager.default
+        for name in ["A", "B"] {
+            let item = try resource(name)
+            if name == "B" {
+                try Data("id = \"B\"\nenabled = false\n".utf8).write(to: item.appendingPathComponent("config.toml"))
+            }
+            try fm.createDirectory(at: pc.appendingPathComponent("mods"), withIntermediateDirectories: true)
+            try fm.moveItem(at: item, to: pc.appendingPathComponent("mods/" + name))
+        }
+        try Data("mods = \"mods\"".utf8).write(to: pc.appendingPathComponent("config.toml"))
+        try intake.inbox.receive(pc)
+        mods.pending = intake.pending
+        mods.importAll()
+        await drain(host.modQueue)
+        #expect(mods.page.resources.filter { !$0.enabled }.map(\.title) == ["alpha", "B"])
+        try mods.changeProfile(.select("乙"))
+        let other = try mods.management().resources
+        #expect(other.map(\.title) == ["gamma", "alpha", "beta", "A", "B"])
+        #expect(other.filter { !$0.enabled }.map(\.title) == ["beta"])
+        try intake.inbox.receive(resource("alpha"))
+        mods.pending = intake.pending
+        mods.importAll()
+        await drain(host.modQueue)
+        try mods.changeProfile(.select("默认"))
+        #expect(try mods.management().resources.filter { !$0.enabled }.map(\.title) == ["alpha", "B"])
+        var notes = Notes()
+        try mods.delete([b], notes: &notes)
+        let saved = try JSON.read(home.mods.deletingLastPathComponent().appendingPathComponent("manager.json").path)
+        for row in try saved["profiles"].items {
+            #expect(try !row["order"].strings.contains(b))
+            #expect(try !row["disabled"].strings.contains(b))
+        }
+    }
+
+    @Test func profileUndo() async throws {
+        try intake.inbox.receive(resource("alpha"))
+        let mods = try model()
+        mods.importAll()
+        await drain(host.modQueue)
+        try mods.setEnabled(["mods-alpha-8ed3f6ad"], enabled: false)
+        let manager = UndoManager()
+        manager.groupsByEvent = false
+        let edits = Edits { try! $0.write() }
+        edits.manager = manager
+        var notes = Notes()
+        try notes.save(home: home)
+        func files() throws -> [Data] {
+            try [Data(contentsOf: home.mods.appendingPathComponent("mods.json")),
+                 Data(contentsOf: home.mods.deletingLastPathComponent().appendingPathComponent("manager.json"))]
+        }
+        func record(_ before: Edits.Snapshot, _ after: Edits.Snapshot) {
+            manager.beginUndoGrouping()
+            edits.record("配置", before: before, after: after)
+            manager.endUndoGrouping()
+        }
+        func step(_ change: Profiles.Change) throws {
+            let old = try Edits.Snapshot(home: home, profile: true)
+            try mods.changeProfile(change)
+            try record(old, Edits.Snapshot(home: home, profile: true))
+        }
+        let first = try files()
+        try step(.create("乙"))
+        try step(.copy("丙"))
+        try step(.rename("丁"))
+        try step(.select("乙"))
+        try step(.delete)
+        let last = try files()
+        for _ in 0..<5 { manager.undo() }
+        #expect(try files() == first)
+        for _ in 0..<5 { manager.redo() }
+        #expect(try files() == last)
+        let start = try Edits.Snapshot(home: home, note: true)
+        notes["alpha"] = "新备注"
+        try notes.save(home: home)
+        try step(.select("丁"))
+        try record(start, Edits.Snapshot(home: home, note: true))
+        manager.undo()
+        #expect(try Notes(home: home)["alpha"] == "")
+        #expect(try Profiles(home: home).name == "丁")
+        #expect(try mods.management().resources.first?.enabled == true)
+        manager.undo()
+        #expect(try files() == last)
+    }
+}

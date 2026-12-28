@@ -30,6 +30,7 @@ final class Manager: ObservableObject, ManageHost {
     private var session: Session!
     var home: DeviceHome { DeviceHome(session.data) }
     var mounted: [String] { session.mounted }
+    var profiles: Profiles? { session.profiles }
     var canRemoveDLC: Bool { session.canRemoveDLC }
 
     enum Page { case mods, game }
@@ -88,12 +89,13 @@ final class Manager: ObservableObject, ManageHost {
                 }
                 let boot = DeviceBoot(home).state
                 let saved = try Preferences(app: app, place: session.place)
-                let notes = try Notes(home: home)
+                let notes = try Notes(home: home), profiles = session.profiles!
                 let received = library.intake.pending.count
                 DispatchQueue.main.async { [self] in
                     preferences = saved
                     intake = library.intake
                     modsState.notes = notes
+                    modsState.profiles = profiles
                     mods = library.mods
                     game = GameModel(host: self, importer: GameImport(home), received: received)
                     observeModels()

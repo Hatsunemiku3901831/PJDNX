@@ -81,7 +81,7 @@ package func mountedLayers(_ mods: URL, base: String) throws -> [(kind: String, 
     return layers
 }
 
-private func checkedLayer(_ mods: URL, _ part: JSON, base: String, prefix: String) throws -> URL {
+func checkedLayer(_ mods: URL, _ part: JSON, base: String, prefix: String) throws -> URL {
     guard let name = try? part["layer"].text, let manifest = try? part["manifest"].text else {
         throw ModKitError(prefix + "current 无法读取")
     }

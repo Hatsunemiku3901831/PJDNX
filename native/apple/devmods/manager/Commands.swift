@@ -44,6 +44,40 @@ struct ShiftMods: View {
     }
 }
 
+struct ProfileMenu: View {
+    @ObservedObject var model: Manager
+
+    var body: some View {
+        let profiles = model.modsState.profiles
+        let current = profiles.name
+        Menu(ManagerText.profiles, systemImage: "square.stack") {
+            ForEach(profiles.names, id: \.self) { name in
+                Toggle(name, isOn: Binding(get: { name == current }, set: { select in
+                    if select { model.changeProfile(.select(name), action: ManagerText.switchAction(name)) }
+                }))
+            }
+            Divider()
+            Button(ManagerText.create) {
+                model.modsState.profileName = ""
+                model.modsState.form = .create
+            }
+            Button(ManagerText.copy) {
+                model.modsState.profileName = ManagerText.copyName(current)
+                model.modsState.form = .copy
+            }
+            Button(ManagerText.rename) {
+                model.modsState.profileName = current
+                model.modsState.form = .rename
+            }
+            Button(ManagerText.deleteProfile(current)) {
+                model.changeProfile(.delete, action: ManagerText.deleteAction(current))
+            }
+            .disabled(profiles.names.count == 1)
+        }
+        .disabled(model.mods == nil || model.busy)
+    }
+}
+
 struct ManagerCommands: Commands {
     @ObservedObject var model: Manager
     @Environment(\.openWindow) private var openWindow
@@ -53,7 +87,7 @@ struct ManagerCommands: Commands {
         return false
     }
 
-    private var busy: Bool { !ready || model.modBusy || model.game?.busy == true || model.showingSheet }
+    private var busy: Bool { model.busy }
     private var viewingMods: Bool { model.page == .mods && model.mods != nil }
 
     var body: some Commands {
@@ -91,6 +125,7 @@ struct ManagerCommands: Commands {
             Button(DeviceText.apply) { model.mods?.apply() }
                 .keyboardShortcut(.return, modifiers: .command)
                 .disabled(busy || !model.pendingChanges)
+            ProfileMenu(model: model)
         }
         CommandMenu(ManagerText.game) {
             Button(model.playTitle, action: model.play)

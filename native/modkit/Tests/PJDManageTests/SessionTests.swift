@@ -191,6 +191,7 @@ private struct StartupHost: ManageHost {
     let session: Session
     var home: DeviceHome { DeviceHome(session.data) }
     var mounted: [String] { session.mounted }
+    var profiles: Profiles? { session.profiles }
     var canRemoveDLC: Bool { session.canRemoveDLC }
     let app = "测试", version = "1.0.9"
     let modQueue = DispatchQueue(label: "test.library")
@@ -239,5 +240,50 @@ extension SessionTests {
         await host.drain()
         #expect(game.scan.rows.contains { $0.state == .found } && game.scan.keys == .fine)
         #expect(FileManager.default.fileExists(atPath: home.keys.path))
+    }
+}
+
+extension SessionTests {
+    @MainActor @Test func mountedProfiles() async throws {
+        let host = StartupHost(session: session), fm = FileManager.default
+        let intake = try #require(try session.start(host: host)).intake
+        for name in ["alpha", "beta"] {
+            let folder = place.appendingPathComponent(name)
+            try Data("id = \"\(name)\"\n".utf8).writeFile(folder.appendingPathComponent("config.toml"))
+            try Data(name.utf8).writeFile(folder.appendingPathComponent("rom/light_param/a.txt"))
+            try intake.inbox.receive(folder)
+        }
+        let mods = try model(intake)
+        mods.importAll()
+        await host.drain()
+        let layers = home.mods.appendingPathComponent("Layers")
+        func apply(_ expected: [String]) async throws {
+            mods.apply()
+            await host.drain()
+            #expect(mods.applyError == nil)
+            let file = home.mods.deletingLastPathComponent().appendingPathComponent("manager.json")
+            let doc = try JSON.read(file.path)
+            let active = try doc["profile"].text
+            let row = try #require(try doc["profiles"].items.first { try $0["name"].text == active })
+            #expect(try row["applied"].matches(JSON.read(home.mods.appendingPathComponent("current").path)))
+            #expect(try fm.contentsOfDirectory(atPath: layers.path).sorted() == expected)
+        }
+        try await apply(["1"])
+        try #"{"package":"v589824","data":"\#(session.data.path)","mounted":["1"]}"#
+            .write(to: place.appendingPathComponent("running.json"), atomically: true, encoding: .utf8)
+        var game = try SessionLock(session.data.appendingPathComponent("Documents/save.lock"))
+        try #require(game != nil)
+        try mods.changeProfile(.copy("乙"))
+        try mods.setEnabled(["mods-beta-f44e64e7"], enabled: false)
+        try await apply(["1", "2"])
+        try mods.changeProfile(.copy("丙"))
+        try mods.setEnabled(["mods-beta-f44e64e7"], enabled: true)
+        try mods.setEnabled(["mods-alpha-8ed3f6ad"], enabled: false)
+        try await apply(["1", "2", "3"])
+        try mods.changeProfile(.delete)
+        try mods.changeProfile(.delete)
+        try await apply(["1", "2"])
+        game = nil
+        try await apply(["2"])
     }
 }

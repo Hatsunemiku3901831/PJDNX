@@ -8,6 +8,10 @@ struct ModsState {
     var selection = Set<String>()
     var inspecting = true
     var notes = Notes()
+    var profiles = Profiles()
+    enum Form { case create, copy, rename }
+    var form: Form?
+    var profileName = ""
     var editing = false
     var deleting: [DevicePack]?
     var notice: (title: String, reason: String)?
@@ -42,14 +46,22 @@ extension Manager {
         }
     }
 
+    func changeProfile(_ change: Profiles.Change, action: String) {
+        changeMods(ManagerText.cannotChange, action: action, profile: true) { mods, _ in
+            try mods.changeProfile(change)
+        }
+    }
+
     func restore(_ snapshot: Edits.Snapshot) {
         modsState.editing = true
         modQueue.async { [self, mods = mods!] in
             do {
                 try snapshot.write()
                 let page = try mods.management(), notes = try Notes(home: home)
+                let profiles = try Profiles(home: home)
                 DispatchQueue.main.async {
                     self.modsState.notes = notes
+                    self.modsState.profiles = profiles
                     mods.page = page
                     self.modsState.editing = false
                 }
@@ -67,17 +79,19 @@ extension Manager {
         changeMods(DeviceText.cannotDelete) { mods, notes in try mods.delete(ids, notes: &notes) }
     }
 
-    private func changeMods(_ title: String, action: String? = nil,
+    private func changeMods(_ title: String, action: String? = nil, profile: Bool = false,
                             change: @escaping (ModModel, inout Notes) throws -> Void) {
         modsState.editing = true
         modQueue.async { [self, mods = mods!, notes = modsState.notes] in
             var updated = notes
             do {
-                let before = try action.map { _ in try Edits.Snapshot(home: home) }
+                let before = try action.map { _ in try Edits.Snapshot(home: home, profile: profile) }
                 let result = Result { try change(mods, &updated) }
-                let after = try action.map { _ in try Edits.Snapshot(home: home) }
+                let after = try action.map { _ in try Edits.Snapshot(home: home, profile: profile) }
                 let page = try mods.management()
+                let saved = try profile ? Profiles(home: home) : nil
                 DispatchQueue.main.async { [updated] in
+                    if let saved { self.modsState.profiles = saved }
                     if let action, let before, let after {
                         self.edits.record(action, before: before, after: after)
                     } else {
