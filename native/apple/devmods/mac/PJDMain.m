@@ -2,6 +2,7 @@
 #include <unistd.h>
 #include "PJDMac.h"
 #include "PJDMacEnvironment.h"
+#include "PJDSession.h"
 
 int dm_main(int argc, char **argv);
 
@@ -11,6 +12,7 @@ static NSString *appName;
 static NSString *contents;
 
 static BOOL alert(NSString *title, NSString *body, NSString *first, NSString *second) {
+    pjd_session_cancel();
     if (testing) {
         dprintf(originalError, "%s\n", title.UTF8String);
         if (body) dprintf(originalError, "%s\n", body.UTF8String);
@@ -50,6 +52,18 @@ static NSString *findData(NSString *place) {
     NSString *body = [NSString stringWithFormat:@"数据放在“%@”，现在读不到。是外接盘的话，插上再开。", data];
     if (!alert(@"找不到游戏数据", body, @"退出", @"打开管理器")) pjd_open_manager();
     return nil;
+}
+
+static BOOL lockSession(NSString *place, NSString *documents) {
+    PJDLockResult lock = pjd_session_lock(place, documents);
+    if (lock == PJDLocked) return YES;
+    if (lock == PJDLibraryBusy) {
+        if (alert(@"管理器正在更新", @"等它做完再开游戏。", @"打开管理器", @"退出") && !testing)
+            pjd_open_manager();
+    } else {
+        alert(@"游戏已经开着", nil, @"好", nil);
+    }
+    return NO;
 }
 
 static void startLog(NSString *place, NSString *documents) {
@@ -120,6 +134,7 @@ static BOOL configure(NSString *place, NSString *documents, NSString *code, NSDi
     env[@"DM_MSL_DIR"] = [contents stringByAppendingPathComponent:@"Resources/msl"];
     env[@"DM_NVN_SHMAP"] = [code stringByAppendingPathComponent:@"shader_map.tsv"];
     env[@"DM_SAVE"] = [documents stringByAppendingPathComponent:@"save"];
+    env[@"DM_EVENTS"] = [place stringByAppendingPathComponent:@"events.ndjson"];
     env[@"DM_TEMP"] = [documents stringByAppendingPathComponent:@"temp"];
     env[@"DM_SDCARD"] = [documents stringByAppendingPathComponent:@"sdmc"];
     env[@"DM_SYSTEM_DIR"] = [documents stringByAppendingPathComponent:@"system"];
@@ -170,14 +185,16 @@ int main(int argc, char **argv) {
         NSString *data = findData(place);
         if (!data) return 3;
         NSString *documents = [data stringByAppendingPathComponent:@"Documents"];
-        startLog(place, documents);
         NSDictionary *built = builtEnvironment();
         NSDictionary *plan;
         BOOL confirmed = NO;
         for (;;) {
+            if (!lockSession(place, documents)) return 3;
+            if (!confirmed) startLog(place, documents);
             plan = bootPlan(data, built[@"PJD_PACKAGE"]);
             if (!plan) return 3;
             if (![plan[@"state"] isEqual:@"ready"]) {
+                pjd_session_cancel();
                 pjd_open_manager();
                 return 3;
             }
@@ -192,6 +209,7 @@ int main(int argc, char **argv) {
         NSString *code = [bundle.resourcePath stringByAppendingPathComponent:@"dm"];
         if (!configure(place, documents, code, built, plan)) return 3;
         logEnvironment();
+        if (!pjd_session_publish(place, data, built[@"PJD_PACKAGE"], plan[@"mounted"])) return 3;
         char *args[] = {argv[0], (char *)code.fileSystemRepresentation, NULL};
         return dm_main(2, args);
     }

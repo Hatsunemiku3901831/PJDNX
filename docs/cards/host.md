@@ -50,6 +50,7 @@
 **Apple 构建与真机**
 
 - 规则：应用里没有游戏内容，宿主挂用户在设备上导入的镜像和内核做的底，另挂设备端合成的资源层、衣装层、场景层和歌曲层，来源只有用户在设备上导入的包，启动时核对每层的清单摘要和文件大小，有一层不通过就四层都不挂，只用装着的镜像和底。目录由 `PJD_DEVICE_RESOURCES`、`PJD_DEVICE_COSTUMES`、`PJD_DEVICE_SCENES`、`PJD_DEVICE_LAYER` 传给宿主，Mac 上用 `.venv/bin/python -B tools/build_mac.py compile` 打包，用 `.venv/bin/python -B -m pjdios.mac_run run --home <固定处> [--seconds 120]` 禁网启动同一应用。测试用 `PJD_HOME` 指定固定处，不开窗口、不出声，开不了局时原标准错误给出提示，退出码为 3。数据目录布局见 [catalog](catalog.md)。两个应用各有独立容器，同一版用同一前缀，两版的前缀不同，不覆盖其他版本的安装或用户存档。[APPLE](../../PROJECT/host/history/APPLE.md)
+- 【静】Mac 开局时先拿固定处的 `library.lock`，再拿数据目录的 `Documents/save.lock`，两把锁都不等待。弹框前放开两把锁，选“照开”后重新拿锁、重算启动计划。换日志时清掉固定处的 `events.ndjson`，运行层在这里写本局开始和结束事件。游戏把包号、数据目录和挂载层号写到固定处的 `running.json` 后放开库锁，存档锁留到退出。只有存档锁被占用时，这份记录才代表当前一局。
 - 开发签名使用自己的团队和与应用标识匹配的描述文件。选项见 [workspace](workspace.md)。编译、签名、真机启动和游戏内验证分别记录。
 - 规则：构建不请求 `increased-memory-limit`，签名核验拒绝带该授权的应用。描述文件可以保留这项能力。这台 iPad 的单进程上限为 5 GiB，启动余量只比 4.81 GB 的切换线高 0.18 GB。若系统下调默认上限，使启动余量低于切换线，游戏内存将改用磁盘文件。这条路径在 DIVA 上尚未经过真机验证。
 - 真机只测设备端导入的应用。Documents/log.txt 中 PJDIOS open 记录实际读取，PJDIOS: attached 只说明注册了观察点。
@@ -85,7 +86,7 @@
 | 运行层 | [native/runtime](../../native/runtime) · [来源清单](../../native/runtime/ORIGIN.json) |
 | 原生 | [apple/](../../native/apple) |
 | EDAN 键盘 | [ios_keys.py](../../pjdios/ios_keys.py) · [PJDKeyboard.h](../../features/keyboard/native/PJDKeyboard.h) · [keyboard.tsv](../../profiles/0100F3100DA46000/keyboard.tsv) · [test_ios_keys.py](../../tests/test_ios_keys.py) · [keyboard/](../../tests/keyboard) |
-| 测试 | [test_device_layer.py](../../tests/test_device_layer.py) · [test_device_names.py](../../tests/test_device_names.py) · [devmods/](../../tests/devmods) · [test_devmods_project.py](../../tests/test_devmods_project.py) · [test_app_contents.py](../../tests/test_app_contents.py) · [test_ios_signing.py](../../tests/test_ios_signing.py) · [test_mac_app.py](../../tests/test_mac_app.py) · [test_mac_run.py](../../tests/test_mac_run.py) · [test_ios_zh.py](../../tests/test_ios_zh.py) |
+| 测试 | [test_device_layer.py](../../tests/test_device_layer.py) · [test_device_names.py](../../tests/test_device_names.py) · [devmods/](../../tests/devmods) · [test_devmods_project.py](../../tests/test_devmods_project.py) · [test_app_contents.py](../../tests/test_app_contents.py) · [test_ios_signing.py](../../tests/test_ios_signing.py) · [test_mac_app.py](../../tests/test_mac_app.py) · [test_mac_run.py](../../tests/test_mac_run.py) · [test_mac_locks.py](../../tests/test_mac_locks.py) · [mac/](../../tests/mac) · [test_ios_zh.py](../../tests/test_ios_zh.py) |
 | 配置 | [game.tsv](../../profiles/v524288/0100F3100DA46000/game.tsv) · [images.tsv](../../profiles/v524288/0100F3100DA46000/images.tsv) · [hooks.tsv](../../profiles/v524288/0100F3100DA46000/hooks.tsv) · 1.0.9 的 [game.tsv](../../profiles/v589824/0100F3100DA46000/game.tsv) · [images.tsv](../../profiles/v589824/0100F3100DA46000/images.tsv) · [hooks.tsv](../../profiles/v589824/0100F3100DA46000/hooks.tsv) · [arm-locks.json](../../profiles/v589824/0100F3100DA46000/arm-locks.json) |
 | 工具 | [build_mac.py](../../tools/build_mac.py) · [build_app.py](../../tools/build_app.py) |
 | 证据 | [private/nx](../../private/nx) · [private/arm64](../../private/arm64) · [private/vfs](../../private/vfs) · [private/apple](../../private/apple) · [private/mac/ios](../../private/mac/ios) |

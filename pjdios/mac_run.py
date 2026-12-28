@@ -40,7 +40,7 @@ def build(destination=HOST):
         host = folder / "dm/host"
         (host / "PJDMacEnvironment.h").write_text(mac_app.environment_header())
         makefile = host / "Makefile"
-        makefile.write_text(apple.once(makefile.read_text(), "SRC=main.c ", "SRC=main.c PJDMain.m "))
+        makefile.write_text(apple.once(makefile.read_text(), "SRC=main.c ", "SRC=main.c PJDMain.m PJDSession.m "))
         main = host / "main.c"
         main.write_text(apple.once(main.read_text(), "int main(", "int dm_main("))
         env = dict(PATH="/usr/bin:/bin", PYTHON=sys.executable, PYTHONDONTWRITEBYTECODE="1",
