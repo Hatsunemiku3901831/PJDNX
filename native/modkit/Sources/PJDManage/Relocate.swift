@@ -139,6 +139,12 @@ private struct SavedData {
     }
 }
 
+// The name does not tell who made a folder. One that is deleted whole may hold nothing but game data.
+private func holdsOnlyData(_ root: URL) throws -> Bool {
+    try FileManager.default.contentsOfDirectory(atPath: root.path)
+        .allSatisfy { ["Documents", "Library", ".DS_Store"].contains($0) }
+}
+
 extension Relocation {
     func run(from old: URL, place: URL, app: String, progress: Progress, ask: (Question) -> Answer,
              commit: (URL) throws -> Void) throws {
@@ -176,9 +182,14 @@ extension Relocation {
         guard !target.hasPrefix(source + "/"), !source.hasPrefix(target + "/") else {
             throw ModKitError(DeviceText.nestedData)
         }
+        // A shell is replaced without asking, so anywhere but in our own place it must really be empty.
+        let known = try found.present || destination == home || DataFiles(destination).bytes == 0
+        guard try !exists || known && holdsOnlyData(destination) else {
+            throw ModKitError(DeviceText.mixedData(destination.path))
+        }
         guard fm.isWritableFile(atPath: parent.path) else { throw ModKitError(DeviceText.unwritableData) }
         let files = try DataFiles(old)
-        let staging = parent.appendingPathComponent("." + destination.lastPathComponent + ".pjd-copy")
+        let staging = parent.appendingPathComponent("." + destination.lastPathComponent + Self.unfinished)
         if fm.fileExists(atPath: staging.path) { try fm.removeItem(at: staging) }
         let volume = try fm.attributesOfItem(atPath: old.path)[.systemNumber] as! NSNumber
         if try volume != fm.attributesOfItem(atPath: parent.path)[.systemNumber] as! NSNumber,
@@ -193,7 +204,7 @@ extension Relocation {
         try commit(destination)
         if exists { try fm.removeItem(at: backup) }
         let volumeRoot = try old.resourceValues(forKeys: [.isVolumeKey]).isVolume == true
-        if !volumeRoot && (old.path == home.path || old.lastPathComponent == name) {
+        if try !volumeRoot && (old.path == home.path || old.lastPathComponent == name) && holdsOnlyData(old) {
             if ask(.remove(path: old.path, bytes: files.bytes)) == .remove { try fm.removeItem(at: old) }
         } else {
             _ = ask(.left(old.path))
@@ -202,6 +213,8 @@ extension Relocation {
 }
 
 private extension Relocation {
+    static let unfinished = ".pjd-copy"
+
     func validate(_ target: URL) throws -> Bool {
         let fm = FileManager.default
         let parent = target.deletingLastPathComponent()
@@ -216,6 +229,10 @@ private extension Relocation {
         }
         guard apfs, volume.f_flags & UInt32(MNT_LOCAL) != 0 else { throw ModKitError(DeviceText.apfsData) }
         guard !target.path.contains(":") else { throw ModKitError(DeviceText.colonData) }
+        // The next copy clears a folder left by an unfinished one, so the data must never live in it.
+        guard !target.pathComponents.contains(where: { $0.hasSuffix(Self.unfinished) }) else {
+            throw ModKitError(DeviceText.unfinishedData)
+        }
         let home = DeviceHome(target)
         let layer = home.mods.appendingPathComponent("Layers/\(Int.max)")
         let path = overlayPath(Array(repeating: layer, count: 4), base: home.base, installed: [])
@@ -236,5 +253,7 @@ private extension DeviceText {
     static let unwritableData = "这个位置写不进去。"
     static let fullData = "这块盘放不下。"
     static let noData = "这里没有游戏数据。"
+    static let unfinishedData = "这是上次没拷完留下的文件夹，请换一个。"
+    static func mixedData(_ path: String) -> String { "“\(path)”里还有别的东西，先挪走，或者换个位置。" }
 }
 #endif

@@ -6,6 +6,8 @@ public final class Intake {
     private(set) var inbox: DeviceInbox
     private var stable = [DevicePending]()
     private var notified = [DevicePending]()
+    // Counts drops: when one is done, the next may still wait on the receive queue.
+    public private(set) var waiting = 0
     public var onChange: (() -> Void)?
     public var onUnsettled: (() -> Void)?
 
@@ -50,6 +52,7 @@ public final class Intake {
 
     public func take(_ urls: [URL], game: GameModel, done: @escaping (Bool, [String]) -> Void) {
         let scoped = urls.filter { $0.startAccessingSecurityScopedResource() }
+        waiting += 1
         host.receiveQueue.async { [self, inbox] in
             var failures = [String]()
             func failed(_ name: String, _ error: Error) {
@@ -74,6 +77,7 @@ public final class Intake {
                 }
             }
             DispatchQueue.main.async { [failures] in
+                self.waiting -= 1
                 let showGame = !intake.game.isEmpty || !intake.keys.isEmpty
                 if showGame {
                     game.take(intake, scoped: scoped)

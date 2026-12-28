@@ -33,10 +33,10 @@ final class RelocateTests {
         #expect(try Data(contentsOf: root.appendingPathComponent(save)) == Data(bytes))
     }
 
-    func attach(_ format: String) throws {
+    func attach(_ format: String, at folder: URL) throws {
         let image = place.appendingPathComponent("external.dmg").path
         try imageTool(["create", "-size", "240m", "-fs", format, "-volname", "PJDTest", image])
-        try imageTool(["attach", "-nobrowse", "-mountpoint", disk.path, image])
+        try imageTool(["attach", "-nobrowse", "-mountpoint", folder.path, image])
     }
 
     func imageTool(_ arguments: [String]) throws {
@@ -73,7 +73,7 @@ final class RelocateTests {
     }
 
     @Test func crossVolume() throws {
-        try attach("APFS")
+        try attach("APFS", at: disk)
         defer { try! imageTool(["detach", disk.path]) }
         try session.relocate(.move(disk), app: "测试") { _ in .cancel }
         try check(other)
@@ -108,26 +108,42 @@ final class RelocateTests {
         }
     }
 
-    @Test func existingAtRoot() throws {
-        try Data([5]).writeFile(disk.appendingPathComponent(save))
-        try Data([6]).writeFile(disk.appendingPathComponent("Library/info"))
-        try Data([7]).write(to: disk.appendingPathComponent("untouched"))
-        try session.relocate(.use(disk), app: "测试") { _ in .use }
-        try check(disk, [5])
+    // The volume holds nothing but game data and has our folder's name, so only being a volume can save it.
+    @Test(arguments: [false, true])
+    func existingAtRoot(_ volume: Bool) throws {
+        let extra = other.appendingPathComponent(volume ? "Library/info" : "个人备份/info")
+        try fm.createDirectory(at: other, withIntermediateDirectories: false)
+        if volume { try attach("APFS", at: other) }
+        defer { if volume { try! imageTool(["detach", other.path]) } }
+        try Data([5]).writeFile(other.appendingPathComponent(save))
+        try Data([6]).writeFile(extra)
+        try session.relocate(.use(other), app: "测试") { _ in .use }
+        try check(other, [5])
         var left = false
         try session.relocate(.home, app: "测试") { question in
             switch question {
             case .existing: return .replace
-            case .left(let path): left = path == disk.path
-            default: Issue.record("不能删整块盘")
+            case .left(let path): left = path == other.path
+            default: Issue.record("不能删用户自己的文件夹")
             }
             return .cancel
         }
         #expect(left)
         try check(home, [5])
-        #expect(try Data(contentsOf: disk.appendingPathComponent("untouched")) == Data([7]))
-        #expect(try Data(contentsOf: disk.appendingPathComponent("Library/info")) == Data([6]))
-        #expect(!fm.fileExists(atPath: home.appendingPathComponent("untouched").path))
+        #expect(try Data(contentsOf: other.appendingPathComponent(save)) == Data([5]))
+        #expect(try Data(contentsOf: extra) == Data([6]))
+        #expect(!fm.fileExists(atPath: home.appendingPathComponent("个人备份").path))
+    }
+
+    @Test(arguments: [("照片/原片", false), ("照片/原片", true), ("Documents/笔记", false)])
+    func mixedTarget(_ name: String, _ played: Bool) throws {
+        let mine = other.appendingPathComponent(name), old = other.appendingPathComponent(save)
+        try Data([9]).writeFile(mine)
+        if played { try Data([5]).writeFile(old) }
+        #expect(throws: ModKitError.self) { try session.relocate(.move(disk), app: "测试") { _ in .replace } }
+        try check(home)
+        #expect(try Data(contentsOf: mine) == Data([9]))
+        if played { #expect(try Data(contentsOf: old) == Data([5])) }
     }
 
     @Test(arguments: [false, true])
@@ -153,13 +169,16 @@ final class RelocateTests {
     }
 
     @Test func emptyShell() throws {
-        try session.relocate(.move(disk), app: "测试") { _ in .remove }
-        try fm.createDirectory(at: home.appendingPathComponent("Documents/save"), withIntermediateDirectories: true)
-        try session.relocate(.home, app: "测试") { question in
-            if case .existing = question { Issue.record("空壳不问") }
-            return .cancel
+        try Data().writeFile(other.appendingPathComponent("Documents/save.lock"))
+        for (request, shell) in [(Relocation.move(disk), other), (.home, home)] {
+            try session.relocate(request, app: "测试") { question in
+                if case .existing = question { Issue.record("空壳不问") }
+                return .remove
+            }
+            try check(shell)
+            // The game writes a log before it finds out that nothing has been imported.
+            try Data([1]).writeFile(home.appendingPathComponent("Documents/log.txt"))
         }
-        try check(home)
     }
 
     @Test(arguments: [Relocation.Answer.use, .fresh, .cancel])
@@ -205,10 +224,20 @@ extension RelocateTests {
         #expect(progress.completedUnitCount == 3)
         try check(home)
         #expect(try Data(contentsOf: home.appendingPathComponent("Documents/save/slot/b")) == Data([7, 8, 9]))
+        guard cancel else { return }
+        let unfinished = disk.appendingPathComponent(".测试 数据.pjd-copy")
+        #expect(fm.fileExists(atPath: unfinished.path))
+        for request in [Relocation.use(unfinished), .move(unfinished)] {
+            #expect(throws: ModKitError.self) { try session.relocate(request, app: "测试") { _ in .use } }
+            try check(home)
+        }
+        try session.relocate(.move(disk), app: "测试") { _ in .cancel }
+        try check(other)
+        #expect(!fm.fileExists(atPath: unfinished.path))
     }
 
     @Test func full() throws {
-        try attach("APFS")
+        try attach("APFS", at: disk)
         defer { try! imageTool(["detach", disk.path]) }
         let file = home.appendingPathComponent("Documents/romfs.img")
         try Data().write(to: file)
@@ -220,7 +249,7 @@ extension RelocateTests {
     }
 
     @Test func exfat() throws {
-        try attach("ExFAT")
+        try attach("ExFAT", at: disk)
         defer { try! imageTool(["detach", disk.path]) }
         #expect(throws: ModKitError.self) { try session.relocate(.move(disk), app: "测试") { _ in .cancel } }
         try check(home)

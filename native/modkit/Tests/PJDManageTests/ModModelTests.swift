@@ -117,6 +117,21 @@ import Testing
         #expect(reopened.pending.map(\.name) == ["share.zip"])
     }
 
+    @Test func queuedDrops() async throws {
+        let mods = try model(), game = GameModel(host: host, importer: GameImport(home), received: 0)
+        let hold = DispatchSemaphore(value: 0)
+        mods.take([try resource("alpha")], game: game)
+        host.receiveQueue.async { hold.wait() }
+        mods.take([try resource("beta")], game: game)
+        while intake.pending.isEmpty { await Task.yield() }
+        while mods.receiving { await Task.yield() }
+        #expect(intake.waiting == 1)
+        hold.signal()
+        await drain(host.receiveQueue)
+        #expect(intake.waiting == 0)
+        #expect(intake.pending.map(\.name) == ["alpha", "beta"])
+    }
+
     @Test func mixed() async throws {
         let fixtures = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("Fixtures/game")

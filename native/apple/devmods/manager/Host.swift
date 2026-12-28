@@ -384,6 +384,7 @@ private final class ManagerTask: ManageTask {
 extension Manager {
     var dataBlocked: String? {
         if playing { return ManagerText.quitFirst }
+        if let intake, intake.waiting > 0 { return DeviceText.receiving }
         if let game, game.received > 0 { return ManagerText.pendingData }
         return nil
     }
