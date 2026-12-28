@@ -30,8 +30,8 @@ static BOOL alert(NSString *title, NSString *body, NSString *first, NSString *se
 
 void pjd_open_manager(void) {
     NSString *path = [contents stringByAppendingFormat:@"/Helpers/%@ 管理器.app", appName];
-    if (testing || ![NSFileManager.defaultManager fileExistsAtPath:path]) {
-        alert(@"这一版还没有带管理器。", nil, @"好", nil);
+    if (testing) {
+        dprintf(originalError, "要打开管理器\n");
         return;
     }
     [NSWorkspace.sharedWorkspace openURL:[NSURL fileURLWithPath:path]];

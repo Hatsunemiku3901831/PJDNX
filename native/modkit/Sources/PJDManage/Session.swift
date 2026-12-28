@@ -110,6 +110,9 @@ public final class Session {
         let ev: String, outcome: String?
     }
 
+    // A launch notification must not take the library lock: the game only tries it once.
+    public func gameChanged(_ running: Bool) { playing = running }
+
     public func interrupted() throws -> Bool {
         let file = place.appendingPathComponent("events.ndjson")
         guard canRemoveDLC, FileManager.default.fileExists(atPath: file.path) else { return false }

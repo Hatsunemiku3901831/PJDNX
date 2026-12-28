@@ -15,6 +15,24 @@ final class SessionTests {
         #expect(!FileManager.default.fileExists(atPath: session.data.path))
     }
 
+    @Test func gameNotifications() throws {
+        let peer = try #require(try SessionLock(place.appendingPathComponent("library.lock")))
+        defer { withExtendedLifetime(peer) {} }
+        let file = place.appendingPathComponent("events.ndjson")
+        session.gameChanged(false)
+        #expect(try !session.interrupted())
+        let start = "{\"ev\":\"start\"}\n"
+        try Data(start.utf8).write(to: file)
+        session.gameChanged(true)
+        #expect(!session.canRemoveDLC)
+        #expect(try !session.interrupted())
+        session.gameChanged(false)
+        #expect(session.canRemoveDLC)
+        #expect(try session.interrupted())
+        try Data((start + "{\"ev\":\"end\",\"outcome\":\"quit\"}\n").utf8).write(to: file)
+        #expect(try !session.interrupted())
+    }
+
     @Test func unavailable() throws {
         let folder = place.appendingPathComponent("移动盘")
         try (folder.path + "\n").write(to: place.appendingPathComponent("location"), atomically: true, encoding: .utf8)

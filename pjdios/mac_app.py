@@ -15,7 +15,9 @@ from .common import (BUNDLE_PREFIX, GAME, LANGUAGE, LOCK, MODULES, PACKAGE, ROOT
 BASE = WORK / "devmods/macapp"
 APP = BASE / "app" / (LOCK["app"] + ".app")
 MANAGER = ROOT / "native/apple/devmods/manager"
-MANAGER_APP = BASE / "manager" / (LOCK["app"] + " 管理器.app")
+HELPER = f"Helpers/{LOCK['app']} 管理器.app"
+INNER = f"{HELPER}/Contents"
+EXECUTABLE = f"{INNER}/MacOS/DIVAManager"
 HOST = "MacOS/DIVA"
 KIT = "Helpers/pjdmod"
 LIBRARY = f"b-{metal.CHAIN}.img"
@@ -26,7 +28,8 @@ SOURCES = {
        for name in ("shader_map", "c1_full", "cb_extent", "shader_pairs", "pso_pairs")},
     f"Resources/msl/{LIBRARY}": mac_run.GFX / "mac" / LIBRARY,
 }
-CONTENTS = {*SOURCES, HOST, KIT, "Info.plist", "PkgInfo", "Resources/AppIcon.icns",
+CONTENTS = {EXECUTABLE, f"{INNER}/Info.plist", f"{INNER}/PkgInfo", f"{INNER}/Resources/AppIcon.icns",
+            f"{INNER}/Resources/licenses.txt", f"{INNER}/_CodeSignature/CodeResources", *SOURCES, HOST, KIT, "Info.plist", "PkgInfo", "Resources/AppIcon.icns",
             "Resources/dm/licenses.txt", "_CodeSignature/CodeResources"}
 
 
@@ -60,6 +63,7 @@ def compile_app():
         (inside / "PkgInfo").write_bytes(b"APPL????")
         (inside / "Resources/dm/licenses.txt").write_text(ios.licenses())
         icon(inside / "Resources/AppIcon.icns")
+        compile_manager(inside / HELPER)
         seal(app, "-")
         save(folder / "build.json", identity(app))
 
@@ -95,8 +99,8 @@ def manager_info():
                                     LSHandlerRank="Alternate", LSItemContentTypes=types)])
 
 
-def compile_manager():
-    with stage(MANAGER_APP.parent) as folder, TemporaryDirectory(dir=BASE) as work:
+def compile_manager(app):
+    with TemporaryDirectory(dir=BASE) as work:
         src = Path(work) / "manager"
         shutil.copytree(MANAGER, src)
         spec = src / "project.yml"
@@ -106,7 +110,6 @@ def compile_manager():
         subprocess.run(["xcodebuild", "-project", src / "DIVAManager.xcodeproj", "-scheme", "DIVAManager",
                         "-configuration", "Release", "-destination", "generic/platform=macOS",
                         "-derivedDataPath", derived, "ARCHS=arm64", "build"], check=True)
-        app = folder / MANAGER_APP.name
         inside = app / "Contents"
         (inside / "MacOS").mkdir(parents=True)
         (inside / "Resources").mkdir()
@@ -116,7 +119,7 @@ def compile_manager():
         (inside / "Info.plist").write_bytes(plistlib.dumps(manager_info()))
         (inside / "PkgInfo").write_bytes(b"APPL????")
         icon(inside / "Resources/AppIcon.icns", MANAGER / "icon.png")
-        subprocess.run(["codesign", "--force", "--sign", "-", app], check=True)
+        (inside / "Resources/licenses.txt").write_text(ios.licenses())
 
 
 def icon(target, source=GAME / "icon.png"):
@@ -173,24 +176,26 @@ def check_contents(app, signed):
             require(b"/Users/" not in path.read_bytes(), f"{rel} 含本机路径")
         if rel in SOURCES:
             require(digest(path) == digest(SOURCES[rel]), f"{rel} 和来源不同")
-    require(files["Resources/dm/licenses.txt"].read_bytes() == ios.licenses().encode(), "许可原文不同")
+    for rel in ("Resources/dm/licenses.txt", f"{INNER}/Resources/licenses.txt"):
+        require(files[rel].read_bytes() == ios.licenses().encode(), "许可原文不同")
 
 
 def verify(app, signed=False):
     check_contents(app, signed)
     subprocess.run(["codesign", "--verify", "--deep", "--strict", app], check=True)
     inside = app / "Contents"
-    for rel in (HOST, KIT):
+    for rel in (HOST, KIT, EXECUTABLE):
         arch = subprocess.check_output(["lipo", "-archs", inside / rel], text=True).strip()
         require(arch == "arm64", f"{rel} 架构不符：{arch}")
-    build = subprocess.check_output(["vtool", "-show-build", inside / HOST], text=True)
-    require(re.search(r"minos 26\.6\s", build) and int(re.search(r"sdk (\d+)", build)[1]) >= 26,
-            "DIVA 最低系统或 SDK 不符")
-    require(plistlib.loads((inside / "Info.plist").read_bytes()) == info(), "Info.plist 不符")
+    for rel, folder, expected in ((HOST, inside, info()), (EXECUTABLE, inside / INNER, manager_info())):
+        build = subprocess.check_output(["vtool", "-show-build", inside / rel], text=True)
+        require(re.search(r"minos 26\.6\s", build) and int(re.search(r"sdk (\d+)", build)[1]) >= 26,
+                f"{rel} 最低系统或 SDK 不符")
+        require(plistlib.loads((folder / "Info.plist").read_bytes()) == expected, f"{rel} Info.plist 不符")
 
 
 def seal(app, identity):
-    for path in (app / "Contents" / KIT, app):
+    for path in (app / "Contents" / KIT, app / "Contents" / HELPER, app):
         subprocess.run(["codesign", "--force", "--sign", identity, path], check=True)
     verify(app, signed=identity != "-")
 

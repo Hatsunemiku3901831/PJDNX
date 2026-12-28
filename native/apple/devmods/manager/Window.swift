@@ -39,6 +39,14 @@ private struct ManagerWindow: View {
                 if model.page == .mods && !model.hasGame { Text(ManagerText.needGame) }
                 else { Color.clear }
             }
+            .safeAreaInset(edge: .top) {
+                if model.interrupted {
+                    HStack {
+                        Text(ManagerText.interrupted)
+                        Button(ManagerText.log, action: model.showLog)
+                    }
+                }
+            }
             .navigationTitle(ManagerText.title)
             .navigationSubtitle(ManagerText.summary(model.mods?.page))
             .toolbar {
@@ -46,7 +54,9 @@ private struct ManagerWindow: View {
                 ToolbarItemGroup(placement: .automatic) {
                     Button(DeviceText.receive, systemImage: "square.and.arrow.down") {}.disabled(true)
                     Button(DeviceText.apply, systemImage: "checkmark.circle") {}.disabled(true)
-                    Button(ManagerText.play, systemImage: "play.fill") {}.buttonStyle(.borderedProminent).disabled(true)
+                    Button(model.playTitle, systemImage: "play.fill", action: model.play)
+                        .buttonStyle(.borderedProminent)
+                        .disabled(!model.playing && !model.hasGame)
                 }
             }
             .sheet(isPresented: .constant(model.progress != nil)) {

@@ -35,6 +35,14 @@ final class Manager: ObservableObject, ManageHost {
     @Published var state = State.opening
     @Published var page: Page? = .game
     @Published var hasGame = false
+    @Published var playing = false
+    @Published var interrupted = false
+    @Published var pendingChanges = false
+    fileprivate var playAfterApply = false
+    private var gameID: String { String(identifier.dropLast(".manager".count)) }
+    var playTitle: String {
+        playing ? ManagerText.switchGame : pendingChanges ? ManagerText.applyPlay : ManagerText.play
+    }
     @Published var search = ""
     @Published var preferences: Preferences
     @Published var progress: (title: String, line: String, value: Double?, flag: Progress)?
@@ -78,6 +86,7 @@ final class Manager: ObservableObject, ManageHost {
                     mods = library.mods
                     game = GameModel(host: self, importer: GameImport(home), received: received)
                     observeModels()
+                    watchGame()
                     hasGame = mods != nil
                     page = hasGame ? .mods : .game
                     state = .ready
@@ -86,8 +95,61 @@ final class Manager: ObservableObject, ManageHost {
         }
     }
 
+    func play() {
+        if playing {
+            NSRunningApplication.runningApplications(withBundleIdentifier: gameID).first?.activate()
+        } else if pendingChanges {
+            playAfterApply = true
+            mods?.apply()
+        } else {
+            openGame()
+        }
+    }
+
+    private func openGame() {
+        let url = Bundle.main.bundleURL.deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent()
+        NSWorkspace.shared.openApplication(at: url, configuration: .init())
+    }
+
+    func showLog() {
+        NSWorkspace.shared.open(session.data.appendingPathComponent("Documents/log.txt"))
+    }
+
+    private func watchGame() {
+        let center = NSWorkspace.shared.notificationCenter
+        for name in [NSWorkspace.didLaunchApplicationNotification, NSWorkspace.didTerminateApplicationNotification] {
+            center.publisher(for: name).sink { [weak self] note in
+                let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+                guard let self, app?.bundleIdentifier == self.gameID else { return }
+                self.gameChanged(name == NSWorkspace.didLaunchApplicationNotification)
+            }.store(in: &observations)
+        }
+        gameChanged(!NSRunningApplication.runningApplications(withBundleIdentifier: gameID).isEmpty)
+    }
+
+    private func gameChanged(_ running: Bool) {
+        playing = running
+        interrupted = false
+        modQueue.async { [self] in
+            do {
+                session.gameChanged(running)
+                let abnormal = try session.interrupted()
+                DispatchQueue.main.async { [abnormal] in self.interrupted = !self.playing && abnormal }
+            } catch { failed(error) }
+        }
+    }
+
     private func observeModels() {
-        mods?.$page.sink { [weak self] _ in self?.objectWillChange.send() }.store(in: &observations)
+        mods?.$page.sink { [weak self] in self?.pendingChanges = $0.canApply }.store(in: &observations)
+        mods?.$applied.sink { [weak self] success in
+            guard let self, success, self.playAfterApply else { return }
+            self.playAfterApply = false
+            self.openGame()
+        }.store(in: &observations)
+        mods?.$applyError.sink { [weak self] error in
+            if error != nil { self?.playAfterApply = false }
+        }.store(in: &observations)
         mods?.$applyProgress.sink { [weak self] step in
             if let step {
                 self?.progress?.line = step.line
@@ -168,6 +230,7 @@ private final class ManagerTask: ManageTask {
 
     func finish(success: Bool) {
         ProcessInfo.processInfo.endActivity(activity)
+        if !success { model.playAfterApply = false }
         model.progress = nil
     }
 }
