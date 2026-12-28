@@ -1,12 +1,40 @@
 import Foundation
 
+struct PCBatch {
+    let folder: URL
+    let packs: [(URL, PCOrder)]
+}
+
+package struct PCOrder: Codable, Equatable {
+    var group: String
+    let rank: Int
+    let enabled: Bool
+}
+
 // What the player handed over, sorted by what it is.
 public struct DeviceIntake {
     public private(set) var mods = [URL](), keys = [URL](), game = [URL]()
 
+    private(set) var orders = [URL: PCOrder]()
+
     public init(_ picked: [URL]) throws {
-        for url in picked {
+        var paired = Set<URL>()
+        for file in picked where file.lastPathComponent.lowercased() == "config.toml" {
+            if let batch = try pcList(file, picked: picked) {
+                paired.insert(file)
+                paired.insert(batch.folder)
+                add(batch)
+            }
+        }
+        for url in picked where !paired.contains(url) {
             if try collect(url) { game.append(url) }
+        }
+    }
+
+    private mutating func add(_ batch: PCBatch) {
+        for (pack, order) in batch.packs {
+            mods.append(pack)
+            orders[pack] = order
         }
     }
 
@@ -27,6 +55,10 @@ public struct DeviceIntake {
             return false
         }
 
+        if let batch = try pcList(url) {
+            add(batch)
+            return false
+        }
         let children = try Self.entries(in: url)
         if try children.contains(where: { child in
             guard ["config.toml", "pack.json"].contains(child.lastPathComponent.lowercased()) else { return false }

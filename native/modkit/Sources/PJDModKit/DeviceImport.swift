@@ -4,7 +4,7 @@ package typealias DeviceProgress = (String, Int, Int, Int) -> Void
 
 extension DeviceLibrary {
     package func importSource(_ source: URL, available: Int, media: URL, imported: String, movies: Bool = true,
-                              progress: DeviceProgress = { _,_,_,_ in },
+                              pc: PCOrder? = nil, progress: DeviceProgress = { _,_,_,_ in },
                               cancelled: () -> Bool = { false }) throws -> JSON {
         let work = try temporary()
         defer { try? FileManager.default.removeItem(at: work) }
@@ -16,9 +16,14 @@ extension DeviceLibrary {
             directory = try checkPlain(source.path)
             let size: Int
             if directory {
-                packages = try deviceFolders(source, name: name).map { folder in
+                let batch = try pc == nil ? pcList(source) : nil
+                let folders = try batch?.packs.map { ($0.0, Optional($0.1)) }
+                    ?? deviceFolders(source, name: name).map { ($0, pc) }
+                if folders.isEmpty { try noMods([], name: name) }
+                packages = try folders.map { folder, order in
                     let names = try inventory(folder.path)
                     var pack = DevicePackage(folder, ready: names.contains("pack.json"))
+                    pack.pc = order
                     for path in names where pack.uses(path, movies: movies) {
                         pack.bytes += try deviceSize(folder.appendingPathComponent(path), directory: false)
                     }
@@ -178,7 +183,8 @@ extension DeviceLibrary {
                                            "kit": base.doc["kit"], "imported": .string(imported)])
         if !parts.isEmpty { doc = try doc.merging(["parts": .object(parts)]) }
         try edit { update in
-            try store(doc, replacing: old, ledger: ledger, costumes: costumes, work: work, update: &update)
+            try store(doc, replacing: old, ledger: ledger, costumes: costumes, work: work, update: &update,
+                      preference: (pack.enabled, pack.pc != nil))
             for name in ["ledger.json", "mods.json", "Packs/" + pack.id + "/pack.json"] {
                 written += try deviceSize(root.appendingPathComponent(name), directory: false)
             }
@@ -275,7 +281,7 @@ extension DeviceLibrary {
     }
 
     func store(_ doc: JSON, replacing old: JSON?, ledger: JSON, costumes: JSON?, work: URL,
-               update: inout DeviceUpdate) throws {
+               update: inout DeviceUpdate, preference: (enabled: Bool, append: Bool) = (true, false)) throws {
         let id = try doc["id"].text
         try update.save(ledger, as: "ledger.json")
         if let costumes { try update.save(costumes, as: "costumes.json") }
@@ -292,11 +298,15 @@ extension DeviceLibrary {
         }
         var ids = try order()
         if try packKind(doc) == .resources {
-            if !ids.contains(where: { $0.utf8.elementsEqual(id.utf8) }) { ids.insert(id, at: 0) }
+            if !ids.contains(where: { $0.utf8.elementsEqual(id.utf8) }) {
+                ids.insert(id, at: preference.append ? ids.count : 0)
+            }
         } else {
             ids.removeAll { $0.utf8.elementsEqual(id.utf8) }
         }
-        try update.saveMods(disabled: disabledIDs().subtracting([id]), order: ids)
+        var disabled = try disabledIDs()
+        if preference.enabled { disabled.remove(id) } else { disabled.insert(id) }
+        try update.saveMods(disabled: disabled, order: ids)
     }
 
     private func conversionBytes(_ id: String, work: URL) throws -> Int {
@@ -360,13 +370,36 @@ private func archivePackages(_ source: URL, size: Int, to output: URL, movies: B
     let files = try readArchive(source, to: nil, want: { _ in true }, member: check)
     let names = files.map(\.name), roots = modRoots(names)
     if roots.isEmpty { try noMods(names, name: source.lastPathComponent, archiveSize: size) }
-    let configs = Set(roots.map { $0 + "config.toml" })
+    let configs = Set(names.filter { name in
+        let leaf = (name as NSString).lastPathComponent
+        return leaf == "config.toml" || (leaf == "pack.json" && (roots.count > 1 || name != roots[0] + leaf))
+    })
     let extracted = try readArchive(source, to: output, want: configs.contains, member: check)
     written = extracted.reduce(0) { $0 + $1.bytes }
     defer { if !extracted.isEmpty { try? FileManager.default.removeItem(at: output) } }
-    return roots.map { prefix in
+    var entries = [(String, PCOrder?)]()
+    var seen = Set<String>()
+    for prefix in roots {
+        let folder = output.appendingPathComponent(prefix)
+        let parent = folder.deletingLastPathComponent()
+        if seen.contains(parent.path) { continue }
+        let batch = try pcList(folder, single: true)
+            ?? (parent.path == output.path || prefix.isEmpty ? nil : pcList(parent, single: roots.count == 1))
+        if let batch {
+            seen.insert(batch.folder.path)
+            for (pack, order) in batch.packs {
+                let path = pack.path.dropFirst(output.path.count + 1)
+                entries.append((String(path) + "/", order))
+            }
+        } else {
+            entries.append((prefix, nil))
+        }
+    }
+    if entries.isEmpty { try noMods([], name: source.lastPathComponent) }
+    return entries.map { prefix, order in
         let folder = output.appendingPathComponent(prefix)
         var pack = DevicePackage(folder, ready: names.contains(prefix + "pack.json"))
+        pack.pc = order
         for file in files where file.name.hasPrefix(prefix) {
             pack.directories.insert((file.name as NSString).deletingLastPathComponent)
             if pack.uses(String(file.name.dropFirst(prefix.count)), movies: movies) {
@@ -383,6 +416,8 @@ private struct DevicePackage {
     let config: Result<JSON, Error>?
     let corePack: Bool
     var members = Set<String>(), directories = Set<String>(), bytes = 0
+    var pc: PCOrder?
+    var enabled: Bool { pc?.enabled ?? (config == nil || (fields.get("enabled")?.truth ?? true)) }
     var id = ""
     var fields: JSON = [:]
     var files: DevicePackFiles?
@@ -462,6 +497,14 @@ private struct DevicePackage {
             fields = try config!.get()
             id = packagePrefix(folder, config: fields)
             let (_, roots) = try sources(folder, config: fields, device: true)
+            if case .array(let items) = fields.get("include"), items.count == 1, case .string(".") = items[0],
+               !exists(folder.appendingPathComponent("rom")),
+               try DeviceIntake.entries(in: folder).contains(where: { child in
+                   let rom = child.appendingPathComponent("rom")
+                   return try checkPlain(child.path) && exists(rom) && checkPlain(rom.path)
+               }) {
+                throw ModKitError(DeviceText.damagedConfig)
+            }
             notes = try packNotes(folder, fields).map(JSON.string)
             if corePack {
                 inspected = true

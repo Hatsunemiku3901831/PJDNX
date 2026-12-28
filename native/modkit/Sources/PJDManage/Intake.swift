@@ -68,7 +68,7 @@ public final class Intake {
             }
             for url in intake.mods {
                 do {
-                    try inbox.receive(url)
+                    try inbox.receive(url, intake: intake)
                 } catch {
                     failed(url.lastPathComponent, error)
                 }

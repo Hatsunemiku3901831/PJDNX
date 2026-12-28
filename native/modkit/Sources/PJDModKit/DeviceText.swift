@@ -14,6 +14,7 @@ public struct DeviceWords {
 
 public enum DeviceText {
     public static var title: String { DeviceWords.current.mods }
+    static let damagedConfig = "这个包的配置被 PC 上的管理器改坏了，请重新下载原包。"
     static let reading = "读歌"
     static let covers = "做封面"
     static let writing = "最后写文件、核对"
@@ -355,11 +356,11 @@ extension DeviceLibrary {
     }
 
     public func importReport(_ source: URL, available: Int, media: URL, imported: String, movies: Bool = true,
-                             progress: (String, Int, Int, Int) -> Void,
+                             pending: DevicePending? = nil, progress: (String, Int, Int, Int) -> Void,
                              cancelled: () -> Bool) throws -> DeviceImportReport {
         do {
             let report = try importSource(source, available: available, media: media, imported: imported,
-                                          movies: movies, progress: progress, cancelled: cancelled)
+                                          movies: movies, pc: pending?.pc, progress: progress, cancelled: cancelled)
             return try DeviceImportReport(report, pv: list()["pv"])
         } catch let error as ModKitError where error.message == "已取消" {
             return DeviceImportReport(cancelled: source.lastPathComponent)

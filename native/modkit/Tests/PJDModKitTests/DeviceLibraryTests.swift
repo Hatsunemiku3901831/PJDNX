@@ -12,6 +12,116 @@ struct DeviceLibraryTests {
         f = try DeviceFixture()
     }
 
+    @Test(arguments: ["inbox", "disk", "flat", "zip", "alphabetical", "pair", "bare", "wrapped"])
+    func pcCollection(_ route: String) throws {
+        try importResource("existing")
+        try importResource("old")
+        let home = DeviceHome(f.root)
+        var inbox = DeviceInbox(home)
+        try inbox.start()
+        let base = route == "disk" ? home.inbox : f.root
+        let root = route == "flat" ? home.inbox : base.appendingPathComponent("PC")
+        let priority = route == "alphabetical" ? "" : "priority = [\"ガ\", \"d\", \"b\"]\n"
+        try Data(("mods = \"MODS\"\n" + priority).utf8).writeFile(root.appendingPathComponent("config.toml"))
+        for name in ["a", "B", "c", "d", "カ\u{3099}"] {
+            let pack = root.appendingPathComponent("mods/" + name)
+            let off = name == "d" && route != "alphabetical" ? "enabled = false\n" : ""
+            try Data(("id = \"\(name)\"\n" + off).utf8).writeFile(pack.appendingPathComponent("config.toml"))
+            try f.addFiles(["light_param/a.txt"], to: pack)
+        }
+        let mods = root.appendingPathComponent("mods")
+        let config = root.appendingPathComponent("config.toml")
+        if route == "zip" || route == "wrapped" {
+            _ = try receive(testZip(f.root, "pc.zip", [route == "zip" ? "PC" : "PC/mods"]))
+        } else {
+            let items: [DevicePending]
+            if route == "disk" || route == "flat" {
+                let now = Date()
+                _ = try inbox.scan(at: now)
+                items = try inbox.scan(at: now.addingTimeInterval(3)).items
+            } else {
+                let selection = route == "pair" ? [mods, config] : [route == "bare" ? mods : root]
+                let intake = try DeviceIntake(selection)
+                #expect(intake.game.isEmpty)
+                for pack in intake.mods { try inbox.receive(pack, intake: intake) }
+                inbox = DeviceInbox(home)
+                try inbox.start()
+                items = try inbox.list()
+            }
+            for item in items {
+                let report = try f.library.importReport(item.url, available: .max, media: f.media, imported: imported,
+                                                        pending: item, progress: { _,_,_,_ in }, cancelled: { false })
+                #expect(report.failure == nil)
+                try inbox.finish(item, failure: report.failure)
+            }
+            #expect(try inbox.list().isEmpty)
+        }
+        let packs = try f.library.management().resources
+        if ["alphabetical", "bare", "wrapped"].contains(route) {
+            #expect(packs.map(\.title) == ["old", "existing", "a", "B", "c", "d", "ガ"])
+            #expect(packs.filter { !$0.enabled }.map(\.title) == (route == "alphabetical" ? [] : ["d"]))
+        } else {
+            #expect(packs.map(\.title) == ["old", "existing", "ガ", "d", "B", "a", "c"])
+            #expect(packs.filter(\.enabled).map(\.title) == ["old", "existing", "ガ", "B"])
+        }
+        if route == "inbox" {
+            let previous = try f.library.order()
+            try f.library.setEnabled(packs[2].id, enabled: false)
+            _ = try receive(root)
+            #expect(try f.library.order() == previous)
+            #expect(try f.library.management().resources[2].enabled)
+            try importResource("new")
+            #expect(try f.library.management().resources.first?.title == "new")
+        }
+    }
+
+    @Test func ordinaryPacks() throws {
+        try importResource("old")
+        let pack = try f.folder("new")
+        try f.addFiles(["light_param/a.txt"], to: pack)
+        let wrapper = f.root.appendingPathComponent("wrapper/mods")
+        try fm.createDirectory(at: wrapper, withIntermediateDirectories: true)
+        try fm.copyItem(at: pack, to: wrapper.appendingPathComponent("new"))
+        _ = try receive(testZip(f.root, "one.zip", ["wrapper"]))
+        #expect(try f.library.management().resources.map(\.title) == ["new", "old"])
+        let bad = try f.folder("bad")
+        try Data("invalid = [".utf8).write(to: bad.appendingPathComponent("config.toml"))
+        let intake = try DeviceIntake([bad, pack])
+        #expect(intake.mods == [bad, pack])
+        #expect(try receive(bad)["packs"].items[0]["result"].text == "rejected")
+        #expect(try receive(pack)["packs"].items[0]["result"].text == "updated")
+    }
+
+    @Test func singlePackSwitch() throws {
+        let pack = try f.folder("first")
+        try f.addFiles(["light_param/a.txt"], to: pack)
+        let config = pack.appendingPathComponent("config.toml")
+        try Data("id = \"first\"\nenabled = false\n".utf8).write(to: config)
+        _ = try receive(pack)
+        let values = try f.library.management().resources
+        #expect(values.map(\.enabled) == [false])
+        try Data("id = \"first\"\n".utf8).write(to: config)
+        _ = try receive(pack)
+        let expected = #"{"disabled":[],"format":"pjdios-device-mods/1","order":["mods-first-a7937b64"]}"# + "\n"
+        #expect(try Data(contentsOf: f.mods.appendingPathComponent("mods.json")) == Data(expected.utf8))
+    }
+
+    @Test func damagedConfig() throws {
+        let root = f.root.appendingPathComponent("set")
+        for name in ["bad", "good"] {
+            let pack = root.appendingPathComponent(name)
+            let text = "id = \"\(name)\"\ninclude = [\".\"]\n"
+            try Data(text.utf8).writeFile(pack.appendingPathComponent("config.toml"))
+            try f.addFiles(["light_param/a.txt"], to: pack.appendingPathComponent("sub"))
+            if name == "good" { try f.addFiles(["light_param/a.txt"], to: pack) }
+        }
+        let report = try f.library.importSource(root, available: .max, media: f.media, imported: imported)
+        let rows = try report["packs"].items
+        let results = try rows.map { try $0["result"].text }
+        #expect(results == ["rejected", "imported"])
+        #expect(try rows[0]["reason"].text == "这个包的配置被 PC 上的管理器改坏了，请重新下载原包。")
+    }
+
     @Test func partialImport() throws {
         let pack = try importPack("partial", charts: [1, 2, 3], badAudio: 102)
         let songs = try pack["songs"].items

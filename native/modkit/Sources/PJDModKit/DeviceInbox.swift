@@ -4,6 +4,7 @@ public struct DevicePending: Equatable {
     public let url: URL
     public let bytes: Int
     public let inbox: Bool
+    var pc: PCOrder?
     public var name: String { url.lastPathComponent }
 }
 
@@ -41,9 +42,18 @@ public struct DeviceInbox {
         if exists(home.base) { try keepOutOfBackups(home.base) }
     }
 
-    public func receive(_ source: URL) throws {
+    public func receive(_ source: URL, intake: DeviceIntake? = nil) throws {
         let scoped = source.startAccessingSecurityScopedResource()
         defer { if scoped { source.stopAccessingSecurityScopedResource() } }
+        if intake == nil, try source.resourceValues(forKeys: [.isDirectoryKey]).isDirectory!,
+           let batch = try pcList(source) {
+            for (pack, order) in batch.packs { try copy(pack, pc: order) }
+        } else {
+            try copy(source, pc: intake?.orders[source])
+        }
+    }
+
+    private func copy(_ source: URL, pc: PCOrder?) throws {
         let fm = FileManager.default, id = UUID().uuidString
         let work = tmp.appendingPathComponent(id)
         try fm.createDirectory(at: work, withIntermediateDirectories: false)
@@ -63,6 +73,9 @@ public struct DeviceInbox {
                 let directory = try target.resourceValues(forKeys: [.isDirectoryKey]).isDirectory!
                 do { _ = try Snapshot(target, directory: directory) }
                 catch is ModKitError { throw ModKitError(DeviceText.linked) }
+                if let pc {
+                    try JSONEncoder().encode(pc).write(to: work.appendingPathComponent(".pc.json"))
+                }
                 try fm.moveItem(at: work, to: inbox.appendingPathComponent(id))
             } catch {
                 failure = error
@@ -78,14 +91,27 @@ public struct DeviceInbox {
         let fm = FileManager.default
         let directories = try fm.contentsOfDirectory(at: inbox, includingPropertiesForKeys: [.creationDateKey])
             .filter { !$0.lastPathComponent.hasPrefix(".") }
-        return try directories.compactMap { dir -> (Date, DevicePending)? in
+        let items = try directories.compactMap { dir -> (Date, DevicePending)? in
             let files = try fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: [.isDirectoryKey])
             guard let file = files.first(where: { !$0.lastPathComponent.hasPrefix(".") }) else { return nil }
             let date = try dir.resourceValues(forKeys: [.creationDateKey]).creationDate!
             let directory = try file.resourceValues(forKeys: [.isDirectoryKey]).isDirectory!
             let size = try Snapshot(file, directory: directory).bytes
-            return (date, DevicePending(url: file, bytes: size, inbox: true))
+            let record = dir.appendingPathComponent(".pc.json")
+            let pc = try exists(record) ? JSONDecoder().decode(PCOrder.self, from: Data(contentsOf: record)) : nil
+            return (date, DevicePending(url: file, bytes: size, inbox: true, pc: pc))
         }.sorted { $0.0 < $1.0 }.map(\.1)
+        return ordered(items)
+    }
+
+    private func ordered(_ items: [DevicePending]) -> [DevicePending] {
+        var result = items
+        let groups = Dictionary(grouping: items.indices.filter { items[$0].pc != nil }) { items[$0].pc!.group }
+        for indices in groups.values {
+            let sorted = indices.map { items[$0] }.sorted { $0.pc!.rank < $1.pc!.rank }
+            for (index, pack) in zip(indices, sorted) { result[index] = pack }
+        }
+        return result
     }
 
     public func entries() throws -> [URL] {
@@ -96,19 +122,22 @@ public struct DeviceInbox {
 
     public mutating func scan(at now: Date) throws -> (items: [DevicePending], unsettled: Bool) {
         var current = [URL:(snapshot: Snapshot, since: Date)](), items = [DevicePending]()
-        for url in try DeviceIntake(entries()).mods {
+        let intake = try DeviceIntake(entries())
+        for url in intake.mods {
             let directory = try url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory!
             let snapshot = try Snapshot(url, directory: directory)
             let previous = samples[url]
             let since = previous?.snapshot == snapshot ? previous!.since : now
             current[url] = (snapshot, since)
             if now.timeIntervalSince(since) >= 3 {
-                items.append(DevicePending(url: url, bytes: snapshot.bytes, inbox: false))
+                var pc = intake.orders[url]
+                pc?.group = url.deletingLastPathComponent().path
+                items.append(DevicePending(url: url, bytes: snapshot.bytes, inbox: false, pc: pc))
             }
         }
         samples = current
-        items.sort { $0.name.utf8.lexicographicallyPrecedes($1.name.utf8) }
-        return (items, items.count < current.count)
+        let ordinary = items.filter { $0.pc == nil }.sorted { $0.name.utf8.lexicographicallyPrecedes($1.name.utf8) }
+        return (ordinary + items.filter { $0.pc != nil }, items.count < current.count)
     }
 
     public func finish(_ item: DevicePending, failure: String?) throws {

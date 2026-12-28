@@ -179,7 +179,7 @@ public final class ModModel: ObservableObject {
         let imported = ISO8601DateFormatter().string(from: Date())
         let start = ProcessInfo.processInfo.systemUptime
         return try! library.importReport(item.url, available: available,
-                                         media: media, imported: imported, movies: movies,
+                                         media: media, imported: imported, movies: movies, pending: item,
                                          progress: { stage, done, total, written in
             if ["转制", "试合并", "场景", "衣装", "资源"].contains(stage) {
                 self.host.logMemory("modimport \(stage) \(done)/\(total)")

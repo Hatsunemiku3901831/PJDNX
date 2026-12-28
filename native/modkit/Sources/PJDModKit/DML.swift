@@ -74,10 +74,56 @@ func dllNames(_ folder: URL, _ config: JSON) throws -> [String] {
     return names
 }
 
+func pcList(_ root: URL, picked: [URL]? = nil, single: Bool = false) throws -> PCBatch? {
+    func key(_ name: String) -> String { name.precomposedStringWithCanonicalMapping.uppercased() }
+    // Malformed pack configs are reported by DevicePackage, independently for each child.
+    func config(_ file: URL) -> JSON? {
+        guard (try? checkPlain(file.path)) == false else { return nil }
+        return try? toml(Data(contentsOf: file))
+    }
+
+    let file = picked == nil ? root.appendingPathComponent("config.toml") : root
+    let settings = config(file)
+    let folder: URL, priority: [String]
+    if case .string(let name) = settings?.get("mods") {
+        let siblings = try picked ?? DeviceIntake.entries(in: root)
+        guard let match = siblings.first(where: {
+            key($0.lastPathComponent) == key(name) &&
+                (picked == nil || $0.deletingLastPathComponent() == file.deletingLastPathComponent())
+        }), try checkPlain(match.path) else { return nil }
+        folder = picked == nil ? root.appendingPathComponent(match.lastPathComponent, isDirectory: true) : match
+        if let list = settings?.get("priority") {
+            guard let names = try? list.strings else { return nil }
+            priority = names.map(key)
+        } else {
+            priority = []
+        }
+    } else {
+        guard picked == nil, !single, key(root.lastPathComponent) == "MODS",
+              !exists(file), !exists(root.appendingPathComponent("pack.json")) else { return nil }
+        folder = root
+        priority = []
+    }
+    let group = UUID().uuidString
+    var batch = [(URL, PCOrder)]()
+    let children = try DeviceIntake.entries(in: folder).sorted { key($0.lastPathComponent) < key($1.lastPathComponent) }
+    for pack in children where try checkPlain(pack.path) {
+        let declaration = pack.appendingPathComponent("config.toml")
+        guard exists(declaration) || exists(pack.appendingPathComponent("pack.json")) else { continue }
+        let index = priority.firstIndex(of: key(pack.lastPathComponent))
+        let own = config(declaration)?.get("enabled")?.truth ?? true
+        let order = PCOrder(group: group, rank: index ?? priority.count + batch.count,
+                            enabled: own && (priority.isEmpty || index != nil))
+        batch.append((folder.appendingPathComponent(pack.lastPathComponent, isDirectory: true), order))
+    }
+    if batch.isEmpty && settings == nil { return nil }
+    return PCBatch(folder: folder, packs: batch.sorted { $0.1.rank < $1.1.rank })
+}
+
 package func sources(_ folder: URL, config parsed: JSON? = nil, device: Bool = false) throws -> (JSON, [URL]) {
     try checkPlain(folder.path)
     let config = try parsed ?? toml(Data(contentsOf: URL(fileURLWithPath: checkedFile(folder.path, "config.toml"))))
-    guard case .bool(true) = config.get("enabled") ?? .bool(true) else {
+    guard case .bool(let enabled) = config.get("enabled") ?? .bool(true), device || enabled else {
         throw ModKitError("\(folder.lastPathComponent) 在 config.toml 中已停用，请移出 MODS 或启用")
     }
     if !device {
