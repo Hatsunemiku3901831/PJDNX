@@ -1,7 +1,7 @@
 import Foundation
 
 // Increment the suffix when base generation changes without a change to the tables.
-private let baseKit = tablesDigest + "-2"
+public let baseKit = tablesDigest + "-2"
 let baseManifest = try! baseTables["OVERLAY"].text
 let edenLedger: [JSON] = Dictionary(grouping: edenRows, by: \.chart.id).map { id, rows in
     ["id": .string(id), "slot": .int(rows[0].slot)]

@@ -5,7 +5,9 @@ import zlib
 typealias Operation = (JSON) throws -> JSON
 
 let primitives: [String: Operation] = [
-    "version": { _ in ["tables": .string(tablesDigest), "zlib": .string(String(cString: zlibVersion()))] },
+    "version": { _ in
+        ["tables": .string(tablesDigest), "kit": .string(baseKit), "zlib": .string(String(cString: zlibVersion()))]
+    },
 ]
 
 let operations = Dictionary(uniqueKeysWithValues:

@@ -6,7 +6,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from pjdios import embed, mac_run, mac_session
+from pjdios import embed, mac_app, mac_run, mac_session
 from pjdios.common import MAC_PIN, MODULES, digest, save
 
 
@@ -28,6 +28,24 @@ class MacRunTests(unittest.TestCase):
         self.assertEqual(env["DM_MSL_DIR"], str(mac_run.GFX / "mac"))
         for key, value in values.items():
             self.assertEqual(env[key], value)
+
+    def test_changed_mac_source_stops_run(self):
+        root = Path(self.enterContext(TemporaryDirectory()))
+        app = root / "app/游戏.app"
+        host = app / "Contents" / mac_app.HOST
+        host.parent.mkdir(parents=True)
+        host.touch()
+        source = root / "native/apple/devmods/mac/entry.m"
+        source.parent.mkdir(parents=True)
+        (root / "native/modkit").mkdir()
+        (root / "native/modkit/Package.swift").touch()
+        source.write_text("int a;")
+        with patch.object(mac_app, "ROOT", root), patch.object(mac_app, "APP", app), \
+                patch.object(mac_app.mac_run, "host_identity", return_value={}):
+            save(app.parent / "build.json", mac_app.identity(app))
+            source.write_text("int b;")
+            with self.assertRaisesRegex(ValueError, "重编"):
+                mac_run.run(root, 120)
 
     def test_not_ready_stops(self):
         runs = Path(self.enterContext(TemporaryDirectory()))

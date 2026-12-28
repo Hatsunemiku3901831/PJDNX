@@ -23,7 +23,16 @@ Apple Silicon 上使用 Xcode（含 Swift）、iPhoneOS SDK、Metal Toolchain（
 .venv/bin/python -B tools/build_app.py ipa
 ```
 
-每版只构建设备端导入应用，歌曲包在设备上导入。`check` 检查输入与已有产物，`compile --rebuild` 重建代码段和着色器并编译未签名应用。`sign` 开发签名后将应用放入对应工作区的 `devmods/app/signed/`。`ipa` 独立重编并核验未签名应用，输出 `devmods/app/public/PJDIOS-<版本>.ipa`，无需先签名。
+Mac 版用 `.venv/bin/python -B tools/build_mac.py`，产物在对应工作区的 `devmods/macapp/`。
+
+| 子命令 | 用途 |
+| --- | --- |
+| `check` | 检查输入和已有应用的来源及内容 |
+| `compile` | 编译宿主和内核，临时签名并回读后放入 `app/` |
+| `sign --identity <证书>` | 从 `app/` 重签一份放入 `signed/`，仅供本人安装 |
+| `zip` | 从 `app/` 打包并解开复核，输出 `public/PJDIOS-Mac-<版本>.zip` |
+
+iOS 每版只构建设备端导入应用，歌曲包在设备上导入。`check` 检查输入与已有产物，`compile --rebuild` 重建代码段和着色器并编译未签名应用。`sign` 开发签名后将应用放入对应工作区的 `devmods/app/signed/`。`ipa` 独立重编并核验未签名应用，输出 `devmods/app/public/PJDIOS-<版本>.ipa`，无需先签名。
 
 明文目录只读，拒绝符号链接和额外文件，包括 Finder 生成的隐藏文件。导入器按这一版的挂载锁（[1.0.9](../../profiles/v589824/0100F3100DA46000/content-lock.json)、[1.0.8](../../profiles/v524288/0100F3100DA46000/content-lock.json)）核对每个挂载的文件数、总大小及按相对路径小写排序的规范清单摘要，再核对各角色 build ID 和完整索引。未知挂载、缺件和冲突会停止导入。
 导入产物 1.0.9 放 `private/v589824/jp109/`，1.0.8 放 `private/jp108/`，那里不放别的。导入成功会替换这一版的目录，写入记录绝对路径的 `inputs.json` 和重新生成的 `pjd-content.index.json`。明文移动后重新导入。歌曲包在设备上导入，规则见 [catalog](catalog.md)。

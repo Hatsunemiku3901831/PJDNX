@@ -10,6 +10,7 @@
 - **触控** iOS 宿主使用中文齿轮菜单和可编辑的 PS 对称按键，继续由 GameController 处理外设。2026-12-20 起双摇杆不绘制，左右半屏中按键以外的落点即为对应摇杆的中心。已通过 iOS 编译、夹具和回归，并签名原位装到 iPad，三份存档装前装后一致，游戏内效果待核对。[操作与接线](../../PROJECT/host/TOUCH_LAYOUT.md)
 - **键盘** 构建时校验并编入键位表，核验时比对可执行文件内的摘要。Mac 原生夹具已验证按钮、双滑与重置。[键位与接线](../../PROJECT/host/KEYBOARD.md)
 - **仓内运行层** 现行 Apple 主线使用 [native/runtime](../../native/runtime)，含工具、原件摘要和本地改动记录。来源为 703b16ba，Windows 77c6b875 只作历史回读。见[集成与实测](../../PROJECT/host/NXNATIVE_IMPORT.md)及[迁移时的基线复核](../../PROJECT/host/MAC_BASELINE.md)。
+- **Mac 应用自查** 【静】打包时只拷五个改写模块及各四张表、五张图形表和 Mac 着色器镜像，许可与 iPad 同源。临时签名后核名单、来源、160,000,000 字节上限、本机路径、签名、架构、最低系统及应用信息，再替换旧版。应用旁的来源摘要另计 Mac 适配器和内核源码。
 - **小 IPA 自查** 构建逐项核对 35 个文件的固定名单和 120,000,000 字节的总上限。开发签名包另含签名清单与描述文件。未签名包逐文件查找 `/Users/`，发现就停止。构建按 [ios.py](../../pjdios/ios.py) 的 `LICENSES` 顺序拼接 14 项许可及[补充声明](../../native/apple/NOTICES.txt)，libarchive 那一项另带[源文件里的两家声明](../../native/modkit/Vendor/CArchive/NOTICES)，回读 `dm/licenses.txt` 核对原文。“游戏内容”页末尾可查看第三方许可（只在模拟器上看过）。链接时只去调试记录，本机路径全在那里。函数名留着，崩溃行里的函数名可以直接看。
 - **从数据目录启动** 应用不带游戏文件。启动时内核的 DeviceBoot 看 Documents/游戏内容/ 里装了哪些镜像、底是不是现在这份、几层是不是完整，给出要设的环境变量，只比大小和几处摘要。没有本体、镜像不对、底要重做，都不启动游戏，进“游戏内容”页。2026-12-27 在 iPad 上，什么都没导时 0.01 秒进“游戏内容”页，导齐以后 0.09 秒启动，另外两种仅 Mac。Mac 宿主用 pjdmod game-boot 拿同一份环境变量。
 - **小 IPA 真机** 2026-12-27 在 iPad 上把“歌姬计划M”换成小 IPA（109.6，99 MiB），装前装后的存档和成绩库相同。用户自己的 1.0.9 XCI 在设备上一边导一边删，28 份镜像共 41.94 GB 用时 96.3 秒，做底 31.6 秒，全量核对 26.3 秒，导入、做底、合层的内存峰值是 53、83、193 MiB。重开后四层同挂，125 首歌、27 份 DLC，启动核对 0.1 秒。两首 EX 打到结算，《Leia》的 PV 看完，画面和声音正常，游戏进程峰值 1338 MiB，热状态最高 2，没有报错。导入的歌这次只看了列表和封面，没进去打；2026-12-28 在 Mac 上用新内核照这套曲库从头重导，3D PV、影片、导入的衣装和加载画面都看过，游戏进程峰值 1335 MB。删补 DLC、外接盘和中途拔盘、导到一半划掉再续、Eden 的歌、iPhone 还没有在真机上试过。
@@ -80,13 +81,13 @@
 | --- | --- |
 | 构建与扩展 | [high-frame-rate](../../features/high-frame-rate) · [achievement-display](../../features/achievement-display) · [touch-pad](../../features/touch-pad) · [keyboard](../../features/keyboard) · [arm-locks.json](../../profiles/v524288/0100F3100DA46000/arm-locks.json) · [test_registry.py](../../tests/test_registry.py) |
 | 代码 | [apple.py](../../pjdios/apple.py) · [embed.py](../../pjdios/embed.py) · [nx.py](../../pjdios/nx.py) |
-| 当前 Apple 构建 | [mac_inputs.py](../../pjdios/mac_inputs.py) · [mac_arm.py](../../pjdios/mac_arm.py) · [mac_run.py](../../pjdios/mac_run.py) · [ios.py](../../pjdios/ios.py) · [ios_pad.py](../../pjdios/ios_pad.py) |
+| 当前 Apple 构建 | [mac_inputs.py](../../pjdios/mac_inputs.py) · [mac_arm.py](../../pjdios/mac_arm.py) · [mac_app.py](../../pjdios/mac_app.py) · [mac_run.py](../../pjdios/mac_run.py) · [ios.py](../../pjdios/ios.py) · [ios_pad.py](../../pjdios/ios_pad.py) |
 | 运行层 | [native/runtime](../../native/runtime) · [来源清单](../../native/runtime/ORIGIN.json) |
 | 原生 | [apple/](../../native/apple) |
 | EDAN 键盘 | [ios_keys.py](../../pjdios/ios_keys.py) · [PJDKeyboard.h](../../features/keyboard/native/PJDKeyboard.h) · [keyboard.tsv](../../profiles/0100F3100DA46000/keyboard.tsv) · [test_ios_keys.py](../../tests/test_ios_keys.py) · [keyboard/](../../tests/keyboard) |
-| 测试 | [test_device_layer.py](../../tests/test_device_layer.py) · [test_device_names.py](../../tests/test_device_names.py) · [devmods/](../../tests/devmods) · [test_devmods_project.py](../../tests/test_devmods_project.py) · [test_app_contents.py](../../tests/test_app_contents.py) · [test_ios_signing.py](../../tests/test_ios_signing.py) · [test_mac_run.py](../../tests/test_mac_run.py) · [test_ios_zh.py](../../tests/test_ios_zh.py) |
+| 测试 | [test_device_layer.py](../../tests/test_device_layer.py) · [test_device_names.py](../../tests/test_device_names.py) · [devmods/](../../tests/devmods) · [test_devmods_project.py](../../tests/test_devmods_project.py) · [test_app_contents.py](../../tests/test_app_contents.py) · [test_ios_signing.py](../../tests/test_ios_signing.py) · [test_mac_app.py](../../tests/test_mac_app.py) · [test_mac_run.py](../../tests/test_mac_run.py) · [test_ios_zh.py](../../tests/test_ios_zh.py) |
 | 配置 | [game.tsv](../../profiles/v524288/0100F3100DA46000/game.tsv) · [images.tsv](../../profiles/v524288/0100F3100DA46000/images.tsv) · [hooks.tsv](../../profiles/v524288/0100F3100DA46000/hooks.tsv) · 1.0.9 的 [game.tsv](../../profiles/v589824/0100F3100DA46000/game.tsv) · [images.tsv](../../profiles/v589824/0100F3100DA46000/images.tsv) · [hooks.tsv](../../profiles/v589824/0100F3100DA46000/hooks.tsv) · [arm-locks.json](../../profiles/v589824/0100F3100DA46000/arm-locks.json) |
-| 工具 | [build_app.py](../../tools/build_app.py) |
+| 工具 | [build_mac.py](../../tools/build_mac.py) · [build_app.py](../../tools/build_app.py) |
 | 证据 | [private/nx](../../private/nx) · [private/arm64](../../private/arm64) · [private/vfs](../../private/vfs) · [private/apple](../../private/apple) · [private/mac/ios](../../private/mac/ios) |
 
 ## 专题导读

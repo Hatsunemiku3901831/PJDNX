@@ -8,7 +8,7 @@ from pjdios.common import ROOT
 
 class ModKitTests(unittest.TestCase):
     def test_version(self):
-        self.assertEqual(set(modkit.call("version")), {"tables", "zlib"})
+        self.assertEqual(set(modkit.call("version")), {"tables", "kit", "zlib"})
 
     def test_unknown_operation(self):
         with self.assertRaisesRegex(ValueError, "^unknown operation nosuch$"):

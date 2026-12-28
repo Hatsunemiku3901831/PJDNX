@@ -30,16 +30,16 @@ def main():
         return run(args.home, args.seconds)
 
 
-def build():
+def build(destination=HOST):
     validate_mac_nx()
-    with stage(HOST) as folder:
+    with stage(destination) as folder:
         export_nx(folder)
         for rel, text in session_sources(ios=False).items():
             (folder / rel).write_text(text)
         host = folder / "dm/host"
         env = dict(PATH="/usr/bin:/bin", PYTHON=sys.executable, PYTHONDONTWRITEBYTECODE="1",
                    DM_GAMES_DIR=str(GAME.parent), DM_GAMES_FIRST="1", TMPDIR=str(folder))
-        build_log = HOST.parent / "make.log"
+        build_log = destination.parent / "make.log"
         with build_log.open("wb") as log:
             subprocess.run(["make", "-j6", f"GAME={TITLE}", "dmhost"], cwd=host, env=env,
                            stdout=log, stderr=subprocess.STDOUT, check=True)
@@ -49,6 +49,9 @@ def build():
 
 
 def run(home, seconds):
+    from . import mac_app
+    if mac_app.APP.parent.exists():
+        mac_app.check_current()
     host = HOST / "dm/host/dmhost"
     info = read(HOST / "build.json")
     require(info == host_identity(host), "宿主不是用现在这份源码编的，先跑 mac_run build")
