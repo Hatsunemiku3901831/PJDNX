@@ -12,22 +12,14 @@ from pjdios.common import MAC_PIN, MODULES, digest, save
 
 class MacRunTests(unittest.TestCase):
     def test_diagnostic_environment(self):
-        values = dict(DM_ROMFS="/game", DM_ROMFS_OVERLAY="/layer", PJD_MANIFEST="fixture")
-        plan = dict(state="ready", message=None, environment=values, mounted=[])
-        with patch.dict(os.environ, DM_NETWORK="online", DM_ROMFS_OVERLAY="mods",
-                        DM_SAVE_SYNC="cloud", DM_WINDOW="1", DM_PROGRAM="another"), \
-                patch.object(mac_run, "measured_build", return_value=bytes(32)), \
-                patch.object(mac_run, "digest", return_value="object"):
-            env = mac_run.environment(Path("/home"), Path("/run"), plan)
-        self.assertEqual(env["DM_NETWORK"], "off")
-        self.assertEqual(env["DM_LANG"], "zh-Hans")
-        self.assertTrue({"DM_SAVE_SYNC", "DM_WINDOW", "DM_PROGRAM"}.isdisjoint(env))
-        self.assertEqual(env["DM_SAVE"], "/home/Documents/save")
-        self.assertEqual(env["DM_TEMP"], "/home/Documents/temp")
-        self.assertEqual(env["HOME"], "/run")
-        self.assertEqual(env["DM_MSL_DIR"], str(mac_run.GFX / "mac"))
-        for key, value in values.items():
-            self.assertEqual(env[key], value)
+        with patch.object(mac_session, "measured_build", return_value=bytes(32)), \
+                patch.object(mac_app, "digest", return_value="object"):
+            header = mac_app.environment_header()
+        self.assertIn('@"DM_NETWORK": @"off"', header)
+        self.assertIn('@"DM_LANG": @"zh-Hans"', header)
+        self.assertIn('@"DM_PRESENT_LINK": @"0"', header)
+        self.assertIn('@"DM_PRESENT_DEPTH": @"3"', header)
+        self.assertIn('@"PJD_OBJECT": @"object"', header)
 
     def test_changed_mac_source_stops_run(self):
         root = Path(self.enterContext(TemporaryDirectory()))
@@ -49,14 +41,19 @@ class MacRunTests(unittest.TestCase):
 
     def test_not_ready_stops(self):
         runs = Path(self.enterContext(TemporaryDirectory()))
-        plan = dict(state="empty", message="还没有导入游戏。", environment={}, mounted=[])
-        with patch.object(mac_app, "APP", runs / "app/游戏.app"), \
-                patch.object(mac_run, "RUNS", runs), patch.object(mac_run, "host_identity", return_value={}), \
-                patch.object(mac_run, "read", return_value={}), patch.object(mac_run.modkit, "call", return_value=plan):
-            with self.assertRaises(SystemExit) as error:
-                mac_run.run(Path("/home"), 120)
-        self.assertEqual(str(error.exception), "empty：还没有导入游戏。")
-        self.assertEqual(list(runs.iterdir()), [])
+        with patch.dict(os.environ, DM_NETWORK="online", DM_WINDOW="1", DM_SAVE_SYNC="cloud"), \
+                patch.object(mac_run, "RUNS", runs), patch.object(mac_app, "check_current"), \
+                patch.object(mac_run, "verified_inputs", return_value="shader"), \
+                patch.object(mac_run, "digest", return_value="host"), patch.object(mac_run.subprocess, "Popen") as popen:
+            popen.return_value.__enter__.return_value.wait.return_value = 3
+            self.assertEqual(mac_run.run(Path("/fixed"), 120), 3)
+        self.assertEqual(popen.call_args.args[0], [
+            "/usr/bin/sandbox-exec", "-p", "(version 1)(allow default)(deny network*)",
+            mac_app.APP / "Contents/MacOS/DIVA"])
+        env = popen.call_args.kwargs["env"]
+        self.assertEqual(env["PJD_HOME"], "/fixed")
+        self.assertEqual(env["HOME"], str(popen.call_args.kwargs["cwd"]))
+        self.assertTrue({"DM_SAVE_SYNC", "DM_WINDOW", "DM_AUDIO", "DM_NETWORK", "DM_SAVE"}.isdisjoint(env))
 
     def test_observers_rejected_before_boot(self):
         arm = Path(self.enterContext(TemporaryDirectory()))

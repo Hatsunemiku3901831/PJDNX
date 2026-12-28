@@ -1,14 +1,14 @@
-"""从设备数据目录启动离线 Mac 宿主。"""
+"""从固定处启动离线 Mac 应用。"""
 import argparse
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
 
-from . import features, mac_arm, metal, modkit
+from . import apple, mac_arm, metal
 from .mac_inputs import export_nx
-from .mac_session import check_rewrite, measured_build, session_sources
-from .common import (GAME, LANGUAGE, LOCK, MAC_PIN, MODULES, TITLE, WORK, digest, read,
+from .mac_session import check_rewrite, session_sources
+from .common import (GAME, LOCK, MAC_PIN, MODULES, TITLE, WORK, digest, read,
                      require, runtime_id, save, stage, validate_mac_nx)
 
 HOST = WORK / "devmods/mac/host"
@@ -31,12 +31,18 @@ def main():
 
 
 def build(destination=HOST):
+    from . import mac_app
     validate_mac_nx()
     with stage(destination) as folder:
         export_nx(folder)
         for rel, text in session_sources(ios=False).items():
             (folder / rel).write_text(text)
         host = folder / "dm/host"
+        (host / "PJDMacEnvironment.h").write_text(mac_app.environment_header())
+        makefile = host / "Makefile"
+        makefile.write_text(apple.once(makefile.read_text(), "SRC=main.c ", "SRC=main.c PJDMain.m "))
+        main = host / "main.c"
+        main.write_text(apple.once(main.read_text(), "int main(", "int dm_main("))
         env = dict(PATH="/usr/bin:/bin", PYTHON=sys.executable, PYTHONDONTWRITEBYTECODE="1",
                    DM_GAMES_DIR=str(GAME.parent), DM_GAMES_FIRST="1", TMPDIR=str(folder))
         build_log = destination.parent / "make.log"
@@ -50,29 +56,21 @@ def build(destination=HOST):
 
 def run(home, seconds):
     from . import mac_app
-    if mac_app.APP.parent.exists():
-        mac_app.check_current()
-    host = HOST / "dm/host/dmhost"
-    info = read(HOST / "build.json")
-    require(info == host_identity(host), "宿主不是用现在这份源码编的，先跑 mac_run build")
+    mac_app.check_current()
+    host = mac_app.APP / "Contents" / mac_app.HOST
     home = home.absolute()
-    plan = modkit.call("game-boot", dict(home=str(home)))
-    if plan["state"] != "ready":
-        raise SystemExit(f"{plan['state']}：{plan['message']}")
-    if plan["message"]:
-        print(plan["message"], file=sys.stderr)
     shader = verified_inputs()
-    RUNS.mkdir(exist_ok=True)
+    RUNS.mkdir(parents=True, exist_ok=True)
     folder = Path(tempfile.mkdtemp(prefix="boot-", dir=RUNS))
     (folder / "temp").mkdir()
     (folder / "ctl").touch()
-    for name in ("save", "temp"):
-        (home / "Documents" / name).mkdir(parents=True, exist_ok=True)
-    env = environment(home, folder, plan)
+    env = dict(PATH="/usr/bin:/bin", HOME=str(folder), TMPDIR=str(folder / "temp"), PJD_HOME=str(home),
+               DM_NVN_MISSING_KEYS=str(folder / "missing.txt"), DM_CTL=str(folder / "ctl"),
+               DM_NVN_SHOT="90,300,900,1800:frame_%d.png", DM_FS="1", DM_AUDIO_MUTE="1")
     save(folder / "env.json", env)
-    save(folder / "inputs.json", dict(home=str(home), mounted=plan["mounted"], host=info["host"], shader=shader))
+    save(folder / "inputs.json", dict(home=str(home), host=digest(host), shader=shader))
     print(folder, flush=True)
-    args = ["/usr/bin/sandbox-exec", "-p", "(version 1)(allow default)(deny network*)", host, mac_arm.DEVICE]
+    args = ["/usr/bin/sandbox-exec", "-p", "(version 1)(allow default)(deny network*)", host]
     with (folder / "run.log").open("wb") as log, subprocess.Popen(
         args, cwd=folder, env=env, stdout=log, stderr=subprocess.STDOUT
     ) as proc:
@@ -82,19 +80,6 @@ def run(home, seconds):
         except (subprocess.TimeoutExpired, KeyboardInterrupt):
             proc.terminate()
             return proc.wait()
-
-
-def environment(home, folder, plan):
-    documents = home / "Documents"
-    env = dict(PATH="/usr/bin:/bin", HOME=str(folder), TMPDIR=str(folder / "temp"),
-               DM_SAVE=str(documents / "save"), DM_TEMP=str(documents / "temp"),
-               DM_NETWORK="off", DM_SAVED_CHOICES="0", DM_LANG=LANGUAGE,
-               DM_MSL_DIR=str(GFX / "mac"), DM_NVN_SHMAP=str(GFX / TITLE / "shader_map.tsv"),
-               DM_NVN_MISSING_KEYS=str(folder / "missing.txt"), DM_CTL=str(folder / "ctl"),
-               DM_NVN_SHOT="90,300,900,1800:frame_%d.png", DM_FS="1", DM_AUDIO_MUTE="1",
-               PJD_MAIN_BUILD=measured_build().hex(), PJD_OBJECT=digest(mac_arm.DEVICE / "modules.o"))
-    env.update({key: str(value) for key, value in features.PRESENTATION.items()})
-    return env | plan["environment"]
 
 
 def verified_inputs():

@@ -1,4 +1,5 @@
 """组装、签名和回读 Mac 游戏应用。"""
+import json
 import os
 import plistlib
 import re
@@ -7,8 +8,8 @@ import subprocess
 from tempfile import TemporaryDirectory
 from pathlib import Path
 
-from . import ios, ios_pad, mac_arm, mac_run, metal, modkit
-from .common import (BUNDLE_PREFIX, GAME, LOCK, MODULES, ROOT, TITLE, VERSION, WORK,
+from . import features, ios, ios_pad, mac_arm, mac_run, mac_session, metal, modkit
+from .common import (BUNDLE_PREFIX, GAME, LANGUAGE, LOCK, MODULES, PACKAGE, ROOT, TITLE, VERSION, WORK,
                      digest, fingerprint, read, require, save, stage, validate_mac_nx)
 
 BASE = WORK / "devmods/macapp"
@@ -25,6 +26,16 @@ SOURCES = {
 }
 CONTENTS = {*SOURCES, HOST, KIT, "Info.plist", "PkgInfo", "Resources/AppIcon.icns",
             "Resources/dm/licenses.txt", "_CodeSignature/CodeResources"}
+
+
+def environment_header():
+    values = dict(PJD_PACKAGE=PACKAGE, PJD_MAIN_BUILD=mac_session.measured_build().hex(),
+                  PJD_OBJECT=digest(mac_arm.DEVICE / "modules.o"), **features.PRESENTATION)
+    values.update(DM_PRESENT_LINK="0", DM_PRESENT_DEPTH="3", DM_LANG=LANGUAGE, DM_NETWORK="off",
+                  DM_SAVED_CHOICES="0", DM_USER="1", DM_HOME_QUIT="0",
+                  DM_CTRL_PROMPT_TEXT="需要 {min} 位玩家\n请按下每个手柄上的任意按键加入。\n玩家：{joined} / {min}\n完成\n取消")
+    rows = [f'        @"{key}": @{json.dumps(str(value), ensure_ascii=False)},' for key, value in values.items()]
+    return "static NSDictionary *builtEnvironment(void) {\n    return @{\n" + "\n".join(rows) + "\n    };\n}\n"
 
 
 def compile_app():

@@ -15,6 +15,8 @@ def devmods_sources(*, ios):
     folders = {"host": "dm/host/", "nvn": "dm/gfx/nvn/"}
     if ios:
         folders["ios"] = IOS
+    else:
+        folders["mac"] = "dm/host/"
     return {dest + name: (root / folder / name).read_text()
             for folder, dest in folders.items() for name in sorted(inventory(root / folder))}
 
