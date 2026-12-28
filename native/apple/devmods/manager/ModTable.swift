@@ -74,7 +74,7 @@ struct ModTable: View {
             model.enable(model.modsState.selection, !first.enabled)
             return .handled
         }
-        .onChange(of: rows.map(\.id)) { _, visible in
+        .onChange(of: rows.map(\.id), initial: true) { _, visible in
             model.modsState.selection.formIntersection(visible)
         }
         .overlay {

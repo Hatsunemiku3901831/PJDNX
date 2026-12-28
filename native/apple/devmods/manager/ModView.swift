@@ -155,7 +155,9 @@ struct ModView: View {
                 Text(DeviceText.costumes).tag(PackKind.costumes)
                 Text(DeviceText.resources).tag(PackKind.resources)
             }
-            .onChange(of: model.modsState.filter.kind) { model.modsState.filter.order = [] }
+            .onChange(of: model.modsState.filter.kind) { _, kind in
+                if kind == .resources { model.modsState.filter.order = [] }
+            }
             Picker(ManagerText.status, selection: $model.modsState.filter.status) {
                 Text(ManagerText.all).tag(ModList.Status.all)
                 Text(ManagerText.enabled).tag(ModList.Status.enabled)
