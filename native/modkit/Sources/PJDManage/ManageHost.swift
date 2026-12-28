@@ -26,14 +26,16 @@ public protocol ManageTask {
     func finish(success: Bool)
 }
 
+func freeSpace(at folder: URL) throws -> Int {
+    // The long-lived home.mods URL caches resource values across imports.
+    let volume = URL(fileURLWithPath: folder.path, isDirectory: true)
+    let values = try volume.resourceValues(forKeys: [.volumeAvailableCapacityKey,
+                                                     .volumeAvailableCapacityForImportantUsageKey])
+    return max(values.volumeAvailableCapacity!, Int(values.volumeAvailableCapacityForImportantUsage!))
+}
+
 extension ManageHost {
-    func capacity() throws -> Int {
-        // The long-lived home.mods URL caches resource values across imports.
-        let volume = URL(fileURLWithPath: home.mods.path, isDirectory: true)
-        let values = try volume.resourceValues(forKeys: [.volumeAvailableCapacityKey,
-                                                             .volumeAvailableCapacityForImportantUsageKey])
-        return max(values.volumeAvailableCapacity!, Int(values.volumeAvailableCapacityForImportantUsage!))
-    }
+    func capacity() throws -> Int { try freeSpace(at: home.mods) }
 
     func apply(_ library: DeviceLibrary, progress: (String, Int, Int) -> Void = { _,_,_ in },
                cancelled: () -> Bool = { false }) throws {

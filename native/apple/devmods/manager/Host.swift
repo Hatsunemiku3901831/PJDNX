@@ -53,6 +53,9 @@ final class Manager: ObservableObject, ManageHost {
     lazy var edits = Edits { [weak self] snapshot in self?.restore(snapshot) }
     private var noteStart: (text: String, snapshot: Edits.Snapshot)?
     private var applying: Progress?
+    @Published var dataPath = ""
+    @Published var dataSize: Int?
+    @Published var moving: Progress?
     @Published var preferences: Preferences
     @Published var progress: (title: String, line: String, value: Double?, flag: Progress)?
     private(set) var mods: ModModel?
@@ -92,6 +95,7 @@ final class Manager: ObservableObject, ManageHost {
                 let notes = try Notes(home: home), profiles = session.profiles!
                 let received = library.intake.pending.count
                 DispatchQueue.main.async { [self] in
+                    dataPath = session.data.path
                     preferences = saved
                     intake = library.intake
                     modsState.notes = notes
@@ -175,6 +179,7 @@ final class Manager: ObservableObject, ManageHost {
     }
 
     func receive(_ urls: [URL]) {
+        guard moving == nil else { return }
         guard case .ready = state else {
             early += urls
             return
@@ -268,11 +273,11 @@ final class Manager: ObservableObject, ManageHost {
         }
         intake!.onUnsettled = { [weak self] in
             DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
-                if NSApp.isActive { self?.intake?.scan() }
+                if NSApp.isActive, self?.moving == nil { self?.intake?.scan() }
             }
         }
         NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)
-            .sink { [weak self] _ in self?.intake?.scan() }.store(in: &observations)
+            .sink { [weak self] _ in if self?.moving == nil { self?.intake?.scan() } }.store(in: &observations)
         intake!.scan()
         game.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }.store(in: &observations)
         game.$doing.dropFirst().sink { [weak self] action in
@@ -373,5 +378,108 @@ private final class ManagerTask: ManageTask {
         ProcessInfo.processInfo.endActivity(activity)
         if !success { model.playAfterApply = false }
         model.progress = nil
+    }
+}
+
+extension Manager {
+    var dataBlocked: String? {
+        if playing { return ManagerText.quitFirst }
+        if let game, game.received > 0 { return ManagerText.pendingData }
+        return nil
+    }
+
+    func measureData() {
+        modQueue.async { [self] in
+            do {
+                let bytes = try Relocation.bytes(at: session.data)
+                DispatchQueue.main.async { self.dataSize = bytes }
+            } catch { failed(error) }
+        }
+    }
+
+    func pickData(existing: Bool) {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.beginSheetModal(for: NSApp.keyWindow!) { response in
+            if response == .OK, let url = panel.url {
+                self.relocate(existing ? .use(url) : .move(url))
+            }
+        }
+    }
+
+    func relocate(_ request: Relocation) {
+        if case .ready = state, busy || dataBlocked != nil { return }
+        let flag = Progress(totalUnitCount: 0)
+        moving = flag
+        progress = (ManagerText.moving, "", nil, flag)
+        modQueue.async { [self] in
+            let previous = session.data.path
+            do {
+                try session.relocate(request, app: app, progress: flag) { question in
+                    DispatchQueue.main.sync { self.ask(question) }
+                }
+            } catch {
+                DispatchQueue.main.sync {
+                    let alert = NSAlert()
+                    alert.messageText = DeviceText.reason(error)
+                    alert.addButton(withTitle: DeviceText.ok)
+                    alert.runModal()
+                }
+            }
+            let changed = session.data.path != previous
+            DispatchQueue.main.async { [self] in
+                moving = nil
+                progress = nil
+                if changed {
+                    observations.removeAll()
+                    edits.clear()
+                    game?.releaseSources()
+                    noteStart = nil
+                    pendingChanges = false
+                    hasGame = false
+                    needsPreparation = false
+                    modsState = ModsState()
+                    search = ""
+                    dataSize = nil
+                    intake = nil
+                    mods = nil
+                    game = nil
+                    start()
+                }
+            }
+        }
+    }
+
+    private func ask(_ question: Relocation.Question) -> Relocation.Answer {
+        let alert = NSAlert()
+        var buttons: [(String, Relocation.Answer)]
+        switch question {
+        case let .existing(there, here, missing, replace):
+            alert.messageText = ManagerText.existing(there, here, missing)
+            buttons = [(ManagerText.useThere, .use)]
+            if replace { buttons.append((ManagerText.replace, .replace)) }
+            buttons.append((DeviceText.cancel, .cancel))
+        case let .start(path, occupied, last):
+            alert.messageText = ManagerText.startOver(path)
+            buttons = occupied ? [(ManagerText.useOld(last), .use), (ManagerText.moveAside, .fresh)]
+                               : [(ManagerText.startEmpty, .fresh)]
+            buttons.append((DeviceText.cancel, .cancel))
+        case .remove(let path, let bytes):
+            alert.messageText = ManagerText.removeOld(path, bytes)
+            buttons = [(ManagerText.keepOld, .cancel), (ManagerText.removeOld, .remove)]
+        case .left(let path):
+            alert.messageText = ManagerText.left(path)
+            buttons = [(DeviceText.ok, .cancel)]
+        case .aside(let path):
+            alert.messageText = ManagerText.aside(path)
+            buttons = [(DeviceText.ok, .cancel)]
+        }
+        for (title, answer) in buttons {
+            let button = alert.addButton(withTitle: title)
+            if answer == .remove || answer == .replace { button.hasDestructiveAction = true }
+            if answer == .cancel { button.keyEquivalent = "\u{1b}" }
+        }
+        return buttons[alert.runModal().rawValue - NSApplication.ModalResponse.alertFirstButtonReturn.rawValue].1
     }
 }

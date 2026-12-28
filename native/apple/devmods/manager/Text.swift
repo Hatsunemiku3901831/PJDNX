@@ -1,3 +1,4 @@
+import Foundation
 import PJDModKit
 
 enum ManagerText {
@@ -142,4 +143,47 @@ extension ManagerText {
     static func moveKey(_ key: String, _ from: String, _ to: String) -> String {
         "“\(key)”现在是“\(from)”，换给“\(to)”吗？"
     }
+}
+
+extension ManagerText {
+    static let data = "数据"
+    static let moveData = "换个位置…"
+    static let defaultData = "放回默认的位置"
+    static let useData = "用一份现成的…"
+    static let showData = "在访达中显示"
+    static let fresh = "从空的重新开始…"
+    static let useThere = "用那里的"
+    static let replace = "用现在这份换掉它"
+    static let removeOld = "删掉"
+    static let keepOld = "留着"
+    static let moveAside = "挪开它，从空的开始"
+
+    static func left(_ path: String) -> String { "旧的那份还在“\(path)”，不要了就自己删。" }
+    static func removeOld(_ path: String, _ bytes: Int) -> String {
+        "旧的那份还在“\(path)”，占 \(GameText.size(bytes))，要删掉吗？"
+    }
+    static func startOver(_ path: String) -> String {
+        "原来的数据在“\(path)”，读不到。成绩和 MOD 都不会带过来。"
+    }
+
+    static let pendingData = "请先导入或放弃收件箱里的包。"
+    static let moving = "正在挪数据…"
+    static let startEmpty = "从空的开始"
+
+    static func lastPlayed(_ date: Date?) -> String {
+        guard let date else { return "还没玩过" }
+        let parts = Calendar.current.dateComponents([.month, .day], from: date)
+        return "最后玩在 \(parts.month!) 月 \(parts.day!) 日"
+    }
+
+    static func existing(_ there: Date?, _ here: Date?, _ missing: Bool) -> String {
+        let current = missing ? "读不到" : lastPlayed(here)
+        return "那里已经有一份，\(lastPlayed(there))。现在这份\(current)。"
+    }
+
+    static func useOld(_ date: Date?) -> String {
+        "用那里的旧的一份（\(lastPlayed(date))）"
+    }
+
+    static func aside(_ path: String) -> String { "旧的那份挪到了“\(path)”。" }
 }

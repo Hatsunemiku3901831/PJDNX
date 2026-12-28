@@ -1,13 +1,15 @@
+import PJDModKit
 import SwiftUI
 
 struct GeneralSettings: View {
     @ObservedObject var model: Manager
     @State private var choosing = false
-    @State private var keys = false
+    private enum Page { case general, keys, data }
+    @State private var page = Page.general
 
     var body: some View {
-        TabView(selection: $keys) {
-            Tab(ManagerText.general, systemImage: "gearshape", value: false) {
+        TabView(selection: $page) {
+            Tab(ManagerText.general, systemImage: "gearshape", value: Page.general) {
                 if case .ready = model.state {
                     Form {
                         Toggle(ManagerText.fullscreen, isOn: $model.preferences.fullscreen)
@@ -30,11 +32,48 @@ struct GeneralSettings: View {
                     }
                 }
             }
-            Tab(ManagerText.keys, systemImage: "keyboard", value: true) {
+            Tab(ManagerText.keys, systemImage: "keyboard", value: Page.keys) {
                 if case .ready = model.state { KeysView(model: model) }
+            }
+            Tab(ManagerText.data, systemImage: "externaldrive", value: Page.data) {
+                if case .ready = model.state { DataSettings(model: model) }
             }
         }
         .onChange(of: model.preferences) { model.save() }
-        .frame(width: 520, height: keys ? 480 : 280)
+        .frame(width: 520, height: page == .keys ? 480 : 280)
+    }
+}
+
+private struct DataSettings: View {
+    @ObservedObject var model: Manager
+
+    var body: some View {
+        Form {
+            Section {
+                Text(model.dataPath).textSelection(.enabled)
+                HStack {
+                    if let bytes = model.dataSize { Text(GameText.used(bytes)) }
+                    Spacer()
+                    Button(ManagerText.showData, action: model.revealData)
+                }
+            }
+            if let progress = model.moving {
+                HStack {
+                    ProgressView(progress)
+                    Button(DeviceText.cancel) { progress.cancel() }
+                }
+            } else {
+                HStack {
+                    Button(ManagerText.moveData) { model.pickData(existing: false) }
+                    Button(ManagerText.defaultData) { model.relocate(.home) }
+                    Button(ManagerText.useData) { model.pickData(existing: true) }
+                }
+                .disabled(model.busy || model.dataBlocked != nil)
+                if let message = model.dataBlocked { Text(message).foregroundStyle(.secondary) }
+            }
+        }
+        .formStyle(.grouped)
+        .onAppear(perform: model.measureData)
+        .onChange(of: model.dataPath) { model.measureData() }
     }
 }

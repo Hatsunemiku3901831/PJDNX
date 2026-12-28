@@ -1,0 +1,250 @@
+import Foundation
+@testable import PJDManage
+@testable import PJDModKit
+import Testing
+
+@Suite(.serialized)
+final class RelocateTests {
+    let fm = FileManager.default
+    let place = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    let session: Session
+    let save = "Documents/save/slot/save.bin"
+    var home: URL { place.appendingPathComponent("Data") }
+    var disk: URL { place.appendingPathComponent("disk") }
+    var other: URL { disk.appendingPathComponent("测试 数据") }
+    var location: URL { place.appendingPathComponent("location") }
+
+    init() throws {
+        session = try #require(try Session(place: place))
+        try fm.createDirectory(at: disk, withIntermediateDirectories: true)
+        try Data([1, 2, 3]).writeFile(home.appendingPathComponent(save))
+        try fm.setAttributes([.modificationDate: Date(timeIntervalSince1970: 100)],
+                             ofItemAtPath: home.appendingPathComponent(save).path)
+    }
+
+    deinit { try? fm.removeItem(at: place) }
+
+    func check(_ root: URL, _ bytes: [UInt8] = [1, 2, 3]) throws {
+        if root.path == home.path {
+            #expect(!fm.fileExists(atPath: location.path))
+        } else {
+            #expect(try String(contentsOf: location, encoding: .utf8) == root.path)
+        }
+        #expect(try Data(contentsOf: root.appendingPathComponent(save)) == Data(bytes))
+    }
+
+    func attach(_ format: String) throws {
+        let image = place.appendingPathComponent("external.dmg").path
+        try imageTool(["create", "-size", "240m", "-fs", format, "-volname", "PJDTest", image])
+        try imageTool(["attach", "-nobrowse", "-mountpoint", disk.path, image])
+    }
+
+    func imageTool(_ arguments: [String]) throws {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/hdiutil")
+        process.arguments = arguments
+        try process.run()
+        process.waitUntilExit()
+        try #require(process.terminationStatus == 0)
+    }
+
+    @Test func sameVolume() throws {
+        for folder in ["Documents", "Library"] {
+            try Data([9]).writeFile(disk.appendingPathComponent(folder + "/untouched"))
+        }
+        for path in ["Documents/temp", "Library/Application Support/Mods/tmp"] {
+            try Data([4]).writeFile(home.appendingPathComponent(path + "/skip"))
+        }
+        try session.relocate(.move(disk), app: "测试") { question in
+            guard case .remove = question else { Issue.record("没有问删不删"); return .cancel }
+            return .remove
+        }
+        try check(other)
+        #expect(!fm.fileExists(atPath: home.path))
+        for path in ["Documents/temp", "Library/Application Support/Mods/tmp"] {
+            #expect(!fm.fileExists(atPath: other.appendingPathComponent(path).path))
+        }
+        try session.relocate(.home, app: "测试") { _ in .remove }
+        try check(home)
+        #expect(!fm.fileExists(atPath: other.path))
+        for folder in ["Documents", "Library"] {
+            #expect(try Data(contentsOf: disk.appendingPathComponent(folder + "/untouched")) == Data([9]))
+        }
+    }
+
+    @Test func crossVolume() throws {
+        try attach("APFS")
+        defer { try! imageTool(["detach", disk.path]) }
+        try session.relocate(.move(disk), app: "测试") { _ in .cancel }
+        try check(other)
+        try Data([0, 7]).write(to: other.appendingPathComponent(save))
+        try session.relocate(.home, app: "测试") { question in
+            if case .existing = question { return .replace }
+            return .cancel
+        }
+        try check(home, [0, 7])
+    }
+
+    @Test(arguments: [Relocation.Answer.use, .replace, .cancel])
+    func returning(_ choice: Relocation.Answer) throws {
+        try session.relocate(.move(disk), app: "测试") { _ in .cancel }
+        let newer = other.appendingPathComponent(save)
+        try Data([9, 8, 7]).write(to: newer)
+        try fm.setAttributes([.modificationDate: Date(timeIntervalSince1970: 200)], ofItemAtPath: newer.path)
+        var asked = false
+        try session.relocate(.home, app: "测试") { question in
+            guard case let .existing(there, here, false, true) = question else { return .cancel }
+            asked = true
+            #expect(there == Date(timeIntervalSince1970: 100))
+            #expect(here == Date(timeIntervalSince1970: 200))
+            return choice
+        }
+        #expect(asked)
+        #expect(try Data(contentsOf: newer) == Data([9, 8, 7]))
+        switch choice {
+        case .use: try check(home)
+        case .replace: try check(home, [9, 8, 7])
+        default: try check(other, [9, 8, 7])
+        }
+    }
+
+    @Test func existingAtRoot() throws {
+        try Data([5]).writeFile(disk.appendingPathComponent(save))
+        try Data([6]).writeFile(disk.appendingPathComponent("Library/info"))
+        try Data([7]).write(to: disk.appendingPathComponent("untouched"))
+        try session.relocate(.use(disk), app: "测试") { _ in .use }
+        try check(disk, [5])
+        var left = false
+        try session.relocate(.home, app: "测试") { question in
+            switch question {
+            case .existing: return .replace
+            case .left(let path): left = path == disk.path
+            default: Issue.record("不能删整块盘")
+            }
+            return .cancel
+        }
+        #expect(left)
+        try check(home, [5])
+        #expect(try Data(contentsOf: disk.appendingPathComponent("untouched")) == Data([7]))
+        #expect(try Data(contentsOf: disk.appendingPathComponent("Library/info")) == Data([6]))
+        #expect(!fm.fileExists(atPath: home.appendingPathComponent("untouched").path))
+    }
+
+    @Test(arguments: [false, true])
+    func reopen(_ retry: Bool) throws {
+        try session.relocate(.move(disk), app: "测试") { _ in .cancel }
+        let gone = place.appendingPathComponent("gone")
+        try fm.moveItem(at: disk, to: gone)
+        #expect(try session.start(host: Host(other)) == nil)
+        if retry {
+            try fm.moveItem(at: gone, to: disk)
+        } else {
+            try session.relocate(.use(home), app: "测试") { question in
+                guard case .existing(_, nil, true, false) = question else {
+                    Issue.record("应当只问用不用现成的一份")
+                    return .cancel
+                }
+                return .use
+            }
+        }
+        let root = retry ? other : home
+        #expect(try session.start(host: Host(root)) != nil)
+        try check(root)
+    }
+
+    @Test func emptyShell() throws {
+        try session.relocate(.move(disk), app: "测试") { _ in .remove }
+        try fm.createDirectory(at: home.appendingPathComponent("Documents/save"), withIntermediateDirectories: true)
+        try session.relocate(.home, app: "测试") { question in
+            if case .existing = question { Issue.record("空壳不问") }
+            return .cancel
+        }
+        try check(home)
+    }
+
+    @Test(arguments: [Relocation.Answer.use, .fresh, .cancel])
+    func lost(_ choice: Relocation.Answer) throws {
+        try session.relocate(.move(disk), app: "测试") { _ in .cancel }
+        try fm.moveItem(at: disk, to: place.appendingPathComponent("gone"))
+        var saved = home, asked = false
+        try session.relocate(.fresh, app: "测试") { question in
+            switch question {
+            case .start(let path, true, let date):
+                asked = true
+                #expect(path == other.path && date == Date(timeIntervalSince1970: 100))
+                return choice
+            case .aside(let path): saved = URL(fileURLWithPath: path)
+            default: Issue.record("不该问")
+            }
+            return .cancel
+        }
+        #expect(asked)
+        #expect(try Data(contentsOf: saved.appendingPathComponent(save)) == Data([1, 2, 3]))
+        #expect(fm.fileExists(atPath: location.path) == (choice == .cancel))
+        #expect(fm.fileExists(atPath: home.appendingPathComponent(save).path) == (choice != .fresh))
+        if choice != .cancel { #expect(try session.start(host: Host(home)) != nil) }
+    }
+}
+
+extension RelocateTests {
+    @Test(arguments: [false, true])
+    func interrupted(_ cancel: Bool) throws {
+        try Data([7, 8, 9]).writeFile(home.appendingPathComponent("Documents/save/slot/b"))
+        let progress = Progress(totalUnitCount: 0)
+        let monitor = progress.observe(\.completedUnitCount) { [self] value, _ in
+            guard value.completedUnitCount == 3 else { return }
+            if cancel { progress.cancel() }
+            else { try! fm.moveItem(at: disk, to: place.appendingPathComponent("gone")) }
+        }
+        defer { monitor.invalidate() }
+        let result = Result { try session.relocate(.move(disk), app: "测试", progress: progress) { _ in .cancel } }
+        if cancel {
+            try result.get()
+            #expect(progress.isCancelled)
+        } else if case .success = result { Issue.record("目标已丢失") }
+        #expect(progress.completedUnitCount == 3)
+        try check(home)
+        #expect(try Data(contentsOf: home.appendingPathComponent("Documents/save/slot/b")) == Data([7, 8, 9]))
+    }
+
+    @Test func full() throws {
+        try attach("APFS")
+        defer { try! imageTool(["detach", disk.path]) }
+        let file = home.appendingPathComponent("Documents/romfs.img")
+        try Data().write(to: file)
+        let handle = try FileHandle(forWritingTo: file)
+        try handle.truncate(atOffset: 512 << 20)
+        try handle.close()
+        #expect(throws: ModKitError.self) { try session.relocate(.move(disk), app: "测试") { _ in .cancel } }
+        try check(home)
+    }
+
+    @Test func exfat() throws {
+        try attach("ExFAT")
+        defer { try! imageTool(["detach", disk.path]) }
+        #expect(throws: ModKitError.self) { try session.relocate(.move(disk), app: "测试") { _ in .cancel } }
+        try check(home)
+    }
+
+    @Test func colon() throws {
+        let folder = disk.appendingPathComponent("a:b")
+        try fm.createDirectory(at: folder, withIntermediateDirectories: false)
+        #expect(throws: ModKitError.self) { try session.relocate(.move(folder), app: "测试") { _ in .cancel } }
+        try check(home)
+    }
+
+    @Test func sameLocation() throws {
+        func unchanged(_ request: Relocation) throws {
+            do {
+                try session.relocate(request, app: "测试") { _ in Issue.record("不该问"); return .cancel }
+                Issue.record("没有提示")
+            } catch { #expect(DeviceText.reason(error) == "已经在这里。") }
+        }
+        try unchanged(.home)
+        try check(home)
+        try session.relocate(.move(disk), app: "测试") { _ in .cancel }
+        try unchanged(.move(disk))
+        try unchanged(.move(other))
+        try check(other)
+    }
+}

@@ -42,7 +42,12 @@ private struct ManagerWindow: View {
         case .missing(let path):
             VStack {
                 Text(ManagerText.missing(path))
-                Button(ManagerText.retry, action: model.start)
+                HStack {
+                    Button(ManagerText.retry, action: model.start)
+                    Button(ManagerText.useData) { model.pickData(existing: true) }
+                    Button(ManagerText.fresh) { model.relocate(.fresh) }
+                }
+                .disabled(model.moving != nil)
             }
         case .ready:
             NavigationSplitView {
@@ -100,7 +105,8 @@ private struct ManagerWindow: View {
                     let importing = model.mods?.importing == true
                     VStack(alignment: .leading, spacing: 12) {
                         Text(importing ? model.mods!.source : progress.title).font(.headline)
-                        ProgressView(value: progress.value).accessibilityLabel(progress.title)
+                        if let moving = model.moving { ProgressView(moving) }
+                        else { ProgressView(value: progress.value).accessibilityLabel(progress.title) }
                         Text(progress.line).foregroundStyle(.secondary)
                         if importing { Text(ManagerText.leave) }
                         if model.game?.scanning == true { Text(ManagerText.waiting) }

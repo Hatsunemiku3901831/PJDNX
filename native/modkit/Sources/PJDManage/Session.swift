@@ -96,6 +96,23 @@ public final class Session {
         return task
     }
 
+    func lockForRelocation() throws -> SessionLock {
+        let lock = try SessionLock(place.appendingPathComponent("library.lock"), wait: true)!
+        let save = data.appendingPathComponent("Documents/save.lock")
+        if FileManager.default.fileExists(atPath: save.path) { playing = try SessionLock(save) == nil }
+        return lock
+    }
+
+    func setLocation(_ target: URL) throws {
+        let file = place.appendingPathComponent("location")
+        if target.path == place.appendingPathComponent("Data").path {
+            if FileManager.default.fileExists(atPath: file.path) { try FileManager.default.removeItem(at: file) }
+        } else {
+            try target.path.write(to: file, atomically: true, encoding: .utf8)
+        }
+        data = target
+    }
+
     private func acquire() throws -> SessionLock {
         let lock = try SessionLock(place.appendingPathComponent("library.lock"), wait: true)!
         playing = try SessionLock(data.appendingPathComponent("Documents/save.lock")) == nil
