@@ -6,12 +6,14 @@ public struct Preferences: Equatable {
         var fullscreen: Bool?
         var screenshots: String?
         var display120: Bool?
+        var metalfx: Bool?
         var keys: [String: [String]]?
     }
 
     public var fullscreen = false
     public var screenshots: String
     public var display120 = false
+    public var metalfx = false
     public var keys: [String: [String]]?
     private let original: String
 
@@ -28,13 +30,14 @@ public struct Preferences: Equatable {
         fullscreen = values.fullscreen ?? false
         screenshots = values.screenshots ?? original
         display120 = values.display120 ?? false
+        metalfx = values.metalfx ?? false
         keys = values.keys
     }
 
     public func save(to place: URL) throws {
         let values = Values(fullscreen: fullscreen ? true : nil,
                             screenshots: screenshots == original ? nil : screenshots,
-                            display120: display120 ? true : nil, keys: keys)
+                            display120: display120 ? true : nil, metalfx: metalfx ? true : nil, keys: keys)
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
         try encoder.encode(values).write(to: place.appendingPathComponent("settings.json"), options: .atomic)

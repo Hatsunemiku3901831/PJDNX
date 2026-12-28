@@ -44,6 +44,7 @@ enum ManagerText {
     static let fullscreen = "全屏启动"
     static let screenshots = "截图放在"
     static let choose = "选择…"
+    static let metalfx = "MetalFX 放大"
     static let display120 = "全屏时把屏幕切到 120 Hz"
     static let switchNote = "切换时屏幕会黑一下。"
 

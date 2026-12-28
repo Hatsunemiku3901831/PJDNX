@@ -22,6 +22,10 @@ struct GeneralSettings: View {
                             Text(ManagerText.display120)
                             Text(ManagerText.switchNote)
                         }
+                        Toggle(isOn: $model.preferences.metalfx) {
+                            Text(ManagerText.metalfx)
+                            Text(ManagerText.keyNote)
+                        }
                     }
                     .formStyle(.grouped)
                     .fileImporter(isPresented: $choosing, allowedContentTypes: [.folder]) { result in

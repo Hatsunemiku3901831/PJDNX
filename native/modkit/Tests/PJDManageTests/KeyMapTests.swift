@@ -23,6 +23,13 @@ import Testing
     map.assign("F12", to: "Circle")
     // Same bindings as pjd_configure_keys in tests/keyboard/mac.m.
     try check(#"{"keys":{"Circle":["KeyZ","F12"]}}"#)
+    preferences = try Preferences(app: "测试", place: place)
+    #expect(!preferences.metalfx)
+    preferences.metalfx = true
+    try check(#"{"keys":{"Circle":["KeyZ","F12"]},"metalfx":true}"#)
+    #expect(try Preferences(app: "测试", place: place) == preferences)
+    preferences.metalfx = false
+    try check(#"{"keys":{"Circle":["KeyZ","F12"]}}"#)
     map.reset()
     #expect(map.bindings == ["L2": ["KeyZ"], "Circle": ["Semicolon"]])
     try check("{}")

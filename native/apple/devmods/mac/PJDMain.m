@@ -147,6 +147,9 @@ static BOOL configure(NSString *place, NSString *documents, NSString *code, NSDi
     env[@"DM_FULLSCREEN"] = [settings[@"fullscreen"] boolValue] ? @"1" : @"0";
     env[@"DM_ALBUM_DIR"] = settings[@"screenshots"] ?:
         [NSHomeDirectory() stringByAppendingFormat:@"/Pictures/%@", appName];
+    env[@"DM_PAUSE_ON_FOCUS_LOSS"] = @"1";
+    if ([settings[@"metalfx"] boolValue]) env[@"DM_PRESENT_UPSCALE"] = @"metalfx";
+    else unsetenv("DM_PRESENT_UPSCALE");
     if ([settings[@"display120"] boolValue]) unsetenv("DM_SCREEN_MATCH");
     else env[@"DM_SCREEN_MATCH"] = @"0";
     if (testing) {
