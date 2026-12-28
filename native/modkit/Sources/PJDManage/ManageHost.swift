@@ -5,6 +5,10 @@ public protocol ManageHost {
     var home: DeviceHome { get }
     var app: String { get }
     var version: String { get }
+    // iPad keeps the original three independent queues. On Mac the game and MOD jobs share
+    // one queue for library changes, while new files can still arrive on the receive queue.
+    var modQueue: DispatchQueue { get }
+    var receiveQueue: DispatchQueue { get }
     var gameQueue: DispatchQueue { get }
     var mounted: [String] { get }
     var canRemoveDLC: Bool { get }
@@ -22,7 +26,9 @@ public protocol ManageTask {
 
 extension ManageHost {
     func capacity() throws -> Int {
-        let values = try home.mods.resourceValues(forKeys: [.volumeAvailableCapacityKey,
+        // The long-lived home.mods URL caches resource values across imports.
+        let volume = URL(fileURLWithPath: home.mods.path, isDirectory: true)
+        let values = try volume.resourceValues(forKeys: [.volumeAvailableCapacityKey,
                                                              .volumeAvailableCapacityForImportantUsageKey])
         return max(values.volumeAvailableCapacity!, Int(values.volumeAvailableCapacityForImportantUsage!))
     }

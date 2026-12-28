@@ -3,18 +3,20 @@ import PJDManage
 @testable import PJDModKit
 import Testing
 
-private final class Job: ManageTask {
+final class Job: ManageTask {
     let flag = Progress(totalUnitCount: 0)
     var success: Bool?
     func update(_ subtitle: String, _ amount: (done: Int, total: Int)?) {}
     func finish(success: Bool) { self.success = success }
 }
 
-private final class Host: ManageHost {
+final class Host: ManageHost {
     let home: DeviceHome
     let app = "测试", version = "1.0.9"
+    let modQueue = DispatchQueue(label: "test.mod")
+    let receiveQueue = DispatchQueue(label: "test.receive")
     let gameQueue = DispatchQueue(label: "test.game")
-    let mounted = [String]()
+    var mounted = [String]()
     let canRemoveDLC = true
     var jobs = [Job]()
     var stopAfterFirst = false

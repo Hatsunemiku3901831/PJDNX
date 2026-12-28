@@ -1,4 +1,5 @@
 import PJDModKit
+import PJDManage
 import SwiftUI
 
 struct PJDModView: View {
@@ -112,9 +113,12 @@ struct PJDModView: View {
         .disabled(manager.receiving || manager.applying || manager.importing)
         .overlay {
             if manager.applying {
-                ProgressView("正在生成…")
-                    .padding(30)
-                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18))
+                VStack {
+                    ProgressView("正在生成…", value: manager.applyProgress?.value)
+                    if let progress = manager.applyProgress { Text(progress.line).monospacedDigit() }
+                }
+                .padding(30)
+                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18))
             }
         }
         .navigationDestination(isPresented: $manager.showingGame) {
