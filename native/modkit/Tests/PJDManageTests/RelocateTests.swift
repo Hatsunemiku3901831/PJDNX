@@ -224,16 +224,22 @@ extension RelocateTests {
         #expect(progress.completedUnitCount == 3)
         try check(home)
         #expect(try Data(contentsOf: home.appendingPathComponent("Documents/save/slot/b")) == Data([7, 8, 9]))
-        guard cancel else { return }
-        let unfinished = disk.appendingPathComponent(".测试 数据.pjd-copy")
-        #expect(fm.fileExists(atPath: unfinished.path))
-        for request in [Relocation.use(unfinished), .move(unfinished)] {
-            #expect(throws: ModKitError.self) { try session.relocate(request, app: "测试") { _ in .use } }
-            try check(home)
+        if cancel {
+            #expect(try fm.contentsOfDirectory(atPath: disk.path).isEmpty)
+        } else {
+            // The disk comes back with what the failed copy left on it.
+            try fm.moveItem(at: place.appendingPathComponent("gone"), to: disk)
+            let unfinished = disk.appendingPathComponent(".测试 数据.pjd-copy")
+            let link = place.appendingPathComponent("link")
+            try fm.createSymbolicLink(at: link, withDestinationURL: unfinished)
+            for request in [Relocation.use(unfinished), .move(unfinished), .use(link)] {
+                #expect(throws: ModKitError.self) { try session.relocate(request, app: "测试") { _ in .use } }
+                try check(home)
+            }
         }
         try session.relocate(.move(disk), app: "测试") { _ in .cancel }
         try check(other)
-        #expect(!fm.fileExists(atPath: unfinished.path))
+        #expect(try fm.contentsOfDirectory(atPath: disk.path) == ["测试 数据"])
     }
 
     @Test func full() throws {
@@ -271,9 +277,44 @@ extension RelocateTests {
         }
         try unchanged(.home)
         try check(home)
-        try session.relocate(.move(disk), app: "测试") { _ in .cancel }
-        try unchanged(.move(disk))
-        try unchanged(.move(other))
+        let link = place.appendingPathComponent("link")
+        try fm.createSymbolicLink(at: link, withDestinationURL: disk)
+        try session.relocate(.move(link), app: "测试") { _ in .cancel }
+        let linked = link.appendingPathComponent("测试 数据")
+        for request in [Relocation.move(disk), .move(other), .move(link), .use(linked)] { try unchanged(request) }
         try check(other)
+        // Moved by hand, with a link left at the old place.
+        let moved = place.appendingPathComponent("moved")
+        try fm.moveItem(at: disk, to: moved)
+        try fm.createSymbolicLink(at: disk, withDestinationURL: moved)
+        try unchanged(.move(moved))
+        try check(other)
+    }
+
+    // The user may keep our folder in Application Support on another disk, behind a link.
+    @Test func linkedPlace() throws {
+        let link = place.appendingPathComponent("link"), data = disk.appendingPathComponent("Data")
+        try fm.createSymbolicLink(at: link, withDestinationURL: disk)
+        try fm.moveItem(at: home, to: data)
+        let session = try #require(try Session(place: link))
+        for request in [Relocation.move(place), .home] {
+            var asked = false
+            try session.relocate(request, app: "测试") { question in
+                if case .remove = question { asked = true }
+                return .remove
+            }
+            #expect(asked)
+        }
+        #expect(!fm.fileExists(atPath: disk.appendingPathComponent("location").path))
+        #expect(try Data(contentsOf: data.appendingPathComponent(save)) == Data([1, 2, 3]))
+    }
+
+    @Test func inside() throws {
+        let link = place.appendingPathComponent("link")
+        try fm.createSymbolicLink(at: link, withDestinationURL: home.appendingPathComponent("Documents"))
+        for folder in [home, link] {
+            #expect(throws: ModKitError.self) { try session.relocate(.move(folder), app: "测试") { _ in .remove } }
+            try check(home)
+        }
     }
 }

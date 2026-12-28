@@ -42,8 +42,8 @@ public final class Session {
         try FileManager.default.createDirectory(at: place, withIntermediateDirectories: true)
         guard let lock = try SessionLock(place.appendingPathComponent("manager.lock")) else { return nil }
         manager = lock
-        self.place = place
-        data = place.appendingPathComponent("Data", isDirectory: true)
+        self.place = place.resolvingSymlinksInPath()
+        data = self.place.appendingPathComponent("Data", isDirectory: true)
     }
 
     private func locate() throws -> Bool {

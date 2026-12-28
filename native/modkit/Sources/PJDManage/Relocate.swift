@@ -149,8 +149,9 @@ extension Relocation {
     func run(from old: URL, place: URL, app: String, progress: Progress, ask: (Question) -> Answer,
              commit: (URL) throws -> Void) throws {
         let fm = FileManager.default, home = place.appendingPathComponent("Data", isDirectory: true)
-        let name = app + " 数据", destination = target(name, home: home)
-        let source = old.standardizedFileURL.path, target = destination.standardizedFileURL.path
+        // One folder reached through a link must not pass for two: the other path would be deleted as the old copy.
+        let name = app + " 数据", old = old.real, destination = target(name, home: home).real
+        let source = old.path, target = destination.path
         guard target != source else { throw ModKitError(DeviceText.sameData) }
         let parent = destination.deletingLastPathComponent()
         let exists = try validate(destination)
@@ -183,7 +184,7 @@ extension Relocation {
             throw ModKitError(DeviceText.nestedData)
         }
         // A shell is replaced without asking, so anywhere but in our own place it must really be empty.
-        let known = try found.present || destination == home || DataFiles(destination).bytes == 0
+        let known = try found.present || target == home.path || DataFiles(destination).bytes == 0
         guard try !exists || known && holdsOnlyData(destination) else {
             throw ModKitError(DeviceText.mixedData(destination.path))
         }
@@ -197,7 +198,7 @@ extension Relocation {
             throw ModKitError(DeviceText.fullData)
         }
         try files.copy(from: old, to: staging, progress: progress)
-        if progress.isCancelled { return }
+        if progress.isCancelled { return try fm.removeItem(at: staging) }
         let backup = parent.appendingPathComponent("." + UUID().uuidString)
         if exists { try fm.moveItem(at: destination, to: backup) }
         try fm.moveItem(at: staging, to: destination)
@@ -209,6 +210,14 @@ extension Relocation {
         } else {
             _ = ask(.left(old.path))
         }
+    }
+}
+
+private extension URL {
+    // Foundation resolves nothing when the last part does not exist yet.
+    var real: URL {
+        deletingLastPathComponent().resolvingSymlinksInPath()
+            .appendingPathComponent(lastPathComponent, isDirectory: true).resolvingSymlinksInPath()
     }
 }
 
