@@ -219,3 +219,62 @@ extension ModModelTests {
         #expect(try Notes(home: home)["mods-alpha-8ed3f6ad"] == "")
     }
 }
+
+extension ModModelTests {
+    @Test(arguments: [false, true]) func editHistory(existing: Bool) async throws {
+        for name in ["alpha", "beta", "gamma"] { try intake.inbox.receive(resource(name)) }
+        let mods = try model()
+        mods.importAll()
+        await drain(host.modQueue)
+        let manager = UndoManager()
+        manager.groupsByEvent = false
+        let edits = Edits { try! $0.write() }
+        edits.manager = manager
+        var notes = Notes()
+        if existing { try notes.save(home: home) }
+        func files() throws -> [Data?] {
+            let mods = home.mods.appendingPathComponent("mods.json")
+            let file = home.mods.deletingLastPathComponent().appendingPathComponent("manager.json")
+            return try [Data(contentsOf: mods), FileManager.default.fileExists(atPath: file.path)
+                        ? Data(contentsOf: file) : nil]
+        }
+        func step(_ title: String, note: Bool = false, change: () throws -> Void) throws {
+            let old = try Edits.Snapshot(home: home, note: note)
+            try change()
+            manager.beginUndoGrouping()
+            try edits.record(title, before: old, after: Edits.Snapshot(home: home, note: note))
+            manager.endUndoGrouping()
+        }
+        let before = try files()
+        try step("停用 3 个 MOD") { try mods.setEnabled(mods.page.resources.map(\.id), enabled: false) }
+        try step("调整次序") { mods.move(IndexSet(integer: 2), to: 0) }
+        try step("修改“alpha”的备注", note: true) {
+            notes["mods-alpha-8ed3f6ad"] = "备注"
+            try notes.save(home: home)
+        }
+        let after = try files()
+        for _ in 0..<3 { manager.undo() }
+        #expect(try files() == before)
+        for _ in 0..<3 { manager.redo() }
+        #expect(try files() == after)
+    }
+
+    @Test func mixedDrop() async throws {
+        let fixtures = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Fixtures/game")
+        let package = root.appendingPathComponent("game.xci")
+        try FileManager.default.copyItem(at: fixtures.appendingPathComponent("plain.pkg"), to: package)
+        let keys = root.appendingPathComponent("test.keys")
+        try FileManager.default.copyItem(at: fixtures.appendingPathComponent("keys.txt"), to: keys)
+        let first = root.appendingPathComponent("first.zip"), second = root.appendingPathComponent("second.zip")
+        for file in [first, second] { try Data([80]).write(to: file) }
+        let game = GameModel(host: host, importer: GameImport(home), received: 0)
+        intake.take([package, keys, first, second, try resource("folder")], game: game) { show, failures in
+            #expect(show && failures.isEmpty)
+        }
+        await drain(host.receiveQueue)
+        await drain(host.gameQueue)
+        #expect(game.selected && game.scan.keys == .fine)
+        #expect(intake.pending.map(\.name).sorted() == ["first.zip", "folder", "second.zip"])
+    }
+}

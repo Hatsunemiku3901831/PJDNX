@@ -8,6 +8,8 @@ final class ManagerDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) { model.start() }
 
+    func application(_ application: NSApplication, open urls: [URL]) { model.receive(urls) }
+
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         guard model.progress != nil else { return .terminateNow }
         let alert = NSAlert()
@@ -46,6 +48,9 @@ final class Manager: ObservableObject, ManageHost {
     }
     @Published var search = ""
     @Published var modsState = ModsState()
+    private var early = [URL]()
+    lazy var edits = Edits { [weak self] snapshot in self?.restore(snapshot) }
+    private var noteStart: (text: String, snapshot: Edits.Snapshot)?
     private var applying: Progress?
     @Published var preferences: Preferences
     @Published var progress: (title: String, line: String, value: Double?, flag: Progress)?
@@ -98,6 +103,10 @@ final class Manager: ObservableObject, ManageHost {
                     needsPreparation = boot == .prepare
                     state = .ready
                     game.enter(boot)
+                    if !early.isEmpty {
+                        receive(early)
+                        early = []
+                    }
                 }
             } catch { failed(error) }
         }
@@ -117,10 +126,18 @@ final class Manager: ObservableObject, ManageHost {
         }
     }
 
-    private func openGame() {
+    func openGame() {
         let url = Bundle.main.bundleURL.deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent()
         NSWorkspace.shared.openApplication(at: url, configuration: .init())
+    }
+
+    func exitGame() {
+        NSRunningApplication.runningApplications(withBundleIdentifier: gameID).first?.terminate()
+    }
+
+    func revealData() {
+        NSWorkspace.shared.activateFileViewerSelecting([session.data])
     }
 
     func showLog() {
@@ -152,17 +169,42 @@ final class Manager: ObservableObject, ManageHost {
     }
 
     func pickMods(folder: Bool) {
-        guard let mods, page == .mods else {
-            page = .game
-            game.pick(folder: folder)
+        pick(folder: folder, game: game)
+    }
+
+    func receive(_ urls: [URL]) {
+        guard case .ready = state else {
+            early += urls
             return
         }
-        let panel = NSOpenPanel()
-        panel.allowsMultipleSelection = true
-        panel.canChooseDirectories = true
-        panel.canChooseFiles = !folder
-        panel.begin { response in
-            if response == .OK { mods.take(panel.urls, game: self.game) }
+        let files = urls.filter(\.isFileURL)
+        guard !files.isEmpty else { return }
+        if let mods, page == .mods {
+            mods.take(files, game: game)
+        } else {
+            page = .game
+            game.receiving = true
+            intake!.take(files, game: game) { _, failures in
+                self.game.receiving = false
+                if !failures.isEmpty { self.game.refused = failures.joined(separator: "\n") }
+            }
+        }
+    }
+
+    func editingNote(_ pack: DevicePack, focused: Bool) {
+        modQueue.async { [self, text = modsState.notes[pack.id]] in
+            do {
+                if focused {
+                    noteStart = try (text, Edits.Snapshot(home: home, note: true))
+                } else if let start = noteStart {
+                    noteStart = nil
+                    guard start.text != text else { return }
+                    let after = try Edits.Snapshot(home: home, note: true)
+                    DispatchQueue.main.async {
+                        self.edits.record(ManagerText.editNote(pack.title), before: start.snapshot, after: after)
+                    }
+                }
+            } catch { failed(error) }
         }
     }
 
@@ -177,6 +219,9 @@ final class Manager: ObservableObject, ManageHost {
         mods?.$refused.sink { [weak self] notice in
             if let notice { self?.modsState.notice = notice }
         }.store(in: &observations)
+        mods?.$importing.sink { [weak self] importing in
+            if importing { self?.edits.clear() }
+        }.store(in: &observations)
         mods?.$applying.sink { [weak self] active in
             if active { self?.applying = self?.progress?.flag }
         }.store(in: &observations)
@@ -186,6 +231,7 @@ final class Manager: ObservableObject, ManageHost {
         }.store(in: &observations)
         mods?.$applied.receive(on: DispatchQueue.main).sink { [weak self] success in
             guard let self, success else { return }
+            self.edits.clear()
             self.mods?.applied = false
             if self.playAfterApply {
                 self.playAfterApply = false
@@ -283,12 +329,7 @@ final class Manager: ObservableObject, ManageHost {
         panel.canChooseDirectories = true
         panel.canChooseFiles = !folder
         panel.begin { response in
-            guard response == .OK else { return }
-            game.receiving = true
-            self.intake!.take(panel.urls, game: game) { _, failures in
-                game.receiving = false
-                if !failures.isEmpty { game.refused = failures.joined(separator: "\n") }
-            }
+            if response == .OK { self.receive(panel.urls) }
         }
     }
 

@@ -4,6 +4,16 @@ import SwiftUI
 
 extension DevicePack: @retroactive Identifiable {}
 
+// Finder may advertise both a file URL and its name as text.
+private enum TableDrop: Transferable {
+    case file(URL), pack(String)
+
+    static var transferRepresentation: some TransferRepresentation {
+        ProxyRepresentation(importing: { (url: URL) in TableDrop.file(url) })
+        ProxyRepresentation(importing: { (id: String) in TableDrop.pack(id) })
+    }
+}
+
 struct ModTable: View {
     @ObservedObject var model: Manager
 
@@ -42,9 +52,21 @@ struct ModTable: View {
         } rows: {
             if model.modsState.filter.canMove {
                 ForEach(rows) { row in TableRow(row).draggable(row.id) }
-                    .dropDestination(for: String.self) { target, ids in model.moveMods(Set(ids), to: target) }
+                    .dropDestination(for: TableDrop.self, action: drop)
             } else {
                 ForEach(rows) { row in TableRow(row) }
+            }
+        }
+        .contextMenu(forSelectionType: String.self) { ids in
+            if !ids.isEmpty {
+                let enable = rows.contains { ids.contains($0.id) && !$0.enabled }
+                Button(enable ? ManagerText.enabled : ManagerText.disabled) { model.enable(ids, enable) }
+                ShiftMods(model: model, ids: ids)
+                Button(ManagerText.inspect) {
+                    model.modsState.selection = ids
+                    model.modsState.inspecting = true
+                }
+                Button(ManagerText.remove, role: .destructive) { model.confirmDelete(ids) }
             }
         }
         .onKeyPress(.space) {
@@ -58,5 +80,17 @@ struct ModTable: View {
         .overlay {
             if rows.isEmpty { Text(ManagerText.noResults).foregroundStyle(.secondary) }
         }
+    }
+
+    private func drop(at target: Int, items: [TableDrop]) {
+        var files = [URL](), ids = Set<String>()
+        for item in items {
+            switch item {
+            case .file(let url): files.append(url)
+            case .pack(let id): ids.insert(id)
+            }
+        }
+        if files.isEmpty { model.moveMods(ids, to: target) }
+        else { model.receive(files) }
     }
 }

@@ -213,3 +213,31 @@ private struct StartupHost: ManageHost {
         }
     }
 }
+
+extension SessionTests {
+    @MainActor @Test func busyDrop() async throws {
+        let host = StartupHost(session: session)
+        let intake = try #require(try session.start(host: host)).intake
+        let game = try gameModel(host)
+        let source = place.appendingPathComponent("game.xci"), keys = place.appendingPathComponent("test.keys")
+        try FileManager.default.copyItem(at: fixtures.appendingPathComponent("plain.pkg"), to: source)
+        try FileManager.default.copyItem(at: fixtures.appendingPathComponent("keys.txt"), to: keys)
+        let zip = place.appendingPathComponent("first.zip")
+        try Data([80]).write(to: zip)
+        let done = DispatchSemaphore(value: 0)
+        host.modQueue.async { done.wait() }
+        await withCheckedContinuation { continuation in
+            intake.take([source, keys, zip], game: game) { show, failures in
+                #expect(show && failures.isEmpty)
+                continuation.resume()
+            }
+        }
+        #expect(intake.pending.map(\.name) == ["first.zip"])
+        #expect(game.scanning && game.scan.rows.allSatisfy { $0.state != .found })
+        #expect(!FileManager.default.fileExists(atPath: home.keys.path))
+        done.signal()
+        await host.drain()
+        #expect(game.scan.rows.contains { $0.state == .found } && game.scan.keys == .fine)
+        #expect(FileManager.default.fileExists(atPath: home.keys.path))
+    }
+}

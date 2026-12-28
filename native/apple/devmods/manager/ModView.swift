@@ -3,6 +3,7 @@ import PJDModKit
 import SwiftUI
 
 struct ModsState {
+    var searching = false
     var filter = ModList()
     var selection = Set<String>()
     var inspecting = true
@@ -21,16 +22,51 @@ extension Manager {
     var selectedMods: [DevicePack] { visibleMods.filter { modsState.selection.contains($0.id) } }
 
     func enable(_ ids: Set<String>, _ enabled: Bool) {
-        let ordered = mods!.page.packs.map(\.id).filter(ids.contains)
-        changeMods(enabled ? DeviceText.cannotEnable : DeviceText.cannotDisable) { mods, _ in
-            try mods.setEnabled(ordered, enabled: enabled)
+        let packs = mods!.page.packs.filter { ids.contains($0.id) && $0.enabled != enabled }
+        let action = ManagerText.toggle(packs, enabled: enabled)
+        changeMods(enabled ? DeviceText.cannotEnable : DeviceText.cannotDisable, action: action) { mods, _ in
+            try mods.setEnabled(packs.map(\.id), enabled: enabled)
         }
     }
 
     func moveMods(_ ids: Set<String>, to target: Int) {
         let mods = mods!
         if let move = modsState.filter.move(ids, to: target, visible: visibleMods, resources: mods.page.resources) {
-            mods.move(move.offsets, to: move.destination)
+            let original = mods.page.resources.map(\.id)
+            var reordered = original
+            reordered.move(fromOffsets: move.offsets, toOffset: move.destination)
+            guard reordered != original else { return }
+            modsState.editing = true
+            modQueue.async { [self] in
+                do {
+                    let before = try Edits.Snapshot(home: home)
+                    DispatchQueue.main.sync { mods.move(move.offsets, to: move.destination) }
+                    let after = try Edits.Snapshot(home: home)
+                    DispatchQueue.main.async {
+                        self.edits.record(ManagerText.reorder, before: before, after: after)
+                        self.modsState.editing = false
+                    }
+                } catch {
+                    DispatchQueue.main.async { self.state = .failed(DeviceText.reason(error)) }
+                }
+            }
+        }
+    }
+
+    func restore(_ snapshot: Edits.Snapshot) {
+        modsState.editing = true
+        modQueue.async { [self, mods = mods!] in
+            do {
+                try snapshot.write()
+                let page = try mods.management(), notes = try Notes(home: home)
+                DispatchQueue.main.async {
+                    self.modsState.notes = notes
+                    mods.page = page
+                    self.modsState.editing = false
+                }
+            } catch {
+                DispatchQueue.main.async { self.state = .failed(DeviceText.reason(error)) }
+            }
         }
     }
 
@@ -42,14 +78,22 @@ extension Manager {
         changeMods(DeviceText.cannotDelete) { mods, notes in try mods.delete(ids, notes: &notes) }
     }
 
-    private func changeMods(_ title: String, change: @escaping (ModModel, inout Notes) throws -> Void) {
+    private func changeMods(_ title: String, action: String? = nil,
+                            change: @escaping (ModModel, inout Notes) throws -> Void) {
         modsState.editing = true
         modQueue.async { [self, mods = mods!, notes = modsState.notes] in
             var updated = notes
-            let result = Result { try change(mods, &updated) }
             do {
+                let before = try action.map { _ in try Edits.Snapshot(home: home) }
+                let result = Result { try change(mods, &updated) }
+                let after = try action.map { _ in try Edits.Snapshot(home: home) }
                 let page = try mods.management()
                 DispatchQueue.main.async { [updated] in
+                    if let action, let before, let after {
+                        self.edits.record(action, before: before, after: after)
+                    } else {
+                        self.edits.clear()
+                    }
                     self.modsState.notes = updated
                     self.modsState.editing = false
                     mods.page = page
@@ -156,10 +200,12 @@ struct ModView: View {
 
 struct ModResults: View {
     @ObservedObject var mods: ModModel
+    let waiting: Bool
 
     var body: some View {
         VStack(alignment: .leading) {
             Text(DeviceText.results).font(.headline)
+            if waiting { Text(ManagerText.waiting) }
             List(mods.results.indices, id: \.self) { index in
                 let row = mods.results[index]
                 if row.details.isEmpty { Text(row.title) }

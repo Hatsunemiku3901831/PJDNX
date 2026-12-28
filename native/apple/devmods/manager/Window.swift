@@ -11,12 +11,24 @@ struct ManagerScene: Scene {
                 .onDisappear { model.quit() }
         }
         .defaultSize(width: 1100, height: 700)
-        .commands { SidebarCommands() }
+        .commands {
+            SidebarCommands()
+            ManagerCommands(model: model)
+        }
+        Window(GameText.licenses, id: "licenses") { Licenses() }
+            .defaultSize(width: 620, height: 520)
+            .commandsRemoved()
         Settings { GeneralSettings(model: model) }
     }
 }
 
+extension Manager {
+    var showingSheet: Bool { progress != nil || mods?.showingImport == true }
+    var canPlay: Bool { playing || (!showingSheet && (hasGame || needsPreparation)) }
+}
+
 private struct ManagerWindow: View {
+    @Environment(\.undoManager) private var undoManager
     @ObservedObject var model: Manager
 
     var body: some View {
@@ -42,6 +54,8 @@ private struct ManagerWindow: View {
                 }
                 else if model.page == .game, let game = model.game { GameView(model: model, game: game) }
             }
+            .onChange(of: undoManager, initial: true) { _, manager in model.edits.manager = manager }
+            .dropDestination(for: URL.self) { files, _ in model.receive(files) }
             .safeAreaInset(edge: .top) {
                 if model.interrupted {
                     HStack {
@@ -61,7 +75,7 @@ private struct ManagerWindow: View {
                         .disabled(!model.pendingChanges || model.modBusy || model.game?.busy == true)
                     Button(model.playTitle, systemImage: "play.fill", action: model.play)
                         .buttonStyle(.borderedProminent)
-                        .disabled(!model.playing && !model.hasGame && !model.needsPreparation)
+                        .disabled(!model.canPlay)
                 }
             }
             .alert(model.modsState.notice?.title ?? "",
@@ -72,7 +86,7 @@ private struct ManagerWindow: View {
             } message: { notice in
                 if !notice.reason.isEmpty { Text(notice.reason) }
             }
-            .sheet(isPresented: .constant(model.progress != nil || model.mods?.showingImport == true)) {
+            .sheet(isPresented: .constant(model.showingSheet)) {
                 if let progress = model.progress {
                     let importing = model.mods?.importing == true
                     VStack(alignment: .leading, spacing: 12) {
@@ -80,6 +94,7 @@ private struct ManagerWindow: View {
                         ProgressView(value: progress.value).accessibilityLabel(progress.title)
                         Text(progress.line).foregroundStyle(.secondary)
                         if importing { Text(ManagerText.leave) }
+                        if model.game?.scanning == true { Text(ManagerText.waiting) }
                         if model.game?.phase == nil {
                             if let game = model.game, game.doing != nil {
                                 Text(ManagerText.leave + (game.external ? GameText.external : ""))
@@ -90,9 +105,11 @@ private struct ManagerWindow: View {
                     }
                     .padding(20)
                     .frame(width: 380)
+                    .dropDestination(for: URL.self) { files, _ in model.receive(files) }
                     .interactiveDismissDisabled()
                 } else if let mods = model.mods {
-                    ModResults(mods: mods)
+                    ModResults(mods: mods, waiting: model.game?.scanning == true)
+                        .dropDestination(for: URL.self) { files, _ in model.receive(files) }
                 }
             }
         }
@@ -111,6 +128,10 @@ private struct SearchBox: NSViewRepresentable {
     }
 
     func updateNSView(_ field: NSSearchField, context: Context) {
+        if model.modsState.searching {
+            field.selectText(nil)
+            DispatchQueue.main.async { model.modsState.searching = false }
+        }
         if field.stringValue != model.search { field.stringValue = model.search }
     }
 

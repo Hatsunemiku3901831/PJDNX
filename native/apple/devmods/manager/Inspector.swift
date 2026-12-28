@@ -4,6 +4,7 @@ import SwiftUI
 
 struct ModInspector: View {
     @ObservedObject var model: Manager
+    @FocusState private var editing: Bool
 
     var body: some View {
         let selected = model.selectedMods
@@ -24,6 +25,10 @@ struct ModInspector: View {
                                                               set: { model.note(pack.id, text: $0) }), axis: .vertical)
                         .lineLimit(3...8)
                         .accessibilityLabel(ManagerText.note)
+                        .focused($editing)
+                        .onChange(of: editing) { _, focused in model.editingNote(pack, focused: focused) }
+                        .onDisappear { model.editingNote(pack, focused: false) }
+                        .id(pack.id)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding()

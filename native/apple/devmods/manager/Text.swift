@@ -84,3 +84,28 @@ extension ManagerText {
         return "这些歌会没有：\(titles)\(more)。\n" + DeviceText.keepScores
     }
 }
+
+extension ManagerText {
+    static let update = "检查更新…"
+    static let files = "导入文件…"
+    static let folder = "导入文件夹…"
+    static let find = "查找"
+    static let inspector = "显示检查器"
+    static let up = "上移"
+    static let down = "下移"
+    static let remove = "删除…"
+    static let inspect = "在检查器里看"
+    static let game = "游戏"
+    static let direct = "直接开始"
+    static let exitGame = "退出游戏"
+    static let reveal = "在访达中显示数据"
+    static let manual = "说明书"
+    static let releases = "https://github.com/Hatsunemiku3901831/PJDNX/releases/latest"
+    static let reorder = "调整次序"
+    static func editNote(_ name: String) -> String { "修改“\(name)”的备注" }
+    static func toggle(_ packs: [DevicePack], enabled: Bool) -> String {
+        let verb = enabled ? Self.enabled : disabled
+        return verb + (packs.count == 1 ? "“\(packs[0].title)”" : " \(packs.count) 个 MOD")
+    }
+    static let waiting = "等这一件做完再看。"
+}
