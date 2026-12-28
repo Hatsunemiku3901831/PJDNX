@@ -2,9 +2,6 @@
 // Without DM_WINDOW: run the guest on the current thread with the default application task role (front_role.h).
 // The window is fullscreen-capable (the green button and ⌃⌘F); DM_FULLSCREEN=1 starts it that way. ⌘Q quits, and so does a controller's Home button held for 2 s and
 // confirmed with A (home_quit.h); the left mouse button is the touchscreen.
-// Cheats (hle_cheats.c): the Cheats menu's rows toggle, reload (⌘R) and open the cheats folder; its first item "Show Cheats
-// Window" (⌘⇧C, or DM_CHEATS_WINDOW=1 at launch) opens a Cheats panel beside the game: sections, search, the master switch,
-// safe mode, values, details and the import of cheat files (see the code below).
 // Key map (Nintendo layout): WASD left stick, arrow keys D-pad (with Shift held: the right stick, for the camera), J=A K=B U=X I=Y, Q=L E=R, Z=ZL C=ZR, F=press left stick G=press right stick, Return=+ Tab=−, [ ]=SL SR, Space=shake the controller;
 // DM_KEYMAP moves a function to another key (the right stick too), DM_PAD_MAP changes what a controller's buttons send (input_map.h).
 // Controllers: face buttons as on the iPhone, by position (right A, bottom B, top X, left Y) or on a Nintendo pad by its labels (pad_apple.h), shoulders L R, triggers ZL ZR, Menu + Options −, both sticks and their presses.
@@ -48,6 +45,7 @@ static void merge_rumble_to(void (*sink)(const dm_haptic_state *));
 #include "ctrl_prompt.h"
 #include "user_select_mac.h"
 #include "err_dialog_mac.h"
+#import "PJDShell.m"
 #include <errno.h>
 #include <signal.h>
 #include <stdatomic.h>
@@ -1234,7 +1232,6 @@ void front_picture_shape(int w, int h) { if (w > 0 && h > 0) g_picture_aspect = 
     int muted = !dm_audio_muted();
     dm_audio_mute_set(muted);
     sender.state = muted ? NSControlStateValueOn : NSControlStateValueOff;
-    mute_save_choice(muted);
 }
 - (void)toggleStickMotion:(NSMenuItem *)sender {
     int enabled = !dm_stick_motion_enabled();
@@ -1599,8 +1596,6 @@ static DmCheatsPanel *g_cheats_panel;   // created on the first Show Cheats Wind
 }
 - (void)removeAmiibo:(NSMenuItem *)it { (void)it; dm_amiibo_remove(); }
 @end
-static DmAmiiboMenuDelegate *g_amiibo_menu;
-static DmCheatsMenuDelegate *g_cheats_menu;   // NSMenu keeps its delegate unretained
 // Screenshots: Window → Take Screenshot (⌘⇧S) or a controller's Capture / Share button saves the next presented frame asynchronously at the game's cropped presented
 // resolution (before window scaling; SDR skips the inverse tone map, PQ HDR decodes to SDR) as a PNG in DM_ALBUM_DIR (default ~/Pictures/nxnative/<title ID>/).
 @interface DmShotOverlay : NSView @end
@@ -1644,7 +1639,7 @@ static void shot_save_image(CGImageRef img) {
     NSFileManager *fm = [NSFileManager new];
     if (!dir.length || ![fm createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:nil]) {
         LOG("[RED] front end: screenshot failed: cannot create folder %s", dir.fileSystemRepresentation ?: "(empty)");
-        shot_toast_main(@"Screenshot not saved", 0);
+        shot_toast_main(PJD_SHOT_FAILED, 0);
         return;
     }
     NSString *tmp = [dir stringByAppendingPathComponent:[NSString stringWithFormat:@".dm-shot-%@.tmp.png", NSUUID.UUID.UUIDString]];
@@ -1656,7 +1651,7 @@ static void shot_save_image(CGImageRef img) {
     if (!wrote) {
         unlink(tmp.fileSystemRepresentation);
         LOG("[RED] front end: screenshot PNG encode failed (%zux%zu)", w, h);
-        shot_toast_main(@"Screenshot not saved", 0);
+        shot_toast_main(PJD_SHOT_FAILED, 0);
         return;
     }
     NSDateFormatter *df = [NSDateFormatter new];
@@ -1675,13 +1670,13 @@ static void shot_save_image(CGImageRef img) {
     unlink(src);
     if (saved) LOG("front end: screenshot (%zux%zu) → %s", w, h, saved.fileSystemRepresentation);
     else LOG("[RED] front end: screenshot failed to publish in %s", dir.fileSystemRepresentation);
-    shot_toast_main(saved ? @"Screenshot saved" : @"Screenshot not saved", 0);
+    shot_toast_main(saved ? PJD_SHOT_SAVED : PJD_SHOT_FAILED, 0);
 }
 static void shot_capture_cb(void *cgimage, void *ctx) {
     uint64_t seq = (uint64_t)(uintptr_t)ctx;
     if (!cgimage) {
         dispatch_async(dispatch_get_main_queue(), ^{
-            if (seq == g_shot_seq) shot_toast(@"Screenshot not saved", 0);
+            if (seq == g_shot_seq) shot_toast(PJD_SHOT_FAILED, 0);
         });
         return;
     }
@@ -1695,7 +1690,7 @@ static void shot_take(void) {
     if (![NSThread isMainThread]) { dispatch_async(dispatch_get_main_queue(), ^{ shot_take(); }); return; }
     if (!g_win) return;
     uint64_t seq = ++g_shot_seq;
-    shot_toast(@"Saving screenshot…", 1);
+    shot_toast(PJD_SHOT_SAVING, 1);
     uint64_t cap = dm_gfx_capture_next(shot_capture_cb, (void *)(uintptr_t)seq);
     if (cap) dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(3.0 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
         dm_gfx_capture_cancel(cap);
@@ -2439,7 +2434,7 @@ void front_run(void (*guest)(void)) {
                                                     styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskResizable
                                                       backing:NSBackingStoreBuffered defer:NO];
         static DmWinDelegate *wd; wd = [DmWinDelegate new]; win.delegate = wd;   // windowShouldClose: routes the close button through terminate:; fullscreen failures report here too
-        win.title = @(DM_GAME_NAME);   // the game profile's name (game name label)
+        win.title = [NSBundle.mainBundle objectForInfoDictionaryKey:@"CFBundleDisplayName"];
         win.backgroundColor = NSColor.blackColor;   // black backing behind the Metal layer (matches iOS; prevents window-background bleed when non-opaque)
         // DM_WINDOW_TOP=1: floats the window above other apps' windows on its own Space while keeping FullScreenPrimary, so startup DM_FULLSCREEN,
         // the green button, and ⌃⌘F still work (toggled live via Window › Keep on Top). DM_WINDOW_TOP=spaces (scripts/regress.py): a host another process
@@ -2566,69 +2561,9 @@ void front_run(void (*guest)(void)) {
             if (v) { dm_fstep_settle(); LOG("front end: window visible"); } else LOG("front end: window covered (its display link fires about once a second: presents follow the host's clock until it is visible)"); };
         [[NSNotificationCenter defaultCenter] addObserverForName:NSWindowDidChangeOcclusionStateNotification object:win queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *n) { (void)n; occl(); }];
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC), dispatch_get_main_queue(), occl);
-        // Main menu: AppKit runs ⌘ shortcuts only through menu items, so ⌘Q quits and ⌃⌘F toggles fullscreen from here (AppKit shows the item as Globe-F and keeps ⌃⌘F as a hidden twin)
-        NSMenu *bar = [NSMenu new], *app = [NSMenu new], *wm = [[NSMenu alloc] initWithTitle:@"Window"];
-        [[bar addItemWithTitle:@"" action:nil keyEquivalent:@""] setSubmenu:app];
-        [app addItemWithTitle:[@"Quit " stringByAppendingString:@(DM_GAME_NAME)] action:@selector(terminate:) keyEquivalent:@"q"];
-        // Cheats (hle_cheats.c): the rows rebuild on every open through the delegate, the same rows the file reload changes
-        g_cheats_menu = [DmCheatsMenuDelegate new];
-        NSMenu *cm = [[NSMenu alloc] initWithTitle:@"Cheats"];
-        cm.delegate = g_cheats_menu;
-        cm.autoenablesItems = NO;   // the delegate sets enabled on every row itself
-        // Fill the rows now: AppKit matches a key equivalent (⌘R, ⌘⇧C) only against items that exist, and it calls the
-        // delegate's menuNeedsUpdate: when the menu is opened, not at launch, so without this neither works until the
-        // Cheats menu has been opened once. Every open rebuilds them through the delegate as before
-        [g_cheats_menu menuNeedsUpdate:cm];
-        [[bar addItemWithTitle:@"Cheats" action:nil keyEquivalent:@""] setSubmenu:cm];
-        if (dm_game_imports("_ZN2nn3nfp")) {
-            g_amiibo_menu = [DmAmiiboMenuDelegate new];
-            NSMenu *am = [[NSMenu alloc] initWithTitle:@"Amiibo"];
-            am.delegate = g_amiibo_menu; am.autoenablesItems = NO;
-            [g_amiibo_menu menuNeedsUpdate:am];   // so that the key equivalent exists before the menu is first opened
-            [[bar addItemWithTitle:@"Amiibo" action:nil keyEquivalent:@""] setSubmenu:am];
-        }
-        if (getenv("DM_CHEATS_WINDOW") && atoi(getenv("DM_CHEATS_WINDOW")))   // the Cheats panel open from the start (beside the game, not key)
-            dispatch_async(dispatch_get_main_queue(), ^{ [g_cheats_menu showPanel:nil]; });
-        [[bar addItemWithTitle:@"Window" action:nil keyEquivalent:@""] setSubmenu:wm];
-        [wm addItemWithTitle:@"Enter Full Screen" action:@selector(toggleFullScreen:) keyEquivalent:@"f"].keyEquivalentModifierMask = NSEventModifierFlagControl | NSEventModifierFlagCommand;
-        NSMenuItem *top_item = [wm addItemWithTitle:@"Keep on Top"
-                                             action:want_top == FRONT_MAC_TOP_SPACES ? nil : @selector(toggleKeepOnTop:) keyEquivalent:@""];
-        top_item.target = v;
-        top_item.state = v.keepOnTop ? NSControlStateValueOn : NSControlStateValueOff;
-        NSMenuItem *pause_item = [wm addItemWithTitle:@"Pause When Unfocused"
-                                               action:g_focus_keep ? nil : @selector(togglePauseOnFocusLoss:) keyEquivalent:@""];
-        pause_item.target = v;
-        pause_item.state = v.pauseOnFocusLoss ? NSControlStateValueOn : NSControlStateValueOff;
-        NSMenuItem *mute_item = [wm addItemWithTitle:@"Mute Sound" action:@selector(toggleMuteSound:) keyEquivalent:@"m"];
-        mute_item.keyEquivalentModifierMask = NSEventModifierFlagCommand | NSEventModifierFlagShift;
-        mute_item.target = v;
-        mute_item.state = dm_audio_muted() ? NSControlStateValueOn : NSControlStateValueOff;
-        {   // HDR (DmHdrMenu above): ⌃⌘H is free (⌘H hides the app, ⌥⌘H the others, ⌃⌘F is full screen)
-            static DmHdrMenu *hdrm; hdrm = [DmHdrMenu new];
-            NSMenu *hm = [[NSMenu alloc] initWithTitle:@"HDR"]; hm.delegate = hdrm;
-            for (int i = 0; i < 3; i++) { NSMenuItem *it = [hm addItemWithTitle:k_hdr_titles[i] action:@selector(pick:) keyEquivalent:@""]; it.tag = i; it.target = hdrm; }
-            [hm addItem:[NSMenuItem separatorItem]];
-            NSMenuItem *cy = [hm addItemWithTitle:@"Next HDR Mode" action:@selector(cycle:) keyEquivalent:@"h"];
-            cy.keyEquivalentModifierMask = NSEventModifierFlagControl | NSEventModifierFlagCommand; cy.target = hdrm;
-            [wm addItem:[NSMenuItem separatorItem]];
-            [[wm addItemWithTitle:@"HDR" action:nil keyEquivalent:@""] setSubmenu:hm];
-            g_hdr_menu = hm;
-        }
-        NSMenu *controls = [[NSMenu alloc] initWithTitle:@"Controls"];
-        NSMenuItem *stickMotion = [controls addItemWithTitle:@"Right Stick Motion" action:@selector(toggleStickMotion:) keyEquivalent:@"g"];
-        stickMotion.target = v;
-        stickMotion.keyEquivalentModifierMask = NSEventModifierFlagCommand | NSEventModifierFlagShift;
-        stickMotion.state = dm_stick_motion_enabled() ? NSControlStateValueOn : NSControlStateValueOff;
-        NSMenuItem *reassign = [controls addItemWithTitle:@"Reassign Players" action:@selector(reassignPlayers:) keyEquivalent:@"p"];
-        reassign.target = v;
-        reassign.keyEquivalentModifierMask = NSEventModifierFlagCommand | NSEventModifierFlagShift;
-        [[bar insertItemWithTitle:@"Controls" action:nil keyEquivalent:@"" atIndex:bar.numberOfItems - 1] setSubmenu:controls];
         g_shot_target = [DmShotTarget new];
-        [wm addItem:NSMenuItem.separatorItem];
-        NSMenuItem *ts = [wm addItemWithTitle:@"Take Screenshot" action:@selector(takeScreenshot:) keyEquivalent:@"s"];
-        ts.keyEquivalentModifierMask = NSEventModifierFlagCommand | NSEventModifierFlagShift; ts.target = g_shot_target;
-        [wm addItemWithTitle:@"Show Screenshots" action:@selector(showScreenshots:) keyEquivalent:@""].target = g_shot_target;
-        NSApp.mainMenu = bar;
+        NSApp.mainMenu = pjd_menu(v, g_shot_target, v.keepOnTop, want_top == FRONT_MAC_TOP_SPACES,
+                                  v.pauseOnFocusLoss, g_focus_keep, dm_audio_muted());
         if (want_fs) {
             g_fs_asked = CACurrentMediaTime(); g_fs_starting = 1;   // front_screen_settling: the display link waits for fullscreen
             // A game opened from a fullscreen app starts while macOS leaves that Space. Wait for activation and for the window to reach the active Space before asking for fullscreen
@@ -2737,7 +2672,7 @@ static NSTextField *prog_label(NSRect r, CGFloat size, NSFontWeight w, NSColor *
 void (*front_progress_hook)(const char *title, long done, long total);
 void front_progress(const char *title, long done, long total) {
     if (!g_layer) return;
-    NSString *tt = title ? @(title) : nil;
+    NSString *tt = title ? PJD_PREPARING : nil;
     void (*hook)(const char *, long, long) = front_progress_hook;
     if (hook) { dispatch_async(dispatch_get_main_queue(), ^{ hook(tt.UTF8String, done, total); }); return; }   // the host app draws it (front.h)
     dispatch_async(dispatch_get_main_queue(), ^{
@@ -2756,7 +2691,7 @@ void front_progress(const char *title, long done, long total) {
             [cv addSubview:g_prog];
         }
         g_prog_title.stringValue = tt; g_prog_bar.maxValue = total > 0 ? (double)total : 1; g_prog_bar.doubleValue = (double)done;
-        g_prog_count.stringValue = [NSString stringWithFormat:@"%@ of %@", [NSNumberFormatter localizedStringFromNumber:@(done) numberStyle:NSNumberFormatterDecimalStyle],
+        g_prog_count.stringValue = [NSString stringWithFormat:@"%@ / %@", [NSNumberFormatter localizedStringFromNumber:@(done) numberStyle:NSNumberFormatterDecimalStyle],
                                     [NSNumberFormatter localizedStringFromNumber:@(total) numberStyle:NSNumberFormatterDecimalStyle]];
     });
 }
@@ -2790,9 +2725,9 @@ int front_text_input(const char *title, const char *sub, const char *guide, cons
         NSString *info = [NSString stringWithFormat:@"%s%s%s", sub ? sub : "", sub && *sub && guide && *guide ? "\n" : "", guide ? guide : ""];
         for (;;) {
             NSAlert *a = [NSAlert new];
-            a.messageText = title && *title ? @(title) : @"Input";
+            a.messageText = title && *title ? @(title) : PJD_INPUT;
             a.informativeText = info;
-            [a addButtonWithTitle:@"OK"]; [a addButtonWithTitle:@"Cancel"];
+            [a addButtonWithTitle:PJD_OK]; [a addButtonWithTitle:PJD_CANCEL];
             NSTextField *f = [[NSTextField alloc] initWithFrame:NSMakeRect(0, 0, 300, 24)];
             f.stringValue = text ?: (initial ? @(initial) : @"");
             if (guide && *guide) f.placeholderString = @(guide);
@@ -2801,7 +2736,7 @@ int front_text_input(const char *title, const char *sub, const char *guide, cons
             text = f.stringValue;
             if (!r || (int)text.length >= min_chars) break;
             // On hardware the applet would not have accepted the shorter text (OK stayed disabled); a game that rejects it re-opens the keyboard for ever, so the box comes back with the rule instead
-            info = [info stringByAppendingFormat:@"\nAt least %d characters are needed here.", min_chars];
+            info = [info stringByAppendingFormat:PJD_MIN_LENGTH, min_chars];
         }
         input_modal_end();
     });
@@ -2811,6 +2746,17 @@ int front_text_input(const char *title, const char *sub, const char *guide, cons
     return 1;
 }
 
+void front_save_failed(int err) {
+    LOG("front end: save data write failed errno=%d", err);
+    if (!g_win) return;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        input_modal_begin();
+        [pjd_save_alert(err) beginSheetModalForWindow:g_win completionHandler:^(NSModalResponse result) {
+            input_modal_end();
+        }];
+    });
+}
+
 // Error applet dialog (front.h): the main thread shows the alert (err_dialog_mac.h) while input_modal_begin/end releases keyboard, mouse, touch, and controllers and suppresses focus churn.
 // Not shown in windowless mode (returns -1). Quit ends the game as ⌘Q does.
 int front_message(const char *title, const char *text) {
@@ -2818,7 +2764,7 @@ int front_message(const char *title, const char *text) {
     dispatch_sync(dispatch_get_main_queue(), ^{
         input_modal_begin();
         dm_touch_set(NULL, 0);
-        NSAlert *a = err_dialog_alert(title, text, @(DM_GAME_NAME));
+        NSAlert *a = err_dialog_alert(title, text);
         NSModalResponse r = err_dialog_run(a, g_win);
         input_modal_end();
         if (r == ERR_DIALOG_QUIT) { LOG("front end: quit from the error dialog"); request_app_terminate(); }
@@ -2837,12 +2783,7 @@ void front_gpu_lost(void) {
         __block int told = 0;
         void (^tell)(void) = ^{
             if (told++) return;
-            NSAlert *a = [NSAlert new];
-            a.alertStyle = NSAlertStyleCritical;
-            a.messageText = [@"The GPU stopped running " stringByAppendingString:@(DM_GAME_NAME)];   // @(): the name is UTF-8, which %s would not read as such
-            a.informativeText = [NSString stringWithFormat:@"After a GPU error, macOS stopped running the game's GPU work, so nothing more can be drawn and the game quits. The log has the details. "
-                                                           "Please report it on GitHub with python3 scripts/bug_report.py %@, which collects the log.", @(DM_GAME_ID)];
-            [a addButtonWithTitle:@"Quit"];
+            NSAlert *a = pjd_gpu_alert();
             // An app opened in the background would leave the alert behind other apps' windows, and DM_WINDOW_TOP's floating game window would cover it
             [NSApp activateIgnoringOtherApps:YES];
             [a layout];

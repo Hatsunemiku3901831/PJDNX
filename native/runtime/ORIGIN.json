@@ -1664,7 +1664,8 @@
       "bytes": 1519,
       "sha256": "72951c55f165961d5ff3a277bc44ac5816c5a8e69e222a2a903a7c4cccc1b0b8",
       "git_blob_sha": "d6b967f9ecf4d90eeb5ad735acd2eda46545e001",
-      "category": "host"
+      "category": "host",
+      "local_sha256": "72ed0574db1abab5e55b8278dc651879564e06e5b327630659f726eae023101b"
     },
     {
       "path": "dm/host/front.h",
@@ -1688,7 +1689,8 @@
       "bytes": 202095,
       "sha256": "4b954bc20a1375d803e1ee90ecad2e0f769243ff5f65d40fa437fa936788849a",
       "git_blob_sha": "4767b20a5b2c9594c1117e760a2729bea626ef60",
-      "category": "host"
+      "category": "host",
+      "local_sha256": "1480b11595af97a02b5a01d31ee0e99f3e6850d7b0fdc31ef083170c3ae5f976"
     },
     {
       "path": "dm/host/front_mac_input.h",
@@ -2593,7 +2595,8 @@
       "bytes": 1788,
       "sha256": "1ad987e8b95315fbe850a4400a7dc6caba6756dcd6b4559c6503475a623cc1ef",
       "git_blob_sha": "86cdf2fc4bd4c7dfa7bff05ff8e0f1874f75eb53",
-      "category": "host"
+      "category": "host",
+      "local_sha256": "8b786db9b602c9e9fd49fa4f04df567657144a32902e75054c7a2b45aa4e0954"
     },
     {
       "path": "dm/host/web_apple.m",
