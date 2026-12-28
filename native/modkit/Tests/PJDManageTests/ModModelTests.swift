@@ -140,3 +140,38 @@ import Testing
         #expect(try FileManager.default.contentsOfDirectory(atPath: layers.path) == ["2"])
     }
 }
+
+extension ModModelTests {
+    @Test func modListOrder() async throws {
+        try intake.inbox.receive(resource("alpha"))
+        try intake.inbox.receive(resource("beta"))
+        try intake.inbox.receive(resource("gamma"))
+        let mods = try model()
+        mods.importAll()
+        await drain(host.modQueue)
+        var list = ModList()
+        list.kind = .resources
+        let a = "mods-alpha-8ed3f6ad", b = "mods-beta-f44e64e7", g = "mods-gamma-be9d587d"
+        try mods.setEnabled([b], enabled: false)
+        mods.page = try mods.management()
+        list.status = .enabled
+        func drag(_ ids: Set<String>, to target: Int) throws -> [String] {
+            let visible = list.rows(mods.page.packs, search: "")
+            if let move = list.move(ids, to: target, visible: visible, resources: mods.page.resources) {
+                mods.move(move.offsets, to: move.destination)
+            }
+            return try JSON.read(home.mods.appendingPathComponent("mods.json").path)["order"].strings
+        }
+        #expect(try drag([a], to: 0) == [a, g, b])
+        #expect(try drag([a], to: 2) == [g, a, b])
+        list.status = .all
+        #expect(try drag([g, a], to: 3) == [b, g, a])
+        #expect(try drag(["unknown"], to: 0) == [b, g, a])
+        var notes = Notes()
+        notes["mods-alpha-8ed3f6ad"] = "备注"
+        try notes.save(home: home)
+        #expect(try Notes(home: home)["mods-alpha-8ed3f6ad"] == "备注")
+        try mods.delete(["mods-alpha-8ed3f6ad"], notes: &notes)
+        #expect(try Notes(home: home)["mods-alpha-8ed3f6ad"] == "")
+    }
+}

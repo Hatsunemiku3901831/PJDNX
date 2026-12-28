@@ -202,6 +202,7 @@ public struct DevicePack {
     public let info: [String]
     public let heading: String
     public let songs: [DeviceLine]
+    public let passedSongs: [String]
     public let groups: [DeviceGroup]
 
     init(_ pack: JSON, covered: [String: String], pv: JSON) throws {
@@ -226,6 +227,7 @@ public struct DevicePack {
         let fields = try [("包名", id), ("作者", author), ("版本", version), ("导入时间", local), ("来源", pack["source"]["name"].text)]
         info = try fields.filter { !$0.1.isEmpty }.map { "\($0.0)　\($0.1)" } + (pack.get("notes")?.strings ?? [])
         songs = try pack["songs"].items.map { try Self.song($0, backgrounds: pv) }
+        passedSongs = try pack.rows("songs", "ok").map { try $0["title"].text }
         var issue = rejected
         let files = try pack.rows("resources").map { file in
             let path = try file["path"].text

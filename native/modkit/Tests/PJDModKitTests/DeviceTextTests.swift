@@ -88,6 +88,7 @@ struct DeviceTextTests {
         #expect(spring.info == ["包名　spring", "导入时间　2026-07-05 14:03", "来源　歌集.zip"])
         #expect(summer.heading == "歌曲（2 首，1 首未通过）")
         #expect(spring.heading == "歌曲（1 首）")
+        #expect(summer.passedSongs == ["晴空", "潮汐"])
         #expect(summer.songs[0].title == "晴空")
         #expect(summer.songs[0].subtitle == "PV101 → PV983 · EASY · NORMAL · HARD · EXTREME · EX EXTREME")
         #expect(summer.songs[1].subtitle == "PV102 → PV984 · HARD")

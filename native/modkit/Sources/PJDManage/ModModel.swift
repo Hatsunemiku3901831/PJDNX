@@ -193,3 +193,19 @@ public final class ModModel: ObservableObject {
         }, cancelled: { flag.isCancelled })
     }
 }
+
+extension ModModel {
+    public func setEnabled(_ ids: [String], enabled: Bool) throws {
+        for id in ids { try library.setEnabled(id, enabled: enabled) }
+    }
+
+    public func delete(_ ids: [String], notes: inout Notes) throws {
+        for id in ids {
+            try library.delete(id)
+            notes[id] = ""
+            try notes.save(home: host.home)
+        }
+    }
+
+    public func management() throws -> DeviceManagement { try library.management() }
+}

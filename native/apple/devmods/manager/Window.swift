@@ -36,7 +36,10 @@ private struct ManagerWindow: View {
                 }
                 .navigationSplitViewColumnWidth(180)
             } detail: {
-                if model.page == .mods && !model.hasGame { Text(ManagerText.needGame) }
+                if model.page == .mods {
+                    if let mods = model.mods { ModView(model: model, mods: mods) }
+                    else if !model.hasGame { Text(ManagerText.needGame) }
+                }
                 else { Color.clear }
             }
             .safeAreaInset(edge: .top) {
@@ -52,25 +55,39 @@ private struct ManagerWindow: View {
             .toolbar {
                 ToolbarItem { SearchBox(model: model).frame(width: 240) }
                 ToolbarItemGroup(placement: .automatic) {
-                    Button(DeviceText.receive, systemImage: "square.and.arrow.down") {}.disabled(true)
-                    Button(DeviceText.apply, systemImage: "checkmark.circle") {}.disabled(true)
+                    Button(DeviceText.receive, systemImage: "square.and.arrow.down") { model.pickMods(folder: false) }
+                        .disabled(model.modBusy || model.game?.busy == true)
+                    Button(DeviceText.apply, systemImage: "checkmark.circle") { model.mods?.apply() }
+                        .disabled(!model.pendingChanges || model.modBusy || model.game?.busy == true)
                     Button(model.playTitle, systemImage: "play.fill", action: model.play)
                         .buttonStyle(.borderedProminent)
                         .disabled(!model.playing && !model.hasGame)
                 }
             }
-            .sheet(isPresented: .constant(model.progress != nil)) {
+            .alert(model.modsState.notice?.title ?? "",
+                   isPresented: Binding(get: { model.modsState.notice != nil },
+                                        set: { if !$0 { model.modsState.notice = nil } }),
+                   presenting: model.modsState.notice) { _ in
+                Button(DeviceText.ok, role: .cancel) {}
+            } message: { notice in
+                if !notice.reason.isEmpty { Text(notice.reason) }
+            }
+            .sheet(isPresented: .constant(model.progress != nil || model.mods?.showingImport == true)) {
                 if let progress = model.progress {
+                    let importing = model.mods?.importing == true
                     VStack(alignment: .leading, spacing: 12) {
-                        Text(progress.title).font(.headline)
+                        Text(importing ? model.mods!.source : progress.title).font(.headline)
                         ProgressView(value: progress.value).accessibilityLabel(progress.title)
                         Text(progress.line).foregroundStyle(.secondary)
+                        if importing { Text(ManagerText.leave) }
                         Button(DeviceText.cancel, role: .cancel) { progress.flag.cancel() }
                             .frame(maxWidth: .infinity, alignment: .trailing)
                     }
                     .padding(20)
                     .frame(width: 380)
                     .interactiveDismissDisabled()
+                } else if let mods = model.mods {
+                    ModResults(mods: mods)
                 }
             }
         }

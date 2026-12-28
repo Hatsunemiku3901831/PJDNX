@@ -44,6 +44,8 @@ final class Manager: ObservableObject, ManageHost {
         playing ? ManagerText.switchGame : pendingChanges ? ManagerText.applyPlay : ManagerText.play
     }
     @Published var search = ""
+    @Published var modsState = ModsState()
+    private var applying: Progress?
     @Published var preferences: Preferences
     @Published var progress: (title: String, line: String, value: Double?, flag: Progress)?
     private(set) var mods: ModModel?
@@ -79,10 +81,12 @@ final class Manager: ObservableObject, ManageHost {
                     return
                 }
                 let saved = try Preferences(app: app, place: session.place)
+                let notes = try Notes(home: home)
                 let received = library.intake.pending.count
                 DispatchQueue.main.async { [self] in
                     preferences = saved
                     intake = library.intake
+                    modsState.notes = notes
                     mods = library.mods
                     game = GameModel(host: self, importer: GameImport(home), received: received)
                     observeModels()
@@ -140,15 +144,55 @@ final class Manager: ObservableObject, ManageHost {
         }
     }
 
-    private func observeModels() {
-        mods?.$page.sink { [weak self] in self?.pendingChanges = $0.canApply }.store(in: &observations)
-        mods?.$applied.sink { [weak self] success in
-            guard let self, success, self.playAfterApply else { return }
-            self.playAfterApply = false
-            self.openGame()
+    func pickMods(folder: Bool) {
+        guard let mods, page == .mods else {
+            page = .game
+            game.pick(folder: folder)
+            return
+        }
+        let panel = NSOpenPanel()
+        panel.allowsMultipleSelection = true
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = !folder
+        panel.begin { response in
+            if response == .OK { mods.take(panel.urls, game: self.game) }
+        }
+    }
+
+    private func observeMods() {
+        mods?.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }.store(in: &observations)
+        mods?.$showingGame.receive(on: DispatchQueue.main).sink { [weak self] show in
+            if show {
+                self?.page = .game
+                self?.mods?.showingGame = false
+            }
+        }.store(in: &observations)
+        mods?.$refused.sink { [weak self] notice in
+            if let notice { self?.modsState.notice = notice }
+        }.store(in: &observations)
+        mods?.$applying.sink { [weak self] active in
+            if active { self?.applying = self?.progress?.flag }
+        }.store(in: &observations)
+        mods?.$page.sink { [weak self] page in
+            self?.pendingChanges = page.canApply
+            self?.modsState.selection.formIntersection(page.packs.map(\.id))
+        }.store(in: &observations)
+        mods?.$applied.receive(on: DispatchQueue.main).sink { [weak self] success in
+            guard let self, success else { return }
+            self.mods?.applied = false
+            if self.playAfterApply {
+                self.playAfterApply = false
+                self.openGame()
+            } else if self.playing {
+                self.modsState.notice = (ManagerText.applied, "")
+            }
         }.store(in: &observations)
         mods?.$applyError.sink { [weak self] error in
-            if error != nil { self?.playAfterApply = false }
+            guard let self, let error else { return }
+            self.playAfterApply = false
+            if self.applying?.isCancelled != true {
+                self.modsState.notice = (ManagerText.applyFailure, ManagerText.noChange(error))
+            }
         }.store(in: &observations)
         mods?.$applyProgress.sink { [weak self] step in
             if let step {
@@ -156,6 +200,24 @@ final class Manager: ObservableObject, ManageHost {
                 self?.progress?.value = step.value
             }
         }.store(in: &observations)
+    }
+
+    private func observeModels() {
+        observeMods()
+        intake!.onChange = { [weak self] in
+            guard let self else { return }
+            let items = self.intake!.pending
+            self.mods?.pending = items
+            self.game.received = items.count
+        }
+        intake!.onUnsettled = { [weak self] in
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
+                if NSApp.isActive { self?.intake?.scan() }
+            }
+        }
+        NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)
+            .sink { [weak self] _ in self?.intake?.scan() }.store(in: &observations)
+        intake!.scan()
         game.$phase.sink { [weak self] phase in
             if let phase { self?.progress?.line = phase }
         }.store(in: &observations)

@@ -29,3 +29,48 @@ enum ManagerText {
         return page?.canApply == true ? counts + "，还没应用" : counts
     }
 }
+
+extension ManagerText {
+    static let all = "全部"
+    static let category = "类别"
+    static let status = "状态"
+    static let enabled = "启用"
+    static let disabled = "停用"
+    static let problems = "有问题"
+    static let name = "名字"
+    static let author = "作者"
+    static let version = "版本"
+    static let imported = "导入时间"
+    static let content = "内容"
+    static let situation = "情况"
+    static let note = "备注"
+    static let leave = "可以去做别的事，别退出管理器。"
+    static let applied = "应用好了，下次开游戏生效。"
+    static let empty = "还没有导入 MOD。\n把歌曲包、衣装包或者资源包拖进来，或者点“导入”。"
+        + "zip、7z、rar 和文件夹都可以，PC 上整个 mods 文件夹也行。"
+
+    static func kind(_ kind: PackKind) -> String {
+        switch kind {
+        case .songs: DeviceText.songs
+        case .costumes: DeviceText.costumes
+        case .resources: DeviceText.resources
+        }
+    }
+
+    static let noResults = "没有符合的 MOD。"
+    static let pickMod = "选中一个 MOD，这里写详情。"
+    static let applyFailure = "应用失败"
+
+    static func noChange(_ error: String) -> String { error + "\n没有任何改动。" }
+    static func selected(_ count: Int) -> String { "选中 \(count) 个" }
+    static func confirm(_ packs: [DevicePack]?) -> String {
+        guard let packs else { return "" }
+        return packs.count == 1 ? packs[0].confirm : "删除 \(packs.count) 个 MOD？"
+    }
+
+    static func consequences(_ songs: [String]) -> String {
+        let titles = songs.prefix(10).joined(separator: "、")
+        let more = songs.count > 10 ? "…等 \(songs.count) 首" : ""
+        return "这些歌会没有：\(titles)\(more)。\n" + DeviceText.keepScores
+    }
+}
