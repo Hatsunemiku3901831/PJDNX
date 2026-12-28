@@ -101,6 +101,7 @@ extension ManagerText {
     static let reveal = "在访达中显示数据"
     static let manual = "说明书"
     static let releases = "https://github.com/Hatsunemiku3901831/PJDNX/releases/latest"
+    static let cannotReorder = "不能调整次序"
     static let reorder = "调整次序"
     static func editNote(_ name: String) -> String { "修改“\(name)”的备注" }
     static func toggle(_ packs: [DevicePack], enabled: Bool) -> String {

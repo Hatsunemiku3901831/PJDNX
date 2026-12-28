@@ -256,6 +256,7 @@ final class Manager: ObservableObject, ManageHost {
     }
 
     private func observeModels() {
+        game.onApply = { [weak self] in self?.edits.clear() }
         observeMods()
         intake!.onChange = { [weak self] in
             guard let self else { return }

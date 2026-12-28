@@ -14,6 +14,7 @@ public final class GameModel: ObservableObject {
     public var version: String { host.version }
     public var app: String { host.app }
     public var package: String { ProcessInfo.processInfo.environment["PJD_PACKAGE"]! }
+    public var onApply: (() -> Void)?
     public var onBase: (() -> Void)?
     @Published public var scan: GameScan
     private var disk: GameScan
@@ -349,6 +350,7 @@ public final class GameModel: ObservableObject {
                     if try !library.management().packs.isEmpty {
                         DispatchQueue.main.async { self.phase = GameText.updating }
                         try library.apply(mounted: host.mounted)
+                        DispatchQueue.main.async { self.onApply?() }
                         host.logMemory("gameapply")
                     }
                 }

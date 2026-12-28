@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 @testable import PJDManage
 @testable import PJDModKit
 import Testing
@@ -202,7 +203,10 @@ extension ModModelTests {
         func drag(_ ids: Set<String>, to target: Int) throws -> [String] {
             let visible = list.rows(mods.page.packs, search: "")
             if let move = list.move(ids, to: target, visible: visible, resources: mods.page.resources) {
-                mods.move(move.offsets, to: move.destination)
+                var order = mods.page.resources.map(\.id)
+                order.move(fromOffsets: move.offsets, toOffset: move.destination)
+                try mods.setOrder(order)
+                mods.page = try mods.management()
             }
             return try JSON.read(home.mods.appendingPathComponent("mods.json").path)["order"].strings
         }
@@ -247,7 +251,11 @@ extension ModModelTests {
         }
         let before = try files()
         try step("停用 3 个 MOD") { try mods.setEnabled(mods.page.resources.map(\.id), enabled: false) }
-        try step("调整次序") { mods.move(IndexSet(integer: 2), to: 0) }
+        try step("调整次序") {
+            var order = mods.page.resources.map(\.id)
+            order.move(fromOffsets: IndexSet(integer: 2), toOffset: 0)
+            try mods.setOrder(order)
+        }
         try step("修改“alpha”的备注", note: true) {
             notes["mods-alpha-8ed3f6ad"] = "备注"
             try notes.save(home: home)

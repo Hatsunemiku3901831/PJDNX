@@ -36,19 +36,8 @@ extension Manager {
             var reordered = original
             reordered.move(fromOffsets: move.offsets, toOffset: move.destination)
             guard reordered != original else { return }
-            modsState.editing = true
-            modQueue.async { [self] in
-                do {
-                    let before = try Edits.Snapshot(home: home)
-                    DispatchQueue.main.sync { mods.move(move.offsets, to: move.destination) }
-                    let after = try Edits.Snapshot(home: home)
-                    DispatchQueue.main.async {
-                        self.edits.record(ManagerText.reorder, before: before, after: after)
-                        self.modsState.editing = false
-                    }
-                } catch {
-                    DispatchQueue.main.async { self.state = .failed(DeviceText.reason(error)) }
-                }
+            changeMods(ManagerText.cannotReorder, action: ManagerText.reorder) { mods, _ in
+                try mods.setOrder(reordered)
             }
         }
     }

@@ -205,6 +205,8 @@ public final class ModModel: ObservableObject {
 }
 
 extension ModModel {
+    public func setOrder(_ ids: [String]) throws { try library.setOrder(ids) }
+
     public func setEnabled(_ ids: [String], enabled: Bool) throws {
         for id in ids { try library.setEnabled(id, enabled: enabled) }
     }
