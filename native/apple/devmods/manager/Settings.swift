@@ -3,10 +3,11 @@ import SwiftUI
 struct GeneralSettings: View {
     @ObservedObject var model: Manager
     @State private var choosing = false
+    @State private var keys = false
 
     var body: some View {
-        TabView {
-            Tab(ManagerText.general, systemImage: "gearshape") {
+        TabView(selection: $keys) {
+            Tab(ManagerText.general, systemImage: "gearshape", value: false) {
                 if case .ready = model.state {
                     Form {
                         Toggle(ManagerText.fullscreen, isOn: $model.preferences.fullscreen)
@@ -27,10 +28,13 @@ struct GeneralSettings: View {
                         case .failure(let error): model.state = .failed(error.localizedDescription)
                         }
                     }
-                    .onChange(of: model.preferences) { model.save() }
                 }
             }
+            Tab(ManagerText.keys, systemImage: "keyboard", value: true) {
+                if case .ready = model.state { KeysView(model: model) }
+            }
         }
-        .frame(width: 520, height: 280)
+        .onChange(of: model.preferences) { model.save() }
+        .frame(width: 520, height: keys ? 480 : 280)
     }
 }

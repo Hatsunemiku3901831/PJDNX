@@ -3,6 +3,7 @@
 import csv
 import hashlib
 import io
+import json
 from pathlib import Path
 import re
 import subprocess
@@ -81,3 +82,42 @@ def mac_keymap():
     return (f'static key_map g_keys = {{ .fn = {{\n{rows}\n}} }};\n'
             f'static NSDictionary *pjd_codes(void) {{ return @{{\n{keys} }}; }}\n'
             f'static NSArray *pjd_functions(void) {{ return @[{funcs}]; }}\n')
+
+
+def manager_keys():
+    defaults = {}
+    for key, fn in parse(TABLE.read_bytes(), MAC_CODES).items():
+        defaults.setdefault(FUNCTIONS[fn], []).append(key)
+    display = {
+        "Circle": "○", "Cross": "×", "Triangle": "△", "Square": "□", "Plus": "＋", "Minus": "−",
+        "Spacebar": "空格", "ReturnOrEnter": "Enter", "Escape": "Esc", "DeleteOrBackspace": "退格",
+        "GraveAccentAndTilde": "`", "Hyphen": "-", "EqualSign": "=", "OpenBracket": "[", "CloseBracket": "]",
+        "Backslash": "\\", "Semicolon": ";", "Quote": "'", "Comma": ",", "Period": ".", "Slash": "/",
+    }
+    for n, name in enumerate("Zero One Two Three Four Five Six Seven Eight Nine".split()):
+        display[name] = str(n)
+    for direction, arrow, title in zip(("Left", "Up", "Right", "Down"), "←↑→↓", "左上右下"):
+        display[direction] = "十字键 " + arrow
+        display[direction + "Arrow"] = arrow
+        display["LStick" + direction] = "左摇杆向" + title
+        display["RStick" + direction] = "右摇杆向" + title
+    for name, side in (("Left", "左"), ("Right", "右")):
+        for mod in ("Shift", "Control", "Alt"):
+            display[name + mod] = side + " " + ("Option" if mod == "Alt" else mod)
+    labels = "".join(f'        "{name}": {json.dumps(display.get(name, name.removeprefix("Key")), ensure_ascii=False)},\n'
+                     for name in [*FUNCTIONS, *MAC_CODES])
+    order = [*defaults, *(fn for fn in FUNCTIONS if fn not in defaults)]
+    functions = "".join(f'        "{fn}",\n' for fn in order)
+    codes = "".join(f'        {code}: "{key}",\n' for key, code in MAC_CODES.items())
+    bindings = "".join(f'        "{fn}": {json.dumps(keys)},\n' for fn, keys in defaults.items())
+    return ('// From keyboard.tsv. Run .venv/bin/python -B -m pjdios.ios_keys > native/apple/devmods/manager/Keys.swift\n'
+            'enum Keys {\n'
+            f'    static let functions = [\n{functions}    ]\n'
+            f'    static let labels = [\n{labels}    ]\n'
+            f'    static let codes: [UInt16: String] = [\n{codes}    ]\n'
+            f'    static let defaults = [\n{bindings}    ]\n'
+            '}\n')
+
+
+if __name__ == "__main__":
+    print(manager_keys(), end="")

@@ -35,6 +35,10 @@ class KeyboardTest(unittest.TestCase):
             with self.subTest(data=data), self.assertRaisesRegex(ValueError, rf"keyboard\.tsv:{line}: .*{error}"):
                 ios_keys.parse(data, KNOWN)
 
+    def test_manager_keys(self):
+        source = ROOT / "native/apple/devmods/manager/Keys.swift"
+        self.assertEqual(source.read_bytes(), ios_keys.manager_keys().encode())
+
     def test_keyboard_wiring(self):
         source = (NX / "dm/ios/Sources/DmGamepad.m").read_text()
         for marker in ('PJDKeyboard.h', 'kbd_reset(void)', 'kbd_key(keyCode, pressed)', 'kbd_connected(self)',
