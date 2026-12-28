@@ -2,8 +2,7 @@
 // Without DM_WINDOW: run the guest on the current thread with the default application task role (front_role.h).
 // The window is fullscreen-capable (the green button and ⌃⌘F); DM_FULLSCREEN=1 starts it that way. ⌘Q quits, and so does a controller's Home button held for 2 s and
 // confirmed with A (home_quit.h); the left mouse button is the touchscreen.
-// Key map (Nintendo layout): WASD left stick, arrow keys D-pad (with Shift held: the right stick, for the camera), J=A K=B U=X I=Y, Q=L E=R, Z=ZL C=ZR, F=press left stick G=press right stick, Return=+ Tab=−, [ ]=SL SR, Space=shake the controller;
-// DM_KEYMAP moves a function to another key (the right stick too), DM_PAD_MAP changes what a controller's buttons send (input_map.h).
+// Keyboard bindings and stick rules are shared with the iOS host. DM_PAD_MAP remaps controllers (input_map.h).
 // Controllers: face buttons as on the iPhone, by position (right A, bottom B, top X, left Y) or on a Nintendo pad by its labels (pad_apple.h), shoulders L R, triggers ZL ZR, Menu + Options −, both sticks and their presses.
 // Each controller is a player of its own (local co-op): the first one connected is player 1, together with the keyboard, the next player 2, and so on up to 8 (pad_slots.h);
 // DM_PAD_MERGE=1 merges every controller into player 1 instead, DM_KBD_PLAYER=own makes the keyboard player 1 on its own, with the controllers from player 2 on,
@@ -54,8 +53,7 @@ static void merge_rumble_to(void (*sink)(const dm_haptic_state *));
 #include <unistd.h>
 
 static CAMetalLayer *g_layer;
-static key_map g_keys;         // keyboard bindings (DM_KEYMAP, input_map.h)
-static key_state g_key_state;  // per-physical-key held state (input_map.h)
+#include "PJDMacKeys.m"
 static front_mac_input g_in = {.key = 1, .kbd_on = 1, .pad_on = 1};   // main thread: keyboard/mouse vs. controller routing across focus, minimize and modals (front_mac_input.h)
 static int g_focus_keep;   // keep Horizon FocusState InFocus when the window resigns key
 
@@ -440,9 +438,8 @@ static int g_merge, g_kbd_own, g_kbd_sep, g_kbd_slot = -1;
 static const char g_kbd_owner;
 static int kbd_slot_join(const void *owner, const char *name);
 static void push(void) {
-    int32_t lx, ly, rx, ry;
-    key_state_sticks(g_key_state.held, &lx, &ly, &rx, &ry);
-    uint64_t btn = key_state_buttons(g_key_state.held);
+    int32_t lx = kbd_axis(0, 0), ly = kbd_axis(0, 1), rx = kbd_axis(1, 0), ry = kbd_axis(1, 1);
+    uint64_t btn = key_state_buttons(kbd.held);
     if (g_kbd_sep) {
         if (g_kbd_slot >= 0) dm_pad_set_player(g_kbd_slot, btn, lx, ly, rx, ry);
     } else {
@@ -470,8 +467,8 @@ static void on_key(NSEvent *e, int down) {
         }
         return;
     }
-    if (!key_state_event(&g_key_state, &g_keys, c, down, (e.modifierFlags & NSEventModifierFlagShift) != 0)) return;
-    if (g_kbd_sep && g_kbd_slot < 0 && (!kbd_hid_should_join(down, g_key_state.held) || (g_kbd_slot = kbd_slot_join(&g_kbd_owner, "keyboard")) < 0)) return;
+    if (!pjd_key(c, down)) return;
+    if (g_kbd_sep && g_kbd_slot < 0 && (!kbd_hid_should_join(down, kbd.held) || (g_kbd_slot = kbd_slot_join(&g_kbd_owner, "keyboard")) < 0)) return;
     if (down) cursor_hide_for_input();
     push();
 }
@@ -721,7 +718,7 @@ static void pads_reread(void) {
 }
 static void hq_close(void);
 static void kbd_release(void) {
-    key_state_clear(&g_key_state); push();
+    kbd_clear_locked(); push();
     kbd_hid_release();
     if (g_mouse_down) { g_mouse_down = 0; dm_touch_set(NULL, 0); }
 }
@@ -1100,7 +1097,7 @@ int front_ctrl_support(int min, int max) {
     if (!g_layer) return -1;
     dispatch_semaphore_t done = dispatch_semaphore_create(0);
     dispatch_async(dispatch_get_main_queue(), ^{
-        key_state_clear(&g_key_state); push();   // nothing the game held stays pressed while the prompt has the input
+        kbd_clear_locked(); push();   // nothing the game held stays pressed while the prompt has the input
         kbd_hid_release();
         if (g_mouse_down) { g_mouse_down = 0; dm_touch_set(NULL, 0); }
         pads_release();
@@ -1131,7 +1128,7 @@ static void kbd_prompt_key(int confirm, int cancel) { if (cancel) g_cp_cancel = 
 static void kbd_publish(int p, uint64_t btn, int32_t lx, int32_t ly, int32_t rx, int32_t ry) { dm_pad_set_player(p, btn, lx, ly, rx, ry); }
 static void pads_reassign(void) {
     if (g_merge) return;
-    key_state_clear(&g_key_state); push();
+    kbd_clear_locked(); push();
     kbd_hid_release_keys(0);   // keep live Command/Shift state so ⌘⇧P (or a follow-up shortcut) cannot leak or rejoin
     g_kbd_slot = -1;
     for (int p = 0; p < DM_PLAYERS; p++) {
@@ -1166,9 +1163,8 @@ static void pads_reassign(void) {
     LOG("front end: player slots cleared; press a button on each controller to reassign");
 }
 static void pads_start(void) {
-    key_map_default(&g_keys); key_state_clear(&g_key_state); pad_map_default(&g_padmap);
-    const char *km = getenv("DM_KEYMAP"), *pm = getenv("DM_PAD_MAP");
-    if (km && *km) { int bad = key_map_parse(&g_keys, km); LOG("front end: keyboard map from DM_KEYMAP (%s)%s", km, bad ? ", malformed entries left out" : ""); }
+    pad_map_default(&g_padmap);
+    const char *pm = getenv("DM_PAD_MAP");
     if (pm && *pm) { int bad = pad_map_parse(&g_padmap, pm); LOG("front end: controller buttons from DM_PAD_MAP (%s)%s", pm, bad ? ", malformed entries left out" : ""); }
     const char *e = getenv("DM_PAD_MERGE"); g_merge = e && atoi(e);
     e = getenv("DM_KBD_PLAYER");
@@ -2600,7 +2596,7 @@ void front_run(void (*guest)(void)) {
         pads_start();
         [NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskKeyDown | NSEventMaskKeyUp | NSEventMaskFlagsChanged handler:^NSEvent *(NSEvent *e) {
             if (e.window != win) return e;   // Only swallow keys for the game window; other windows such as the software keyboard input box receive typing as usual
-            if (e.type == NSEventTypeFlagsChanged) {   // Shift, Control and Option come only as flagsChanged: as keys of DM_KEYMAP (input_map.h), not pressed with ⌘ held (⌘⇧K)
+            if (e.type == NSEventTypeFlagsChanged) {   // Shift, Control and Option come only as flagsChanged: not pressed with ⌘ held (⌘⇧K)
                 int down = key_modifier_down(e.keyCode, e.modifierFlags);
                 if (key_code_modifier(e.keyCode) && key_code_bindable(e.keyCode) && !(down && (e.modifierFlags & NSEventModifierFlagCommand))) on_key(e, down);
                 return e;   // the window and the menus still see the modifiers

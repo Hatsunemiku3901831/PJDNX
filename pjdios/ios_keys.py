@@ -1,4 +1,4 @@
-"""Compile the ensemble keyboard profile into the private iOS host."""
+"""Compile the ensemble keyboard profile into the Apple hosts."""
 
 import csv
 import hashlib
@@ -52,3 +52,32 @@ def parse(data, known):
         raise ValueError(f"{TABLE}:{rows.reader.line_num}: {error}") from error
     require(bindings, f"{TABLE}:1: no bindings")
     return bindings
+
+
+# GCKeyCode suffixes in NSEvent virtual key order. Gaps are not bindable in the profile.
+MAC_CODES = {
+    name: code
+    for start, names in (
+        (0, "KeyA KeyS KeyD KeyF KeyH KeyG KeyZ KeyX KeyC KeyV"),
+        (11, "KeyB KeyQ KeyW KeyE KeyR KeyY KeyT One Two Three Four Six Five EqualSign Nine Seven Hyphen Eight Zero"),
+        (30, "CloseBracket KeyO KeyU OpenBracket KeyI KeyP ReturnOrEnter KeyL KeyJ Quote KeyK Semicolon"),
+        (42, "Backslash Comma Slash KeyN KeyM Period Tab Spacebar GraveAccentAndTilde DeleteOrBackspace"),
+        (53, "Escape"), (56, "LeftShift"), (58, "LeftAlt LeftControl RightShift RightAlt RightControl"),
+        (96, "F5 F6 F7 F3 F8 F9"), (103, "F11"), (109, "F10"), (111, "F12"), (118, "F4"),
+        (120, "F2"), (122, "F1 LeftArrow RightArrow DownArrow UpArrow"),
+    )
+    for code, name in enumerate(names.split(), start)
+}
+
+
+def mac_keymap():
+    bindings = parse(TABLE.read_bytes(), MAC_CODES)
+    defaults = [-1] * 128
+    for key, fn in bindings.items():
+        defaults[MAC_CODES[key]] = fn
+    rows = ",\n".join("    " + ", ".join(map(str, defaults[i:i + 16])) for i in range(0, 128, 16))
+    keys = ",\n".join(f'    @"{key}": @{code}' for key, code in MAC_CODES.items())
+    funcs = ", ".join(f'@"{fn}"' for fn in FUNCTIONS)
+    return (f'static key_map g_keys = {{ .fn = {{\n{rows}\n}} }};\n'
+            f'static NSDictionary *pjd_codes(void) {{ return @{{\n{keys} }}; }}\n'
+            f'static NSArray *pjd_functions(void) {{ return @[{funcs}]; }}\n')

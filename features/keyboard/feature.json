@@ -15,6 +15,7 @@
   "conflicts": [],
   "params": {},
   "sources": {
+    "native/PJDKeyRules.h": "dm/host/PJDKeyRules.h",
     "native/PJDKeyboard.h": "dm/ios/Sources/PJDKeyboard.h"
   },
   "gates": [],

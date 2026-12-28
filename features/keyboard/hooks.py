@@ -1,6 +1,8 @@
 def host_sources(mod, ctx):
     from pjdios import ios_keys
-    return {"dm/ios/Sources/PJDKeyMap.h": ios_keys.keymap()} if ctx["ios"] else {}
+    if ctx["ios"]:
+        return {"dm/ios/Sources/PJDKeyMap.h": ios_keys.keymap()}
+    return {"dm/host/PJDMacKeyMap.h": ios_keys.mac_keymap()}
 
 
 def check(app, ctx):

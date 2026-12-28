@@ -67,8 +67,14 @@ class KeyboardTest(unittest.TestCase):
             )))
             with patch.object(ios_keys, "TABLE", table):
                 (work / "PJDKeyMap.h").write_text(ios_keys.keymap())
+                (work / "PJDMacKeyMap.h").write_text(ios_keys.mac_keymap())
             exe = work / "keyboard"
             subprocess.run(["xcrun", "--sdk", "macosx", "clang", "-Werror", "-I", work, "-I", NX / "dm/host",
                             "-I", ROOT / "features/keyboard/native", "-framework", "Foundation", "-framework", "GameController",
                             ROOT / "tests/keyboard/main.m", "-o", exe], check=True)
+            subprocess.run([exe], check=True)
+            subprocess.run(["xcrun", "--sdk", "macosx", "clang", "-Werror", "-fobjc-arc", "-I", work,
+                            "-I", NX / "dm/host", "-I", ROOT / "features/keyboard/native",
+                            "-I", ROOT / "native/apple/devmods/mac", "-framework", "Foundation",
+                            ROOT / "tests/keyboard/mac.m", "-o", exe], check=True)
             subprocess.run([exe], check=True)

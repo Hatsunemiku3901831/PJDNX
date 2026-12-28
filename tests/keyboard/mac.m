@@ -1,0 +1,35 @@
+#import "PJDMacKeys.m"
+#include <assert.h>
+
+static void expect(uint64_t buttons, int left, int right) {
+    assert(key_state_buttons(kbd.held) == buttons);
+    assert(kbd_axis(0, 0) == left * DM_STICK_MAX && kbd_axis(1, 0) == right * DM_STICK_MAX);
+    assert(!kbd_axis(0, 1) && !kbd_axis(1, 1));
+}
+
+int main(void) {
+    @autoreleasepool {
+        assert(!pjd_configure_keys(nil));
+        pjd_key(41, true); pjd_key(36, true); pjd_key(41, false);
+        expect(DM_BTN_A, 0, 0);
+        pjd_key(36, false); expect(0, 0, 0);
+        pjd_key(56, true); pjd_key(123, true);
+        expect(DM_BTN_L | DM_BTN_LEFT, 0, 0);
+        kbd_clear_locked(); expect(0, 0, 0);
+        pjd_key(12, true); expect(0, -1, 0);
+        pjd_key(15, true); pjd_key(14, true); pjd_key(12, false);
+        expect(0, -1, 1);
+        pjd_key(15, false); expect(0, 0, 1);
+        pjd_key(13, true); pjd_key(12, true);
+        kbd_clear_locked(); expect(0, 0, 0);
+        assert(!pjd_configure_keys(@{@"Circle": @[@"KeyZ", @"F12"]}));
+        assert(!pjd_key(36, true) && !pjd_key(12, true));
+        pjd_key(6, true); pjd_key(111, true); pjd_key(6, false);
+        expect(DM_BTN_A, 0, 0);
+        pjd_key(111, false); expect(0, 0, 0);
+        assert([pjd_configure_keys(@{@"Circle": @[@"KeyFoo"]}) isEqual:@"键位设置里有不认识的键：KeyFoo"]);
+        assert([pjd_configure_keys(@{@"Foo": @[]}) isEqual:@"键位设置里有不认识的功能：Foo"]);
+        assert([pjd_configure_keys(@[]) isEqual:@"键位设置格式不对。"]);
+        assert([pjd_configure_keys(@{@"Circle": @"KeyZ"}) isEqual:@"键位设置格式不对。"]);
+    }
+}

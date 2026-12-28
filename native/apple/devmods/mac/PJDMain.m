@@ -1,6 +1,7 @@
 #import <Cocoa/Cocoa.h>
 #include <unistd.h>
 #include "PJDMac.h"
+#include "PJDMacKeys.h"
 #include "PJDMacEnvironment.h"
 #include "PJDSession.h"
 
@@ -124,6 +125,11 @@ static BOOL configure(NSString *place, NSString *documents, NSString *code, NSDi
             alert(path, error.localizedDescription, @"好", nil);
             return NO;
         }
+    }
+    NSString *keyError = pjd_configure_keys(settings[@"keys"]);
+    if (keyError) {
+        alert(path, keyError, @"好", nil);
+        return NO;
     }
     for (NSString *k in NSProcessInfo.processInfo.environment) {
         if ([k hasPrefix:@"DM_AOC_OVERLAY_"] || [k hasPrefix:@"DM_CHEATS"] ||
