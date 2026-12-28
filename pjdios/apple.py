@@ -25,7 +25,8 @@ def devmods_project(text, *, package):
     targets = "targets:\n  DmIOS:"
     text = once(text, targets, f"packages:\n  PJDModKit:\n    path: {package}\n" + targets)
     sqlite = "      - sdk: libsqlite3.tbd"
-    text = once(text, sqlite, sqlite + "\n      - package: PJDModKit")
+    text = once(text, sqlite, sqlite + "\n      - package: PJDModKit"
+                "\n      - package: PJDModKit\n        product: PJDManage")
     properties = "      properties:"
     text = once(text, properties, properties +
                 '\n        BGTaskSchedulerPermittedIdentifiers: ["$(PRODUCT_BUNDLE_IDENTIFIER).modimport"]')

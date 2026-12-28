@@ -1,3 +1,4 @@
+import PJDManage
 import PJDModKit
 import SwiftUI
 
@@ -18,7 +19,6 @@ struct PJDGameView: View {
     @State private var entered = false
     private typealias Deletion = (title: String, hint: String, button: String, action: () -> Void)
     @State private var deleting: Deletion?
-    private var busy: Bool { game.doing != nil || game.receiving || game.scanning }
 
     var body: some View {
         List {
@@ -70,11 +70,11 @@ struct PJDGameView: View {
                 }
             }
         }
-        .disabled(busy)
+        .disabled(game.busy)
         .navigationTitle(GameText.title)
-        .navigationBarBackButtonHidden(busy || game.deleted)
+        .navigationBarBackButtonHidden(game.busy || game.deleted)
         .toolbar {
-            if pjdBoot.state == .ready && !busy && !game.deleted {
+            if pjdBoot.state == .ready && !game.busy && !game.deleted {
                 Button(GameText.done) { controller!.rootView.mods!.close() }
             }
         }
@@ -104,12 +104,11 @@ struct PJDGameView: View {
         .onAppear {
             if !entered {
                 entered = true
-                if pjdBoot.state == .prepare { game.prepare() }
-                else if !game.scanning { game.look() }
+                game.enter(pjdBoot.state)
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: UIScene.didActivateNotification)) { _ in
-            if !game.deleted && !busy && PJDLongTask.current == nil {
+            if !game.deleted && !game.busy && PJDLongTask.current == nil {
                 deleting = nil
                 game.look(keepFailures: true)
             }
@@ -117,40 +116,34 @@ struct PJDGameView: View {
     }
 
     @ViewBuilder private var status: some View {
-        if game.doing == GameText.preparingTitle {
+        switch game.status {
+        case .preparing:
             line(GameText.preparing, GameText.preparingHint)
-        } else if game.deleted {
+        case .deleted:
             line(GameText.deleted, GameText.deletedHint)
-        } else if game.completed {
+        case .ready:
             line(GameText.ready, game.message ?? GameText.completed(game.content, missing: game.missing.count))
-        } else if let error = game.prepareError {
+        case .failed(let error):
             line(GameText.prepareFailed, reason(error))
-        } else if game.installed.contains(where: game.bad) {
+        case .damaged:
             line(GameText.hasDamage, game.message ?? GameText.damageHint)
-        } else if !game.base {
+        case .empty:
             line(GameText.empty, game.message ?? GameText.emptyHint(version: game.version, package: game.package))
-        } else {
+        case .installed:
             line(game.content, game.message ?? GameText.used(game.used))
         }
     }
 
     private var found: some View {
         let scan = game.scan
-        let rows = scan.rows.filter { $0.state == .found }
-        let dlc = rows.filter { $0.name != "romfs" }
-        let songs = dlc.filter { !game.record($0.name)!.songs.isEmpty }
-        let wrong = scan.rows.filter { row in
-            row.state == .wrong && !game.installed.contains { $0.name == row.name && $0.note == row.note }
-        }
         return Section(GameText.found) {
-            if let base = rows.first(where: { $0.name == "romfs" }) {
+            if let base = game.foundBase {
                 line(game.title(base.name), GameText.source(bytes: base.bytes, file: base.source))
             }
-            ForEach(game.sorted(songs), id: \.name) { row in
+            ForEach(game.foundSongs, id: \.name) { row in
                 let checked = game.checked.contains(row.name)
                 Button {
-                    if checked { game.checked.remove(row.name) }
-                    else { game.checked.insert(row.name) }
+                    game.toggle(row.name)
                 } label: {
                     HStack {
                         Image(systemName: checked ? "checkmark.circle.fill" : "circle").accessibilityHidden(true)
@@ -160,8 +153,8 @@ struct PJDGameView: View {
                 }
                 .accessibilityAddTraits(checked ? .isSelected : [])
             }
-            if dlc.count > songs.count { line(GameText.unlocks(dlc.count - songs.count), GameText.unlocksHint) }
-            ForEach(wrong, id: \.name) { row in
+            if game.unlocks > 0 { line(GameText.unlocks(game.unlocks), GameText.unlocksHint) }
+            ForEach(game.wrong, id: \.name) { row in
                 line(game.title(row.name), reason(row.note!)).foregroundStyle(.red)
             }
             if !scan.refused.isEmpty {
@@ -182,23 +175,23 @@ struct PJDGameView: View {
                 Toggle(isOn: $game.consume) { line(GameText.consume, GameText.consumeHint) }
             }
             Button(GameText.start) { game.run() }
-                .disabled(game.checked.isEmpty || !GameText.fits(need: game.need, available: game.available))
+                .disabled(!game.canStart(available: game.available))
             Button(GameText.discardSelection) { game.discard() }
         }
     }
 
     private var installed: some View {
-        let rows = game.installed, missing = game.missing
+        let missing = game.missing
         return Section {
-            if let base = rows.first(where: { $0.name == "romfs" }) { item(base) }
-            ForEach(game.sorted(rows.filter { $0.name != "romfs" }), id: \.name) { row in
+            if let base = game.installedBase { item(base) }
+            ForEach(game.installedDLC, id: \.name) { row in
                 item(row).swipeActions(allowsFullSwipe: false) {
                     Button(GameText.delete, role: .destructive) {
                         let songs = game.record(row.name)?.songs.count ?? 0
                         deleting = (GameText.deleteDLC(game.title(row.name)),
                                     GameText.deleteDLCHint(songs: songs, bytes: row.bytes),
                                     GameText.delete, { game.remove(row.name) })
-                    }
+                    }.disabled(!game.canRemoveDLC)
                 }
             }
             if !missing.isEmpty {

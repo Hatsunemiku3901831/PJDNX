@@ -9,7 +9,8 @@ CHANGES = {
     "targets:\n  DmIOS:":
         f"packages:\n  PJDModKit:\n    path: {PACKAGE}\ntargets:\n  DmIOS:",
     "      - sdk: libsqlite3.tbd":
-        "      - sdk: libsqlite3.tbd\n      - package: PJDModKit",
+        "      - sdk: libsqlite3.tbd\n      - package: PJDModKit"
+        "\n      - package: PJDModKit\n        product: PJDManage",
     "      properties:":
         '      properties:\n        BGTaskSchedulerPermittedIdentifiers: ["$(PRODUCT_BUNDLE_IDENTIFIER).modimport"]',
     "        LSSupportsOpeningDocumentsInPlace: true":

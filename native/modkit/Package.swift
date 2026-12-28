@@ -6,6 +6,7 @@ let package = Package(
     platforms: [.macOS(.v14), .iOS(.v17)],
     products: [
         .library(name: "PJDModKit", targets: ["PJDModKit"]),
+        .library(name: "PJDManage", targets: ["PJDManage"]),
         .executable(name: "pjdmod", targets: ["pjdmod"]),
     ],
     targets: [
@@ -20,7 +21,9 @@ let package = Package(
                 cSettings: [.define("HAVE_CONFIG_H")], linkerSettings: [.linkedLibrary("z"), .linkedLibrary("bz2"),
                                                                       .linkedLibrary("iconv")]),
         .target(name: "PJDModKit", dependencies: ["TOMLDecoder", "CVorbis", "CArchive"], linkerSettings: [.linkedLibrary("z")]),
+        .target(name: "PJDManage", dependencies: ["PJDModKit"]),
         .executableTarget(name: "pjdmod", dependencies: ["PJDModKit"]),
+        .testTarget(name: "PJDManageTests", dependencies: ["PJDManage", "PJDModKit"]),
         .testTarget(name: "PJDModKitTests", dependencies: ["PJDModKit"]),
     ],
     swiftLanguageModes: [.v5]
