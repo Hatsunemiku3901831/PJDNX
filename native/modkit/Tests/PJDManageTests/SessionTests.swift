@@ -1,0 +1,164 @@
+import Foundation
+@testable import PJDManage
+@testable import PJDModKit
+import Testing
+
+final class SessionTests {
+    let place = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    let session: Session
+
+    init() throws { session = try #require(try Session(place: place)) }
+    deinit { try? FileManager.default.removeItem(at: place) }
+
+    @Test func singleManager() throws {
+        #expect(try Session(place: place) == nil)
+        #expect(!FileManager.default.fileExists(atPath: session.data.path))
+    }
+
+    @Test func unavailable() throws {
+        let folder = place.appendingPathComponent("移动盘")
+        try (folder.path + "\n").write(to: place.appendingPathComponent("location"), atomically: true, encoding: .utf8)
+        let host = Host(folder)
+        #expect(try session.start(host: host) == nil)
+        #expect(session.data.path == folder.path)
+        #expect(!FileManager.default.fileExists(atPath: folder.path))
+    }
+
+    @Test(arguments: [false, true])
+    func openingAndActions(playing: Bool) throws {
+        let host = StartupHost(session: session), fm = FileManager.default
+        let library = place.appendingPathComponent("library.lock")
+        let save = session.data.appendingPathComponent("Documents/save.lock")
+        let layers = host.home.mods.appendingPathComponent("Layers")
+        let tmp = host.home.mods.appendingPathComponent("tmp/stale")
+        for directory in [save.deletingLastPathComponent(), tmp, layers.appendingPathComponent("3"),
+                          layers.appendingPathComponent("4")] {
+            try fm.createDirectory(at: directory, withIntermediateDirectories: true)
+        }
+        try #"{"package":"v589824","data":"\#(session.data.path)","mounted":["3"]}"#
+            .write(to: place.appendingPathComponent("running.json"), atomically: true, encoding: .utf8)
+        let game = try playing ? SessionLock(save) : nil
+        defer { withExtendedLifetime(game) {} }
+        #expect(try session.start(host: host) != nil)
+        #expect(!fm.fileExists(atPath: tmp.path))
+        #expect(!fm.fileExists(atPath: layers.appendingPathComponent("4").path))
+        #expect(fm.fileExists(atPath: layers.appendingPathComponent("3").path) == playing)
+        #expect(try SessionLock(library) != nil)
+        #expect(session.canRemoveDLC == !playing)
+        #expect(session.mounted == (playing ? ["3"] : []))
+        var changed = false
+        let allowed = try session.changeData { () throws -> Void in
+            #expect(try SessionLock(library) == nil)
+            #expect(try SessionLock(save) != nil)
+            changed = true
+        }
+        #expect(allowed == !playing && changed == !playing)
+    }
+
+    @MainActor @Test func tasks() async throws {
+        let host = StartupHost(session: session)
+        let opened = try #require(try session.start(host: host))
+        let game = try gameModel(host)
+        let source = place.appendingPathComponent("game.xci")
+        try FileManager.default.copyItem(at: fixtures.appendingPathComponent("plain.pkg"), to: source)
+        game.take(try DeviceIntake([source]), scoped: [])
+        await host.drain()
+        let library = place.appendingPathComponent("library.lock")
+        var peer = try SessionLock(library)
+        #expect(peer != nil)
+        game.run()
+        await host.drain()
+        try await Task.sleep(for: .milliseconds(250))
+        #expect(game.installed.count == 5)
+        #expect(game.phase == GameText.finishing)
+        peer = nil
+        await host.drain()
+        await host.drain()
+        #expect(game.prepareError != nil && !game.busy)
+        peer = try SessionLock(library)
+        #expect(peer != nil)
+        game.verify()
+        await host.drain()
+        await host.drain()
+        #expect(game.message == "5 份都是好的。")
+        let resource = place.appendingPathComponent("alpha")
+        try Data("id = \"alpha\"\n".utf8).writeFile(resource.appendingPathComponent("config.toml"))
+        try Data([1]).writeFile(resource.appendingPathComponent("rom/light_param/a.txt"))
+        try opened.intake.inbox.receive(resource)
+        let mods = try model(opened.intake)
+        mods.importAll()
+        await host.drain()
+        #expect(mods.page.resources.map(\.id) == ["mods-alpha-8ed3f6ad"])
+        mods.apply()
+        try await Task.sleep(for: .milliseconds(250))
+        #expect(mods.applying && !mods.applied)
+        peer = nil
+        await host.drain()
+        #expect(mods.applied && !mods.applying)
+        #expect(try SessionLock(library) != nil)
+    }
+
+    private var home: DeviceHome { DeviceHome(session.data) }
+    private let fixtures = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        .appendingPathComponent("Fixtures/game")
+
+    private func gameModel(_ host: StartupHost) throws -> GameModel {
+        let rows = try JSON.read(fixtures.appendingPathComponent("expected.json").path)["records"].items
+        let records = try rows.map { row in
+            try GameRecord(name: row["name"].text, title: row["title"].text, bytes: row["bytes"].integer,
+                           label: "", songs: [], version: row["version"].integer,
+                           sha256: row["sha256"].text, index: row["index"].text)
+        }
+        return GameModel(host: host, importer: GameImport(home, records, others: []), received: 0)
+    }
+
+    private func model(_ intake: Intake) throws -> ModModel {
+        let files = home.base.appendingPathComponent("files")
+        let assets: JSON = [
+            "modules": .array([]), "customs": .array([]), "roles": [:], "sets": [:], "textures": .array([]),
+            "categories": .array([]), "files": .strings(["light_param/a.txt"]), "chinese": .array([]), "archives": [:],
+        ]
+        try assets.save(files.appendingPathComponent("assets.json").path)
+        let sprites = try SpriteDB([SpriteGroup(0, "A", "a.bin", 0)], []).serialized()
+        try sprites.writeFile(files.appendingPathComponent("rom/" + spriteSource))
+        let mod = home.base.appendingPathComponent("MOD")
+        let manifest = try overlay(mod, sprites: sprites)
+        try DeviceBase.write(home.base, files: [], occupied: [], ledger: [], mounts: ["romfs"],
+                             manifest: manifest, costumes: [:])
+        let base = try DeviceBase(home.base)
+        let product = try Product(rom: base.inputs.rom,
+                                  doc: JSON.read(mod.appendingPathComponent("manifest.json").path),
+                                  rules: [:], songs: [])
+        let font = try ChineseFont(Data.words([0x33484d46, 0, 0, 16]))
+        let catalog = DeviceCatalog(inputs: base.inputs, mod: mod, manifest: manifest, product: product,
+                                    romfs: [], font: font, sprites: .jp)
+        return ModModel(intake: intake, library: DeviceLibrary(root: home.mods, base: base, catalog: catalog))
+    }
+
+}
+
+private struct StartupHost: ManageHost {
+    let session: Session
+    var home: DeviceHome { DeviceHome(session.data) }
+    var mounted: [String] { session.mounted }
+    var canRemoveDLC: Bool { session.canRemoveDLC }
+    let app = "测试", version = "1.0.9"
+    let modQueue = DispatchQueue(label: "test.library")
+    var gameQueue: DispatchQueue { modQueue }
+    let receiveQueue = DispatchQueue(label: "test.receive")
+    func pick(folder: Bool, game: GameModel) {}
+    func task(title: String, background: Bool) -> ManageTask {
+        session.task(Job(), background: background, queue: modQueue) { Issue.record($0) }
+    }
+    func logMemory(_ event: String) {
+        if event == "modapply" {
+            #expect((try? SessionLock(session.place.appendingPathComponent("library.lock"))) == nil)
+        }
+    }
+    func quit() {}
+    func drain() async {
+        await withCheckedContinuation { continuation in
+            modQueue.async { DispatchQueue.main.async { continuation.resume() } }
+        }
+    }
+}

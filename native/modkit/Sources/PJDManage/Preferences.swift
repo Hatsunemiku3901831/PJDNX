@@ -1,0 +1,47 @@
+import Foundation
+import PJDModKit
+
+public struct Preferences: Equatable {
+    private struct Values: Codable {
+        var fullscreen: Bool?
+        var screenshots: String?
+        var display120: Bool?
+        var keys: [String: [String]]?
+    }
+
+    public var fullscreen = false
+    public var screenshots: String
+    public var display120 = false
+    public var keys: [String: [String]]?
+    private let original: String
+
+    public init(app: String) {
+        original = NSHomeDirectory() + "/Pictures/" + app
+        screenshots = original
+    }
+
+    public init(app: String, place: URL) throws {
+        self.init(app: app)
+        let file = place.appendingPathComponent("settings.json")
+        guard FileManager.default.fileExists(atPath: file.path) else { return }
+        let values = try readJSON(Values.self, file)
+        fullscreen = values.fullscreen ?? false
+        screenshots = values.screenshots ?? original
+        display120 = values.display120 ?? false
+        keys = values.keys
+    }
+
+    public func save(to place: URL) throws {
+        let values = Values(fullscreen: fullscreen ? true : nil,
+                            screenshots: screenshots == original ? nil : screenshots,
+                            display120: display120 ? true : nil, keys: keys)
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+        try encoder.encode(values).write(to: place.appendingPathComponent("settings.json"), options: .atomic)
+    }
+}
+
+func readJSON<T: Decodable>(_ type: T.Type, _ file: URL) throws -> T {
+    do { return try JSONDecoder().decode(type, from: Data(contentsOf: file)) }
+    catch { throw ModKitError(file.path + "\n" + error.localizedDescription) }
+}

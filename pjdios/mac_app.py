@@ -14,6 +14,8 @@ from .common import (BUNDLE_PREFIX, GAME, LANGUAGE, LOCK, MODULES, PACKAGE, ROOT
 
 BASE = WORK / "devmods/macapp"
 APP = BASE / "app" / (LOCK["app"] + ".app")
+MANAGER = ROOT / "native/apple/devmods/manager"
+MANAGER_APP = BASE / "manager" / (LOCK["app"] + " 管理器.app")
 HOST = "MacOS/DIVA"
 KIT = "Helpers/pjdmod"
 LIBRARY = f"b-{metal.CHAIN}.img"
@@ -75,14 +77,56 @@ def info():
         PJDKit=modkit.call("version")["kit"])
 
 
-def icon(target):
+def manager_info():
+    game = info()
+    common = {key: game[key] for key in (
+        "CFBundlePackageType", "CFBundleIconFile", "CFBundleShortVersionString", "CFBundleVersion",
+        "LSMinimumSystemVersion", "LSMultipleInstancesProhibited", "CFBundleDevelopmentRegion",
+        "CFBundleLocalizations", "PJDKit", "NSRemovableVolumesUsageDescription")}
+    types = ["public.zip-archive", "org.7-zip.7-zip-archive", "com.rarlab.rar-archive", "public.folder"]
+    return common | dict(
+        CFBundleDisplayName=game["CFBundleDisplayName"] + " 管理器", CFBundleExecutable="DIVAManager",
+        CFBundleIdentifier=game["CFBundleIdentifier"] + ".manager", PJDPackage=PACKAGE,
+        LSApplicationCategoryType="public.app-category.utilities",
+        NSDownloadsFolderUsageDescription="读取“下载”文件夹里的游戏内容和 MOD。",
+        NSDocumentsFolderUsageDescription="读取“文稿”文件夹里的游戏内容和 MOD。",
+        NSDesktopFolderUsageDescription="读取桌面上的游戏内容和 MOD。",
+        CFBundleDocumentTypes=[dict(CFBundleTypeName="MOD", CFBundleTypeRole="Viewer",
+                                    LSHandlerRank="Alternate", LSItemContentTypes=types)])
+
+
+def compile_manager():
+    with stage(MANAGER_APP.parent) as folder, TemporaryDirectory(dir=BASE) as work:
+        src = Path(work) / "manager"
+        shutil.copytree(MANAGER, src)
+        spec = src / "project.yml"
+        spec.write_text(spec.read_text().replace("../../../modkit", str(ROOT / "native/modkit")))
+        subprocess.run(["xcodegen", "generate", "--spec", spec], check=True)
+        derived = Path(work) / "derived"
+        subprocess.run(["xcodebuild", "-project", src / "DIVAManager.xcodeproj", "-scheme", "DIVAManager",
+                        "-configuration", "Release", "-destination", "generic/platform=macOS",
+                        "-derivedDataPath", derived, "ARCHS=arm64", "build"], check=True)
+        app = folder / MANAGER_APP.name
+        inside = app / "Contents"
+        (inside / "MacOS").mkdir(parents=True)
+        (inside / "Resources").mkdir()
+        binary = "MacOS/DIVAManager"
+        shutil.copy(derived / "Build/Products/Release/DIVAManager.app/Contents" / binary, inside / binary)
+        subprocess.run(["strip", "-Sx", inside / binary], check=True)
+        (inside / "Info.plist").write_bytes(plistlib.dumps(manager_info()))
+        (inside / "PkgInfo").write_bytes(b"APPL????")
+        icon(inside / "Resources/AppIcon.icns", MANAGER / "icon.png")
+        subprocess.run(["codesign", "--force", "--sign", "-", app], check=True)
+
+
+def icon(target, source=GAME / "icon.png"):
     with TemporaryDirectory(dir=BASE) as tmp:
         folder = Path(tmp) / "AppIcon.iconset"
         folder.mkdir()
         for size in (16, 32, 128, 256, 512):
             for scale, suffix in ((1, ""), (2, "@2x")):
                 path = folder / f"icon_{size}x{size}{suffix}.png"
-                subprocess.run(["sips", "-Z", str(size * scale), GAME / "icon.png", "--out", path],
+                subprocess.run(["sips", "-Z", str(size * scale), source, "--out", path],
                                stdout=subprocess.DEVNULL, check=True)
         subprocess.run(["iconutil", "-c", "icns", folder, "-o", target], check=True)
 

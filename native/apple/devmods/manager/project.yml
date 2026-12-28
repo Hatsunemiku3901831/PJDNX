@@ -1,0 +1,23 @@
+name: DIVAManager
+options:
+  deploymentTarget:
+    macOS: "26.6"
+packages:
+  PJDModKit:
+    path: ../../../modkit
+targets:
+  DIVAManager:
+    type: application
+    platform: macOS
+    sources:
+      - path: .
+        includes: ["*.swift"]
+    dependencies:
+      - package: PJDModKit
+      - package: PJDModKit
+        product: PJDManage
+    settings:
+      ARCHS: arm64
+      CODE_SIGNING_ALLOWED: NO
+      SWIFT_VERSION: "5.0"
+      GENERATE_INFOPLIST_FILE: YES

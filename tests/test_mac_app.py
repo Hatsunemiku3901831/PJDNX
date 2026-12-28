@@ -39,3 +39,18 @@ class MacAppTests(unittest.TestCase):
         (self.inside / "Resources/dm/shader_map.tsv").write_bytes(b"y")
         with self.assertRaisesRegex(ValueError, "shader_map.tsv 和来源不同"):
             mac_app.check_contents(self.app, False)
+
+    def test_manager_info(self):
+        with patch.object(mac_app.modkit, "call", return_value={"kit": "test"}):
+            game = mac_app.info()
+            manager = mac_app.manager_info()
+        self.assertEqual(manager["CFBundleIdentifier"], game["CFBundleIdentifier"] + ".manager")
+        self.assertEqual(manager["CFBundleDisplayName"], game["CFBundleDisplayName"] + " 管理器")
+        self.assertEqual(manager["CFBundleExecutable"], "DIVAManager")
+        self.assertEqual(manager["PJDPackage"], mac_app.PACKAGE)
+        self.assertEqual(manager["LSApplicationCategoryType"], "public.app-category.utilities")
+        for key in ("CFBundleShortVersionString", "CFBundleVersion", "LSMinimumSystemVersion", "PJDKit"):
+            self.assertEqual(manager[key], game[key])
+        self.assertNotIn("LSSupportsGameMode", manager)
+        self.assertNotIn("GCSupportedGameControllers", manager)
+        self.assertEqual(manager["CFBundleDocumentTypes"][0]["LSHandlerRank"], "Alternate")

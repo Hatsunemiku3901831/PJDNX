@@ -18,6 +18,7 @@ def main():
     args = parser.parse_args()
     if args.action == "compile":
         mac_app.compile_app()
+        mac_app.compile_manager()
     elif args.action == "check":
         mac_app.check()
     elif args.action == "sign":
