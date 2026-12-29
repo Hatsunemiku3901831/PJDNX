@@ -10,8 +10,10 @@ final class ManagerDelegate: NSObject, NSApplicationDelegate {
 
     func application(_ application: NSApplication, open urls: [URL]) { model.receive(urls) }
 
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        guard model.progress != nil else { return .terminateNow }
+        guard model.progress != nil, !model.quitConfirmed else { return .terminateNow }
         let alert = NSAlert()
         alert.messageText = ManagerText.unfinished
         alert.addButton(withTitle: ManagerText.resume)
@@ -263,7 +265,7 @@ final class Manager: ObservableObject, ManageHost {
     }
 
     private func observeModels() {
-        game.onApply = { [weak self] in self?.edits.clear() }
+        game.onApply = { [weak self] in self?.edits.manager?.removeAllActions() }
         observeMods()
         intake!.onChange = { [weak self] in
             guard let self else { return }
@@ -352,6 +354,7 @@ final class Manager: ObservableObject, ManageHost {
         let peak = (info.ledger_phys_footprint_peak + (1 << 20) - 1) >> 20
         fputs("PJDIOS: \(event) footprint \(info.phys_footprint >> 20) MiB peak \(peak) MiB\n", stderr)
     }
+    var quitConfirmed = false
     func quit() { NSApplication.shared.terminate(nil) }
 }
 
@@ -402,7 +405,7 @@ extension Manager {
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
-        panel.beginSheetModal(for: NSApp.keyWindow!) { response in
+        panel.begin { response in
             if response == .OK, let url = panel.url {
                 self.relocate(existing ? .use(url) : .move(url))
             }

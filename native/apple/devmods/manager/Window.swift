@@ -8,7 +8,13 @@ struct ManagerScene: Scene {
         Window("", id: "main") {
             ManagerWindow(model: model)
                 .frame(minWidth: 760, minHeight: 420)
-                .onDisappear { model.quit() }
+                .dismissalConfirmationDialog(ManagerText.unfinished, shouldPresent: model.progress != nil) {
+                    Button(ManagerText.resume, role: .cancel) {}
+                    Button(ManagerText.quit, role: .destructive) {
+                        model.quitConfirmed = true
+                        model.quit()
+                    }
+                }
         }
         .defaultSize(width: 1100, height: 700)
         .commands {
@@ -57,22 +63,22 @@ private struct ManagerWindow: View {
                 }
                 .navigationSplitViewColumnWidth(180)
             } detail: {
-                if model.page == .mods {
-                    if let mods = model.mods { ModView(model: model, mods: mods) }
-                    else if !model.hasGame { Text(ManagerText.needGame) }
+                VStack(spacing: 0) {
+                    if model.interrupted {
+                        HStack {
+                            Text(ManagerText.interrupted)
+                            Button(ManagerText.log, action: model.showLog)
+                        }.padding(.vertical, 6)
+                    }
+                    if model.page == .mods {
+                        if let mods = model.mods { ModView(model: model, mods: mods) }
+                        else if !model.hasGame { Text(ManagerText.needGame) }
+                    }
+                    else if model.page == .game, let game = model.game { GameView(model: model, game: game) }
                 }
-                else if model.page == .game, let game = model.game { GameView(model: model, game: game) }
             }
             .onChange(of: undoManager, initial: true) { _, manager in model.edits.manager = manager }
             .dropDestination(for: URL.self) { files, _ in model.receive(files) }
-            .safeAreaInset(edge: .top) {
-                if model.interrupted {
-                    HStack {
-                        Text(ManagerText.interrupted)
-                        Button(ManagerText.log, action: model.showLog)
-                    }
-                }
-            }
             .navigationTitle(model.modsState.profiles.name)
             .navigationSubtitle(ManagerText.summary(model.mods?.page))
             .toolbar {
@@ -100,12 +106,14 @@ private struct ManagerWindow: View {
             } message: { notice in
                 if !notice.reason.isEmpty { Text(notice.reason) }
             }
-            .sheet(isPresented: .constant(model.showingSheet)) {
+            .disabled(model.progress != nil)
+            .overlay {
+                if model.progress != nil { Color.black.opacity(0.15).ignoresSafeArea() }
                 if let progress = model.progress {
                     let importing = model.mods?.importing == true
                     VStack(alignment: .leading, spacing: 12) {
                         Text(importing ? model.mods!.source : progress.title).font(.headline)
-                        if let moving = model.moving { ProgressView(moving) }
+                        if let moving = model.moving { MoveProgress(progress: moving) }
                         else { ProgressView(value: progress.value).accessibilityLabel(progress.title) }
                         Text(progress.line).foregroundStyle(.secondary)
                         if importing { Text(ManagerText.leave) }
@@ -121,13 +129,31 @@ private struct ManagerWindow: View {
                     .padding(20)
                     .frame(width: 380)
                     .dropDestination(for: URL.self) { files, _ in model.receive(files) }
-                    .interactiveDismissDisabled()
-                } else if let form = model.modsState.form {
+                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14))
+                }
+            }
+            .sheet(isPresented: .constant(model.progress == nil && model.showingSheet)) {
+                if let form = model.modsState.form {
                     ProfileForm(model: model, form: form)
                 } else if let mods = model.mods {
                     ModResults(mods: mods, waiting: model.game?.scanning == true)
                         .dropDestination(for: URL.self) { files, _ in model.receive(files) }
                 }
+            }
+        }
+    }
+}
+
+struct MoveProgress: View {
+    let progress: Progress
+
+    var body: some View {
+        // Observing Progress directly can deadlock SwiftUI with the copy thread.
+        TimelineView(.periodic(from: .now, by: 0.2)) { _ in
+            let total = Int(progress.totalUnitCount)
+            let done = Int(progress.completedUnitCount)
+            ProgressView(value: total > 0 ? Double(done) / Double(total) : nil) {
+                Text("\(GameText.size(done)) / \(GameText.size(total))")
             }
         }
     }
@@ -174,7 +200,7 @@ private struct ProfileForm: View {
 
 // SwiftUI's searchable always places the field after the play button on macOS.
 private struct SearchBox: NSViewRepresentable {
-    let model: Manager
+    @ObservedObject var model: Manager
 
     func makeNSView(context: Context) -> NSSearchField {
         let field = NSSearchField()

@@ -46,6 +46,8 @@ class MacAppTests(unittest.TestCase):
             manager = mac_app.manager_info()
         self.assertEqual(manager["CFBundleIdentifier"], game["CFBundleIdentifier"] + ".manager")
         self.assertEqual(manager["CFBundleDisplayName"], game["CFBundleDisplayName"] + " 管理器")
+        for bundle in (game, manager):
+            self.assertEqual(bundle["CFBundleName"], bundle["CFBundleDisplayName"])
         self.assertEqual(manager["CFBundleExecutable"], "DIVAManager")
         self.assertEqual(manager["PJDPackage"], mac_app.PACKAGE)
         self.assertEqual(manager["LSApplicationCategoryType"], "public.app-category.utilities")

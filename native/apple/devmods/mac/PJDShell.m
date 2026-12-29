@@ -6,6 +6,12 @@
 @end
 
 @implementation PJDShell
+- (BOOL)applicationShouldHandleReopen:(NSApplication *)app hasVisibleWindows:(BOOL)visible {
+    if (!(NSEvent.modifierFlags & NSEventModifierFlagOption)) return YES;
+    pjd_open_manager();
+    return NO;
+}
+
 + (void)manager:(id)sender {
     pjd_open_manager();
 }

@@ -71,6 +71,7 @@ def compile_app():
 def info():
     return dict(
         CFBundlePackageType="APPL", CFBundleExecutable="DIVA", CFBundleDisplayName=LOCK["app"],
+        CFBundleName=LOCK["app"],
         CFBundleIdentifier=os.environ.get("PJD_BUNDLE_PREFIX", BUNDLE_PREFIX) + ".mac",
         CFBundleIconFile="AppIcon", CFBundleShortVersionString=VERSION, CFBundleVersion=ios_pad.BUILD_NUMBER,
         LSMinimumSystemVersion="26.6", LSApplicationCategoryType="public.app-category.music-games",
@@ -88,8 +89,9 @@ def manager_info():
         "LSMinimumSystemVersion", "LSMultipleInstancesProhibited", "CFBundleDevelopmentRegion",
         "CFBundleLocalizations", "PJDKit", "NSRemovableVolumesUsageDescription")}
     types = ["public.zip-archive", "org.7-zip.7-zip-archive", "com.rarlab.rar-archive", "public.folder"]
+    name = game["CFBundleDisplayName"] + " 管理器"
     return common | dict(
-        CFBundleDisplayName=game["CFBundleDisplayName"] + " 管理器", CFBundleExecutable="DIVAManager",
+        CFBundleName=name, CFBundleDisplayName=name, CFBundleExecutable="DIVAManager",
         CFBundleIdentifier=game["CFBundleIdentifier"] + ".manager", PJDPackage=PACKAGE,
         LSApplicationCategoryType="public.app-category.utilities",
         NSDownloadsFolderUsageDescription="读取“下载”文件夹里的游戏内容和 MOD。",

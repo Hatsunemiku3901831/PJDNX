@@ -173,8 +173,7 @@ extension ManagerText {
 
     static func lastPlayed(_ date: Date?) -> String {
         guard let date else { return "还没玩过" }
-        let parts = Calendar.current.dateComponents([.month, .day], from: date)
-        return "最后玩在 \(parts.month!) 月 \(parts.day!) 日"
+        return "最后玩在 \(date.formatted(.dateTime.year().month().day().hour().minute()))"
     }
 
     static func existing(_ there: Date?, _ here: Date?, _ missing: Bool) -> String {

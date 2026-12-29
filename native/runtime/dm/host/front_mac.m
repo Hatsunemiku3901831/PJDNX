@@ -1304,7 +1304,7 @@ static void quit_reply(void) {
     CFRunLoopPerformBlock(rl, kCFRunLoopCommonModes, ^{ [NSApp replyToApplicationShouldTerminate:YES]; });
     CFRunLoopWakeUp(rl);
 }
-@interface DmAppDelegate : NSObject <NSApplicationDelegate> @end
+@interface DmAppDelegate : PJDShell <NSApplicationDelegate> @end
 @implementation DmAppDelegate
 - (NSApplicationTerminateReply)applicationShouldTerminate:(NSApplication *)a {
     (void)a;

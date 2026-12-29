@@ -63,7 +63,7 @@ private struct DataSettings: View {
             }
             if let progress = model.moving {
                 HStack {
-                    ProgressView(progress)
+                    MoveProgress(progress: progress)
                     Button(DeviceText.cancel) { progress.cancel() }
                 }
             } else {
