@@ -10,12 +10,12 @@
 - **触控** iOS 宿主使用中文齿轮菜单和可编辑的 PS 对称按键，继续由 GameController 处理外设。2026-12-20 起双摇杆不绘制，左右半屏中按键以外的落点即为对应摇杆的中心。已通过 iOS 编译、夹具和回归，并签名原位装到 iPad，三份存档装前装后一致，游戏内效果待核对。[操作与接线](../../PROJECT/host/TOUCH_LAYOUT.md)
 - **键盘** 构建时校验并编入键位表，核验时比对可执行文件内的摘要。【静】Mac 和 iPad 共用默认键位、双滑和松键规则。Mac 启动时用固定处 `settings.json` 的 `keys` 替换默认键位，按功能名列键名。[键位与接线](../../PROJECT/host/KEYBOARD.md)
 - **仓内运行层** 现行 Apple 主线使用 [native/runtime](../../native/runtime)，含工具、原件摘要和本地改动记录。来源为 703b16ba，Windows 77c6b875 只作历史回读。见[集成与实测](../../PROJECT/host/NXNATIVE_IMPORT.md)及[迁移时的基线复核](../../PROJECT/host/MAC_BASELINE.md)。
-- **Mac 应用自查** 【静】打包时只拷五个改写模块及各四张表、五张图形表和 Mac 着色器镜像，许可与 iPad 同源。临时签名后核名单、来源、160,000,000 字节上限、本机路径、签名、架构、最低系统及应用信息，再替换旧版。应用旁的来源摘要另计 Mac 适配器和内核源码。
-- **Mac 管理器** 【静】`tools/build_mac.py compile` 将 [SwiftUI 管理器](../../native/apple/devmods/manager/) 装进游戏的 `Contents/Helpers/`，从内到外签名。两边用系统互相打开，管理器收到游戏开关通知后更新主按钮。[Session](../../native/modkit/Sources/PJDManage/Session.swift) 负责定位数据、管理器单开、库锁、存档锁和保留挂载层。[通用设置](../../native/modkit/Sources/PJDManage/Preferences.swift) 把非默认项写进游戏所读的 `settings.json`。
+- **Mac 应用** 【静】[打包工具](../../pjdios/mac_app.py) 把 [SwiftUI 管理器](../../native/apple/devmods/manager/) 和 `pjdmod` 放在游戏的 `Contents/Helpers/`。随包带五个改写模块及各四张表、五张图形表和 Mac 着色器镜像，两处许可与 iPad 同源。由内向外临时签名，核名单、来源、160,000,000 字节上限、本机路径、签名、架构、最低系统及应用信息后才替换旧版。应用旁的来源摘要另计 Mac 适配器和内核源码。
+- **Mac 管理器** 【静】按住 Option 打开应用可直达管理器，游戏菜单也能打开。两边通过系统互相启动，管理器按游戏开关通知更新主按钮。[共享管理逻辑](../../native/modkit/Sources/PJDManage/) 中，[Session](../../native/modkit/Sources/PJDManage/Session.swift) 负责单开、锁与保留挂载层，`Relocate` 管 APFS 数据迁移，[Preferences](../../native/modkit/Sources/PJDManage/Preferences.swift) 和 `KeyMap` 管设置和改键。拖放、菜单与右键命令由管理器接收，`ModList`、`Notes`、`Edits` 管搜索排序、备注和撤销，`Profiles` 保存各套配置并复用完整的层。导入 PC 的 mods 目录与 iPad 共用[收件规则](catalog.md#导入)。
 - **小 IPA 自查** 构建逐项核对 35 个文件的固定名单和 120,000,000 字节的总上限。开发签名包另含签名清单与描述文件。未签名包逐文件查找 `/Users/`，发现就停止。构建按 [ios.py](../../pjdios/ios.py) 的 `LICENSES` 顺序拼接 14 项许可及[补充声明](../../native/apple/NOTICES.txt)，libarchive 那一项另带[源文件里的两家声明](../../native/modkit/Vendor/CArchive/NOTICES)，回读 `dm/licenses.txt` 核对原文。“游戏内容”页末尾可查看第三方许可（只在模拟器上看过）。链接时只去调试记录，本机路径全在那里。函数名留着，崩溃行里的函数名可以直接看。
 - **MOD 管理与收件** 【静】[ModModel](../../native/modkit/Sources/PJDManage/ModModel.swift) 管理包列表、导入和应用进度，[Intake](../../native/modkit/Sources/PJDManage/Intake.swift) 管收件分流与打开时清理。iPad 的游戏内容、MOD、收件各有一条队列。
 - **游戏内容** 【静】iPad 的清单、勾选、导入、收尾、检查和删除由 [GameModel](../../native/modkit/Sources/PJDManage/GameModel.swift) 管理。[ManageHost](../../native/modkit/Sources/PJDManage/ManageHost.swift) 由 [iPad 宿主](../../native/apple/devmods/ios/PJDGameManager.swift) 提供队列、长任务和当前挂载层等。可用空间取普通空闲和含可清除空闲的较大值。
-- **从数据目录启动** 应用不带游戏文件。启动时内核的 DeviceBoot 看 Documents/游戏内容/ 里装了哪些镜像、底是不是现在这份、几层是不是完整，给出要设的环境变量，只比大小和几处摘要。没有本体、镜像不对、底要重做，都不启动游戏，进“游戏内容”页。2026-12-27 在 iPad 上，什么都没导时 0.01 秒进“游戏内容”页，导齐以后 0.09 秒启动，另外两种仅 Mac。【静】Mac 应用入口 `PJDMain.m` 从固定处的 `location` 找数据，默认用其中的 `Data/`。它调用包内的 `pjdmod game-boot`，按计划启动，把环境记在 `Documents/log.txt`，上一局留在 `log.prev.txt`。【静】Mac 菜单由 `PJDShell.m` 构建，截图写入 `DM_ALBUM_DIR`，静音只管本次运行。存档写失败时主线程异步显示提示，无窗口时只记日志。
+- **从数据目录启动** 应用不带游戏文件。启动时内核的 DeviceBoot 看 Documents/游戏内容/ 里装了哪些镜像、底是不是现在这份、几层是不是完整，给出要设的环境变量，只比大小和几处摘要。没有本体、镜像不对、底要重做，都不启动游戏，进“游戏内容”页。2026-12-27 在 iPad 上，什么都没导时 0.01 秒进“游戏内容”页，导齐以后 0.09 秒启动，另外两种仅 Mac。
 - **小 IPA 真机** 2026-12-27 在 iPad 上把“歌姬计划M”换成小 IPA（109.6，99 MiB），装前装后的存档和成绩库相同。用户自己的 1.0.9 XCI 在设备上一边导一边删，28 份镜像共 41.94 GB 用时 96.3 秒，做底 31.6 秒，全量核对 26.3 秒，导入、做底、合层的内存峰值是 53、83、193 MiB。重开后四层同挂，125 首歌、27 份 DLC，启动核对 0.1 秒。两首 EX 打到结算，《Leia》的 PV 看完，画面和声音正常，游戏进程峰值 1338 MiB，热状态最高 2，没有报错。导入的歌这次只看了列表和封面，没进去打；2026-12-28 在 Mac 上用新内核照这套曲库从头重导，3D PV、影片、导入的衣装和加载画面都看过，游戏进程峰值 1335 MB。删补 DLC、外接盘和中途拔盘、导到一半划掉再续、Eden 的歌、iPhone 还没有在真机上试过。
 - **官方影片** 官方歌曲自带的影片以前放几帧就停，现在能放到结尾，两版共用这处修复。2026-12-24 在 iPad 上核对“歌姬计划M”，《Catch the Wave》六人背景正常，《Leia》切后台再回来能继续播放到结尾，字幕同步。片头完整播放在 Mac 上验证。改了两处，缺一不可：宿主给 H.264 的输出槽从 16 个减到 4 个，结尾的空输出补上时间戳。导入歌曲的 VP9 影片装在 WebM 里，这两处因此改成不分编码，又加了一处：文件是 WebM 就把容器类型改对，不改的话一打开影片就闪退。2026-12-25 在 iPad 上核对了《破坏少女》的 1080p60 VP9，切后台再回来能继续播完。
 
@@ -24,7 +24,7 @@
 **版本与来源**
 
 - 规则：路径与上游位置统一由 [common.py](../../pjdios/common.py) 解析，归 [workspace](workspace.md)。导入、基础数据和覆盖层归 [catalog](catalog.md)。[AGENTS](../../AGENTS.md)
-- 规则：目标为 JP `0100F3100DA46000` 两版，v1.0.9（v589824）加 27 份 DLC 是默认，另一版是 v1.0.8（v524288）加 20 份 DLC。Mac 上只处理本地已有明文，应用在设备上解用户自己选的包。DLC 镜像号为真实 ID 减去 `0100F3100DA47000`，1.0.8 是 1–13、16–20、23、24，1.0.9 多出 14、15、33–37。[BASELINE](../../PROJECT/host/history/BASELINE.md)
+- 规则：目标为 JP `0100F3100DA46000` 两版，v1.0.9（v589824）加 27 份 DLC 是默认，另一版是 v1.0.8（v524288）加 20 份 DLC。构建时只读本地已有明文，Mac 和 iOS 应用都由用户选择自己的包导入。DLC 镜像号为真实 ID 减去 `0100F3100DA47000`，1.0.8 是 1–13、16–20、23、24，1.0.9 多出 14、15、33–37。[BASELINE](../../PROJECT/host/history/BASELINE.md)
 - 规则：历史基线固定为 `77c6b875b1cc80837d0b0037dfac2903ef96f58a`。迁移时本机 HEAD 为 `703b16ba735652f06755226043f0536a67afbe63`。当前运行层只从仓内 native/runtime 加载，不能为通过检查改基线。[MACOS](../../PROJECT/workspace/MACOS.md) · [AGENTS](../../AGENTS.md)
 - 当前 Apple 入口直接调用仓内 dm 下的工具、宿主及工程模板。历史 NSP 调查脚本和旧 Apple 套件不参与当前构建。[首次使用](../../Harness.md#首次构建)
 - 静态观察：`game.py`、`hle_svc.c` 的内存上限，`sdk_patches.py` 的小 alias 分配，`hle_fs.c` 的容量兜底，以及加载器、宿主模块和 Metal 命令的变动已逐项分析。[基线差异](../../PROJECT/host/MAC_BASELINE.md)
@@ -52,9 +52,11 @@
 
 **Apple 构建与真机**
 
-- 规则：应用里没有游戏内容，宿主挂用户在设备上导入的镜像和内核做的底，另挂设备端合成的资源层、衣装层、场景层和歌曲层，来源只有用户在设备上导入的包，启动时核对每层的清单摘要和文件大小，有一层不通过就四层都不挂，只用装着的镜像和底。目录由 `PJD_DEVICE_RESOURCES`、`PJD_DEVICE_COSTUMES`、`PJD_DEVICE_SCENES`、`PJD_DEVICE_LAYER` 传给宿主，Mac 上用 `.venv/bin/python -B tools/build_mac.py compile` 打包，用 `.venv/bin/python -B -m pjdios.mac_run run --home <固定处> [--seconds 120]` 禁网启动同一应用。测试用 `PJD_HOME` 指定固定处，不开窗口、不出声，开不了局时原标准错误给出提示，退出码为 3。数据目录布局见 [catalog](catalog.md)。两个应用各有独立容器，同一版用同一前缀，两版的前缀不同，不覆盖其他版本的安装或用户存档。[APPLE](../../PROJECT/host/history/APPLE.md)
-- 【静】Mac 开局时先拿固定处的 `library.lock`，再拿数据目录的 `Documents/save.lock`，两把锁都不等待。弹框前放开两把锁，选“照开”后重新拿锁、重算启动计划。换日志时清掉固定处的 `events.ndjson`，运行层在这里写本局开始和结束事件。游戏把包号、数据目录和挂载层号写到固定处的 `running.json` 后放开库锁，存档锁留到退出。只有存档锁被占用时，这份记录才代表当前一局。
-- 开发签名使用自己的团队和与应用标识匹配的描述文件。选项见 [workspace](workspace.md)。编译、签名、真机启动和游戏内验证分别记录。
+- 规则：应用里没有游戏内容，宿主挂用户在设备上导入的镜像和内核做的底，另挂设备端合成的资源层、衣装层、场景层和歌曲层，来源只有用户在设备上导入的包，启动时核对每层的清单摘要和文件大小，有一层不通过就四层都不挂，只用装着的镜像和底。目录由 `PJD_DEVICE_RESOURCES`、`PJD_DEVICE_COSTUMES`、`PJD_DEVICE_SCENES`、`PJD_DEVICE_LAYER` 传给宿主。数据目录布局见 [catalog](catalog.md#数据目录和镜像)。iOS 两个应用各有独立容器，同一版用同一前缀，两版的前缀不同，不覆盖其他版本的安装或用户存档。[APPLE](../../PROJECT/host/history/APPLE.md)
+- 【静】[无窗口测试](../../Harness.md#日常检查)直接运行 [build_mac.py](../../tools/build_mac.py) 编译的应用。[Mac 入口](../../native/apple/devmods/mac/PJDMain.m) 从 `~/Library/Application Support/<游戏标识>/` 的 `location` 读取数据路径，默认用其下的 `Data/`。`mac_run run` 把 `--home` 作为固定目录传给 `PJD_HOME`，禁网、无声。包内 `pjdmod game-boot` 给出启动计划，需要转管理器时测试进程提示并返回 3。启动输出在命令打印的目录里，游戏日志在数据目录的 `Documents/log.txt`，上次留在 `log.prev.txt`。
+- 【静】[菜单](../../native/apple/devmods/mac/PJDShell.m) 控制本局静音和切走暂停，默认切走暂停并停声。截图写入 `DM_ALBUM_DIR`。存档写失败时主线程异步提示，无窗口时只记日志。MetalFX 放大默认关，在管理器中更改后下局生效。
+- 【静】Mac [开局加锁](../../native/apple/devmods/mac/PJDSession.m)时先拿固定处的 `library.lock`，再拿数据目录的 `Documents/save.lock`，两把锁都不等待。弹框前放开两把锁，选“照开”后重新拿锁、重算启动计划。换日志时清掉固定处的 `events.ndjson`，运行层在这里写本局开始和结束事件。游戏把包号、数据目录和挂载层号写到固定处的 `running.json` 后放开库锁，存档锁留到退出。只有存档锁被占用时，这份记录才代表当前一局。
+- iOS 开发签名使用自己的团队和与应用标识匹配的描述文件。选项见 [workspace](workspace.md)。编译、签名、真机启动和游戏内验证分别记录。
 - 规则：构建不请求 `increased-memory-limit`，签名核验拒绝带该授权的应用。描述文件可以保留这项能力。这台 iPad 的单进程上限为 5 GiB，启动余量只比 4.81 GB 的切换线高 0.18 GB。若系统下调默认上限，使启动余量低于切换线，游戏内存将改用磁盘文件。这条路径在 DIVA 上尚未经过真机验证。
 - 真机只测设备端导入的应用。Documents/log.txt 中 PJDIOS open 记录实际读取，PJDIOS: attached 只说明注册了观察点。
 - 规则：原生 300 槽已满的旧档不支持，禁止迁入。不要把测试组合当成完整 Eden 或可分发版本。[APPLE](../../PROJECT/host/history/APPLE.md)

@@ -2,7 +2,7 @@
 
 [协作规则](AGENTS.md)。入口卡中指向 PROJECT、private 和交接备份的链接只在本机工作区可用。
 
-把《Project DIVA MEGA39's》日版 `0100F3100DA46000` 和它的 DLC 移植到 iOS 的离线自用工程，支持 1.0.9 加最多 27 份 DLC 和 1.0.8 加最多 20 份 DLC。安装包里没有游戏文件，游戏、DLC 和歌曲包都在设备上导入。DLC 可以不全，要装 MOD 的建议装齐，很多 MOD 依赖 DLC 里的素材，见 [media](docs/cards/media.md)。本页只放上手命令和索引，细节从领域入口卡进入。
+把《Project DIVA MEGA39's》日版 `0100F3100DA46000` 和它的 DLC 移植到 iOS 和 Apple Silicon Mac 的离线自用工程，支持 1.0.9 加最多 27 份 DLC 和 1.0.8 加最多 20 份 DLC。安装包里没有游戏文件，游戏、DLC 和歌曲包都在设备上导入。DLC 可以不全，要装 MOD 的建议装齐，很多 MOD 依赖 DLC 里的素材，见 [media](docs/cards/media.md)。本页只放上手命令和索引，细节从领域入口卡进入。
 
 选版本用环境变量 `PJD_PACKAGE`。不设就是 `v589824`（1.0.9），产物都在 `private/v589824/` 下。做 1.0.8 时每条命令前面写 `PJD_PACKAGE=v524288`，产物还在原来的位置。自己设 `PJD_BUNDLE_PREFIX` 的，两版要设得不同，不然后装的会盖掉先装的。入口卡和专题里没注明版本的数字、地址、产物路径和验收结果都是 1.0.8 的，功能和规则两版相同。
 
@@ -23,15 +23,19 @@ python3.12 -m venv .venv
   --dlc "/path/DLC"/*/RomFS
 ```
 
-在工作区根目录依次编译、打包和构建 Mac 宿主。首次编译使用 `--rebuild`。以后可以用 `tools/build_app.py check` 核对工具、明文位置和已有产物。
+首次在工作区根目录用 `--rebuild` 生成两端共用的 ARM64 改写产物和各自的 Metal 库。构建 Mac 应用需要这些产物，可以跳过 `ipa` 一行。以后用 `tools/build_app.py check` 核对工具、明文位置和已有产物。
 
 ```sh
 .venv/bin/python -B tools/build_app.py compile --rebuild
 .venv/bin/python -B tools/build_app.py ipa
-.venv/bin/python -B -m pjdios.mac_run build
+.venv/bin/python -B tools/build_mac.py compile
+.venv/bin/python -B tools/build_mac.py check
+.venv/bin/python -B tools/build_mac.py zip
 ```
 
-每版各编一个应用。对应工作区的 `devmods/app/derived/Build/Products/Release-iphoneos/DmIOS.app` 为未签名应用，`devmods/app/public/PJDIOS-<版本>.ipa` 为未签名安装包。Mac 宿主在 `devmods/mac/host/`。启动时指定 `.venv/bin/python -B -m pjdios.mac_run run --home <数据目录>`，目录布局和启动条件见 [host](docs/cards/host.md)。签名是单独一步，见 [workspace](docs/cards/workspace.md)。
+iOS 每版各编一个应用。对应工作区的 `devmods/app/derived/Build/Products/Release-iphoneos/DmIOS.app` 为未签名应用，`devmods/app/public/PJDIOS-<版本>.ipa` 为未签名安装包。开发签名另见 [workspace](docs/cards/workspace.md)。
+
+Mac 版要求 Apple Silicon 和 macOS 26.6 或更高版本。1.0.9 的游戏和内置管理器在 `private/v589824/devmods/macapp/app/`，临时签名压缩包在同级 `public/PJDIOS-Mac-1.0.9.zip`。首次打开从“游戏内容”导入。1.0.8 只编译检查。
 
 两版共用[仓内插件](features)，包括扩展成绩、四位源曲号、衣装映射、原生高刷、动作步长、长歌词、EX、达成率显示、简中、触控和键盘。
 
@@ -44,6 +48,8 @@ python3.12 -m venv .venv
 ```
 
 第一条检查文档骨架，改文档或增删源码文件后运行。第二条是全部回归，要先编过内核（`swift build --package-path native/modkit -c release`，编过应用的不用另编）。第三条是轻量回归，测宿主头文件和高刷改写，不读私有数据。内核自己的用例用 `swift test --package-path native/modkit`。
+
+Mac 无窗口测试用 `.venv/bin/python -B -m pjdios.mac_run run --home <测试根目录> --seconds 120`。它运行刚编好的应用，默认从测试根目录下的 `Data/` 读数据。启动条件和日志见 [host](docs/cards/host.md#apple-构建与真机)。
 
 ## 去哪里看
 
