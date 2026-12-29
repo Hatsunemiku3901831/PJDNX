@@ -198,7 +198,7 @@ public final class ModModel: ObservableObject {
                                            seconds: ProcessInfo.processInfo.systemUptime - start)
             DispatchQueue.main.async {
                 self.step = line
-                self.task?.update(line.title, stage == "解包" ? nil : (done, total))
+                self.task?.update(line.title, stage == "解包" || total == 0 ? nil : (done, total))
             }
         }, cancelled: { flag.isCancelled })
     }

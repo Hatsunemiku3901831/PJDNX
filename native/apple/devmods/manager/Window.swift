@@ -8,6 +8,12 @@ struct ManagerScene: Scene {
         Window("", id: "main") {
             ManagerWindow(model: model)
                 .frame(minWidth: 760, minHeight: 420)
+                // Opening a file from outside replaces this window, so quitting is left to the last window closing.
+                .onDisappear {
+                    for window in NSApp.windows where window.canBecomeMain && window.identifier?.rawValue != "main" {
+                        window.close()
+                    }
+                }
                 .dismissalConfirmationDialog(ManagerText.unfinished, shouldPresent: model.progress != nil) {
                     Button(ManagerText.resume, role: .cancel) {}
                     Button(ManagerText.quit, role: .destructive) {
@@ -34,6 +40,7 @@ extension Manager {
         guard case .ready = state else { return true }
         return modBusy || game?.busy == true || showingSheet
     }
+    var viewingMods: Bool { page == .mods && mods != nil }
     var canPlay: Bool { playing || (!showingSheet && (hasGame || needsPreparation)) }
 }
 
@@ -78,7 +85,7 @@ private struct ManagerWindow: View {
                 }
             }
             .onChange(of: undoManager, initial: true) { _, manager in model.edits.manager = manager }
-            .dropDestination(for: URL.self) { files, _ in model.receive(files) }
+            .modifier(FileDrop(model: model))
             .navigationTitle(model.modsState.profiles.name)
             .navigationSubtitle(ManagerText.summary(model.mods?.page))
             .toolbar {
@@ -87,7 +94,7 @@ private struct ManagerWindow: View {
                         .labelStyle(.iconOnly)
                         .accessibilityLabel(ManagerText.profiles)
                 }
-                ToolbarItem { SearchBox(model: model).frame(width: 160) }
+                ToolbarItem { SearchBox(model: model).frame(width: 180).disabled(!model.viewingMods) }
                 ToolbarItemGroup(placement: .automatic) {
                     Button(DeviceText.receive, systemImage: "square.and.arrow.down") { model.pickMods(folder: false) }
                         .disabled(model.modBusy || model.game?.busy == true)
@@ -128,7 +135,7 @@ private struct ManagerWindow: View {
                     }
                     .padding(20)
                     .frame(width: 380)
-                    .dropDestination(for: URL.self) { files, _ in model.receive(files) }
+                    .modifier(FileDrop(model: model))
                     .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14))
                 }
             }
@@ -137,10 +144,28 @@ private struct ManagerWindow: View {
                     ProfileForm(model: model, form: form)
                 } else if let mods = model.mods {
                     ModResults(mods: mods, waiting: model.game?.scanning == true)
-                        .dropDestination(for: URL.self) { files, _ in model.receive(files) }
+                        .modifier(FileDrop(model: model))
                 }
             }
         }
+    }
+}
+
+// Takes files dropped anywhere on the view and outlines it while they hover.
+private struct FileDrop: ViewModifier {
+    let model: Manager
+    @State private var hovering = false
+
+    func body(content: Content) -> some View {
+        content
+            .dropDestination(for: URL.self) { files, _ in model.receive(files) }
+            .onDropSessionUpdated { session in
+                switch session.phase {
+                case .entering, .active: hovering = true
+                default: hovering = false
+                }
+            }
+            .overlay { if hovering { Rectangle().strokeBorder(.tint, lineWidth: 4).allowsHitTesting(false) } }
     }
 }
 
@@ -195,6 +220,7 @@ private struct ProfileForm: View {
         }
         .padding(20)
         .frame(width: 360)
+        .interactiveDismissDisabled()
     }
 }
 

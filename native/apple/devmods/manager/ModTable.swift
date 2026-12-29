@@ -66,7 +66,8 @@ struct ModTable: View {
             }
         }
         .onKeyPress(.space) {
-            guard let first = model.selectedMods.first else { return .ignored }
+            // A disabled table still gets its keys.
+            guard !model.busy, let first = model.selectedMods.first else { return .ignored }
             model.enable(model.modsState.selection, !first.enabled)
             return .handled
         }

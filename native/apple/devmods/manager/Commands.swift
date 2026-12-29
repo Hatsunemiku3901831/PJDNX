@@ -88,7 +88,7 @@ struct ManagerCommands: Commands {
     }
 
     private var busy: Bool { model.busy }
-    private var viewingMods: Bool { model.page == .mods && model.mods != nil }
+    private var viewingMods: Bool { model.viewingMods }
 
     var body: some Commands {
         CommandGroup(after: .appInfo) {

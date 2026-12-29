@@ -159,7 +159,10 @@ public final class GameModel: ObservableObject {
                     let path = $0.standardizedFileURL.path
                     return path.hasPrefix(inside) && paths.insert(path).inserted
                 }
-                let mods = try Self.size([host.home.mods]), originals = try Self.size(files)
+                // Layers are clones of the files in ready, so they take almost no space of their own.
+                let library = try FileManager.default.contentsOfDirectory(at: host.home.mods, includingPropertiesForKeys: nil)
+                    .filter { $0.lastPathComponent != "Layers" }
+                let mods = try Self.size(library), originals = try Self.size(files)
                 let stored = importer.hasKeys ? try Self.size([host.home.keys]) : 0
                 let external = urls.contains {
                     (try? $0.resourceValues(forKeys: [.volumeIsInternalKey]).volumeIsInternal) == false

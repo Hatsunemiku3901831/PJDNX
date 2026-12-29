@@ -143,6 +143,7 @@ struct GameView: View {
     private var installed: some View {
         let missing = game.missing
         return Section {
+            if !game.installedDLC.isEmpty && !game.canRemoveDLC { Text(ManagerText.quitFirst) }
             if let base = game.installedBase { item(base) }
             ForEach(game.installedDLC, id: \.name) { row in
                 HStack {
@@ -153,7 +154,6 @@ struct GameView: View {
                 .contentShape(Rectangle())
                 .contextMenu { deleteButton(row) }
             }
-            if !game.installedDLC.isEmpty && !game.canRemoveDLC { Text(ManagerText.quitFirst) }
             if !missing.isEmpty {
                 DisclosureGroup(GameText.missingDLC(missing.count)) {
                     ForEach(missing, id: \.name) { Text(game.title($0.name)) }

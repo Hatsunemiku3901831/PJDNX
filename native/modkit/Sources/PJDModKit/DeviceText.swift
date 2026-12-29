@@ -62,7 +62,7 @@ public enum DeviceText {
     }
 
     public static func progress(_ stage: String, done: Int, total: Int, written: Int, seconds: Double) -> DeviceLine {
-        let step = stage == "解包" ? "解包 \(done * 100 / total)%" : "\(stage) \(done)/\(total)"
+        let step = total == 0 ? stage : stage == "解包" ? "解包 \(done * 100 / total)%" : "\(stage) \(done)/\(total)"
         return DeviceLine(title: step, subtitle: String(format: "%.1f MB/s", Double(written) / seconds / 1048576))
     }
 
@@ -106,7 +106,7 @@ public struct DeviceManagement {
 
     init(_ list: JSON) throws {
         let error = try list["bootError"]
-        bootError = try error.truth ? "上次启动时设备层校验失败，已停用：\(error.text)\n点“应用更改”重新生成。" : nil
+        bootError = try error.truth ? "上次开游戏没带 MOD：\(error.text)\n点“应用更改”重新生成。" : nil
         canApply = try list["pending"].boolean || error.truth
         let rows = try list["packs"].items, covered = try coveredFiles(rows), pv = try list["pv"]
         let all = try rows.map { row in

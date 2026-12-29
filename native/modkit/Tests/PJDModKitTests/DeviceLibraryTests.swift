@@ -392,6 +392,25 @@ struct DeviceLibraryTests {
         try expectEmptyLibrary()
     }
 
+    @Test func cancelDuringTrialMerge() throws {
+        let folder = try f.pack("merge", charts: [1, 2])
+        var stop = false
+        let error = #expect(throws: ModKitError.self) {
+            _ = try f.library.importSource(folder, available: .max, media: f.media, imported: imported,
+                                           progress: { stage, _, _, _ in
+                if stage == "做封面" { stop = true }
+            }, cancelled: { stop })
+        }
+        #expect(error?.message == "已取消")
+        try expectEmptyLibrary()
+    }
+
+    @Test func songPackWithoutNameUsesItsFolder() throws {
+        let folder = try f.pack("Kitty Cat", charts: [1])
+        try Data("id = \"kitty\"\n".utf8).write(to: folder.appendingPathComponent("config.toml"))
+        #expect(try receive(folder)["packs"].items[0]["name"].text == "Kitty Cat")
+    }
+
     @Test func deletedSlotsStayReserved() throws {
         let first = try importSong("first", chart: 1)
         try f.library.delete(identityPrefix("first"))
@@ -526,7 +545,7 @@ struct DeviceLibraryTests {
         #expect(try doc.pairs.map(\.0).sorted() ==
                 ["author", "format", "id", "imported", "kit", "name", "songs", "source", "version"])
         #expect(progress == ["检查 0/2", "检查 2/2", "转制 0/2", "试合并 0/2", "转制 1/2", "试合并 1/2",
-                             "试合并 2/2", "入库 2/2"])
+                             "试合并 2/2", "读歌 1/2", "读歌 2/2", "做封面 1/2", "做封面 2/2", "最后写文件、核对 0/0", "入库 2/2"])
         #expect(!exists(f.mods.appendingPathComponent("costumes.json")))
         #expect(try JSON.read(f.mods.appendingPathComponent("mods.json").path).get("order") == nil)
     }

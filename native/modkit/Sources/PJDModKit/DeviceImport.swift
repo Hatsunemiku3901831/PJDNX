@@ -167,7 +167,9 @@ extension DeviceLibrary {
             progress("试合并", songs.count, songs.count, written)
             let tracks = try dressedSongs(others, wardrobe: wardrobe)
                 + dress(pack.rows, owner: pack.id, wardrobe: wardrobe)
-            try trial(tracks, work: work, sources: sources, written: &written) { missing in
+            let done = written
+            try trial(tracks, work: work, sources: sources, written: &written,
+                      progress: { progress($0, $1, $2, done) }, cancelled: cancelled) { missing in
                 if !missing.isEmpty {
                     let chars = String(String.UnicodeScalarView(missing.prefix(30)))
                     let more = missing.count > 30 ? "…等 \(missing.count) 个" : ""
@@ -319,6 +321,7 @@ extension DeviceLibrary {
     }
 
     private func trial(_ songs: [JSON], work: URL, sources: [String:URL], written: inout Int,
+                       progress: (String, Int, Int) -> Void = { _,_,_ in }, cancelled: () -> Bool = { false },
                        missing: ([Unicode.Scalar]) -> Void = { _ in }) throws {
         let output = work.appendingPathComponent("trial")
         defer { try? FileManager.default.removeItem(at: output) }
@@ -326,7 +329,8 @@ extension DeviceLibrary {
             do {
                 let selection = try DeviceSelection(songs)
                 _ = try catalog.compose(root, out: output, choices: selection.choices, bindings: selection.bindings,
-                                        labels: selection.labels, sources: sources, missing: missing)
+                                        labels: selection.labels, sources: sources, progress: progress,
+                                        cancelled: cancelled, missing: missing)
             } catch {
                 if exists(output) { written += try deviceSize(output, directory: true) }
                 throw error
@@ -528,7 +532,7 @@ private struct DevicePackage {
                 songs = []
                 notes.append(.string("歌曲表里没有谱面，里面的改动没有用上"))
             }
-            if songs.isEmpty || pack.costumes { fields = try fields.merging(["name": .string(pack.title)]) }
+            fields = try fields.merging(["name": .string(pack.title)])
         }
         inspected = true
         return songs.sorted { $0.original < $1.original }

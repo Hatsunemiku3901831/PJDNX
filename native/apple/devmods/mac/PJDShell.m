@@ -29,6 +29,7 @@ static NSMenu *submenu(NSMenu *bar, NSString *title) {
 }
 
 NSMenu *pjd_menu(id view, id shots, BOOL top, BOOL fixedTop, BOOL pause, BOOL fixedFocus, BOOL muted) {
+    NSWindow.allowsAutomaticWindowTabbing = NO;
     NSMenu *bar = [NSMenu new];
     NSEventModifierFlags shifted = NSEventModifierFlagCommand | NSEventModifierFlagShift;
     NSMenu *app = submenu(bar, @"应用");

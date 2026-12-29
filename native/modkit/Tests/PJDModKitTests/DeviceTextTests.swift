@@ -63,7 +63,7 @@ struct DeviceTextTests {
         ].map { try $0.merging(metadata) }
         let page = try DeviceManagement(["packs": .array(packs), "pending": .bool(true), "pv": [:],
                                          "bootError": .string("current 无法读取")])
-        #expect(page.bootError == "上次启动时设备层校验失败，已停用：current 无法读取\n点“应用更改”重新生成。")
+        #expect(page.bootError == "上次开游戏没带 MOD：current 无法读取\n点“应用更改”重新生成。")
         let summer = page.packs[0], spring = page.packs[3]
         #expect(summer.author == "青鸟")
         #expect(summer.version == "1.2")
@@ -284,6 +284,7 @@ struct DeviceTextTests {
         #expect(DeviceText.cannotDisable == "不能停用")
         #expect(DeviceText.cannotDelete == "不能删除")
         #expect(DeviceText.ok == "好")
+        #expect(DeviceText.progress("最后写文件、核对", done: 0, total: 0, written: 0, seconds: 1).title == "最后写文件、核对")
         #expect(DeviceText.progress("衣装", done: 3, total: 12, written: 0, seconds: 1).title == "衣装 3/12")
         #expect(DeviceText.progress("资源", done: 5, total: 40, written: 0, seconds: 1).title == "资源 5/40")
     }
