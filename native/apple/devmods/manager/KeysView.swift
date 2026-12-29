@@ -33,7 +33,7 @@ struct KeysView: View {
                 Text(recording == nil ? ManagerText.keyNote : ManagerText.commandNote)
                     .foregroundStyle(.secondary)
                 Spacer()
-                Button(ManagerText.resetKeys, action: reset)
+                Button(DeviceText.resetKeys, action: reset)
                     .disabled(model.preferences.keys == nil)
             }
         }
@@ -42,11 +42,11 @@ struct KeysView: View {
         .onChange(of: active) { if !active { stop() } }
         .sheet(item: $conflict) { item in
             VStack(spacing: 20) {
-                Text(ManagerText.moveKey(Keys.labels[item.id]!, Keys.labels[item.from] ?? item.from,
+                Text(DeviceText.moveKey(Keys.labels[item.id]!, Keys.labels[item.from] ?? item.from,
                                          Keys.labels[item.to]!))
                 HStack {
                     Button(DeviceText.cancel) { conflict = nil }.keyboardShortcut(.cancelAction)
-                    Button(ManagerText.move) {
+                    Button(DeviceText.move) {
                         assign(item.id, to: item.to)
                         conflict = nil
                     }
@@ -61,7 +61,7 @@ struct KeysView: View {
         HStack {
             Text(Keys.labels[function]!).frame(width: 96, alignment: .leading)
             if keys.isEmpty {
-                Text(ManagerText.noKeys).foregroundStyle(.secondary)
+                Text(DeviceText.noKeys).foregroundStyle(.secondary)
                 Spacer()
             } else {
                 ScrollView(.horizontal) {
@@ -70,7 +70,7 @@ struct KeysView: View {
                             HStack(spacing: 4) {
                                 let label = Keys.labels[key] ?? key
                                 Text(label)
-                                Button(ManagerText.dropKey(label), systemImage: "xmark.circle.fill") {
+                                Button(DeviceText.dropKey(label), systemImage: "xmark.circle.fill") {
                                     assign(key, to: nil)
                                 }
                                 .buttonStyle(.plain)
@@ -82,10 +82,10 @@ struct KeysView: View {
                 }
             }
             if recording == function {
-                Text(ManagerText.recording).foregroundStyle(.tint)
+                Text(DeviceText.recording).foregroundStyle(.tint)
             } else {
-                Button(ManagerText.addKey) { record(function) }
-                    .accessibilityLabel(ManagerText.addKeyTo(Keys.labels[function]!))
+                Button(DeviceText.addKey) { record(function) }
+                    .accessibilityLabel(DeviceText.addKeyTo(Keys.labels[function]!))
             }
         }
         .frame(height: 26)

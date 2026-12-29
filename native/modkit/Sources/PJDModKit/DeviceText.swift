@@ -367,3 +367,21 @@ extension DeviceLibrary {
         }
     }
 }
+
+extension DeviceText {
+    public static let keyboard = "键盘键位"
+    public static let undo = "撤销"
+    public static let keyNote = "改了马上生效，不用重开游戏。"
+    public static let commandNote = "点别处取消。带 ⌘ 的留给系统。"
+    public static let connectKeyboard = "接上键盘才能加键。"
+    public static let noKeys = "没有键"
+    public static let addKey = "加一个键"
+    public static let recording = "按一个键…"
+    public static let move = "换过来"
+    public static let resetKeys = "恢复默认"
+    public static func addKeyTo(_ name: String) -> String { "给“\(name)”加一个键" }
+    public static func dropKey(_ name: String) -> String { "去掉“\(name)”" }
+    public static func moveKey(_ key: String, _ from: String, _ to: String) -> String {
+        "“\(key)”现在是“\(from)”，换给“\(to)”吗？"
+    }
+}

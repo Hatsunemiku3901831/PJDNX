@@ -5,7 +5,8 @@ import UIKit
 
 private var focusGame: (@convention(c) (Int32) -> Void)!
 private var quitGame: (@convention(c) () -> Void)!
-private(set) var controller: UIHostingController<PJDPage>?
+private var presented: UIViewController?
+var controller: UIHostingController<PJDPage>? { presented as? UIHostingController<PJDPage> }
 private var awaitingScene = false
 
 @_cdecl("pjd_devmods_hooks")
@@ -28,7 +29,7 @@ public func pjdDevModsLaunch() {
 }
 
 @_cdecl("pjd_devmods_showing")
-public func pjdDevModsShowing() -> Bool { controller != nil }
+public func pjdDevModsShowing() -> Bool { presented != nil }
 
 private func pendingChanged() {
     let items = pjdPending()
@@ -41,30 +42,40 @@ private func pendingChanged() {
 }
 
 func pjdShowMods() {
-    guard controller == nil else { return }
+    showPage(mods: true) {
+        let mods = pjdBoot.state == .ready ? ModModel(intake: pjdIntake) : nil
+        let game = PJDGameManager()
+        game.onBase = { mods?.reload() }
+        return UIHostingController(rootView: PJDPage(mods: mods, game: game))
+    }
+}
+
+func pjdShowKeys() {
+    showPage(mods: false) { UIHostingController(rootView: PJDKeysView(close: closePage)) }
+}
+
+private func showPage(mods: Bool, make: () -> UIViewController) {
+    guard presented == nil else { return }
     let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
     guard let scene = scenes.first(where: { $0.session.role == .windowApplication && $0.activationState == .foregroundActive }) else {
         // A cold share can finish before the scene has delivered the game's focus events.
-        awaitingScene = true
+        awaitingScene = mods
         return
     }
     let root = scene.keyWindow!.rootViewController!
-    let mods = pjdBoot.state == .ready ? ModModel(intake: pjdIntake) : nil
-    let game = PJDGameManager()
-    game.onBase = { mods?.reload() }
-    let view = UIHostingController(rootView: PJDPage(mods: mods, game: game))
+    let view = make()
     view.modalPresentationStyle = .fullScreen
     root.present(view, animated: false)
     guard root.presentedViewController === view else {
-        awaitingScene = true
+        awaitingScene = mods
         return
     }
     awaitingScene = false
-    controller = view
+    presented = view
     dm_rotation_set(nil)
     focusGame(0)
     focusGame(1)
-    pjdLogMemory("modui open")
+    if mods { pjdLogMemory("modui open") }
 }
 
 func pjdQuit() {
@@ -82,17 +93,21 @@ extension PJDHost {
     var receiveQueue: DispatchQueue { Self.receive }
 }
 
-extension ModModel {
-    func close() {
-        controller!.dismiss(animated: false) {
-            controller!.rootView.game.releaseSources()
-            controller = nil
-            dm_rotation_set(nil)
-            pjdLogMemory("modui close")
-            focusGame(2)
-            focusGame(3)
-        }
+private func closePage() {
+    presented!.dismiss(animated: false) {
+        let mods = controller
+        mods?.rootView.game.releaseSources()
+        presented = nil
+        dm_rotation_set(nil)
+        if mods != nil { pjdLogMemory("modui close") }
+        focusGame(2)
+        focusGame(3)
+        if mods == nil { pendingChanged() }
     }
+}
+
+extension ModModel {
+    func close() { closePage() }
 
     func pick(folder: Bool, game: PJDGameManager) {
         PJDPicker.show(folder: folder, from: controller!) { urls in self.take(urls, game: game) }

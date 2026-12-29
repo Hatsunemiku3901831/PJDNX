@@ -16,13 +16,33 @@ FUNCTIONS = ("Circle Cross Triangle Square L3 R3 L1 R1 L2 R2 Plus Minus Left Up 
              "LStickUp LStickDown LStickLeft LStickRight RStickUp RStickDown RStickLeft RStickRight").split()
 
 
+CHORDS = (
+    ("Square", "Triangle", "Cross"),
+    ("Square", "Triangle", "Circle"),
+    ("Square", "Cross", "Circle"),
+    ("Triangle", "Cross", "Circle"),
+    ("Square", "Triangle", "Cross", "Circle"),
+)
+CHORD_NAMES = ["".join(chord) for chord in CHORDS]
+FUNCTIONS.extend(CHORD_NAMES)
+
+
+def function_masks():
+    masks = [1 << i for i in range(len(FUNCTIONS) - len(CHORDS))]
+    masks.extend(sum(1 << FUNCTIONS.index(fn) for fn in chord) for chord in CHORDS)
+    rows = ",\n".join("    " + ", ".join(map(str, masks[i:i + 8])) for i in range(0, len(masks), 8))
+    return f"static const uint32_t pjd_masks[] = {{\n{rows}\n}};\n"
+
+
 def keymap():
     data = TABLE.read_bytes()
-    bindings = parse(data, sdk_keys())
-    rows = "".join(f"    {{&GCKeyCode{key}, {fn}}},\n" for key, fn in bindings.items())
+    bindings = parse(data, sdk_keys() & MAC_CODES.keys())
+    rows = "".join(f'    {{&GCKeyCode{key}, @"{key}", {bindings.get(key, -1)}}},\n' for key in MAC_CODES)
+    funcs = ", ".join(f'@"{fn}"' for fn in FUNCTIONS)
     return (f'#define PJD_KEYBOARD_SHA "{hashlib.sha256(data).hexdigest()}"\n'
-            'static const struct { const GCKeyCode *code; int fn; } pjd_keys[] = {\n'
-            + rows + '};\n')
+            f'static NSArray *pjd_functions(void) {{ return @[{funcs}]; }}\n'
+            'static const struct { const GCKeyCode *code; NSString *name; int fn; } pjd_keys[] = {\n'
+            + rows + '};\n' + function_masks())
 
 
 def sdk_keys():
@@ -81,7 +101,7 @@ def mac_keymap():
     funcs = ", ".join(f'@"{fn}"' for fn in FUNCTIONS)
     return (f'static key_map g_keys = {{ .fn = {{\n{rows}\n}} }};\n'
             f'static NSDictionary *pjd_codes(void) {{ return @{{\n{keys} }}; }}\n'
-            f'static NSArray *pjd_functions(void) {{ return @[{funcs}]; }}\n')
+            f'static NSArray *pjd_functions(void) {{ return @[{funcs}]; }}\n' + function_masks())
 
 
 def manager_keys():
@@ -94,6 +114,8 @@ def manager_keys():
         "GraveAccentAndTilde": "`", "Hyphen": "-", "EqualSign": "=", "OpenBracket": "[", "CloseBracket": "]",
         "Backslash": "\\", "Semicolon": ";", "Quote": "'", "Comma": ",", "Period": ".", "Slash": "/",
     }
+    for name, chord in zip(CHORD_NAMES, CHORDS):
+        display[name] = "".join(display[fn] for fn in chord)
     for n, name in enumerate("Zero One Two Three Four Five Six Seven Eight Nine".split()):
         display[name] = str(n)
     for direction, arrow, title in zip(("Left", "Up", "Right", "Down"), "←↑→↓", "左上右下"):
@@ -106,16 +128,17 @@ def manager_keys():
             display[name + mod] = side + " " + ("Option" if mod == "Alt" else mod)
     labels = "".join(f'        "{name}": {json.dumps(display.get(name, name.removeprefix("Key")), ensure_ascii=False)},\n'
                      for name in [*FUNCTIONS, *MAC_CODES])
-    order = [*defaults, *(fn for fn in FUNCTIONS if fn not in defaults)]
+    order = [fn for fn in defaults if fn not in CHORD_NAMES]
+    order.extend(fn for fn in FUNCTIONS if fn not in order)
     functions = "".join(f'        "{fn}",\n' for fn in order)
     codes = "".join(f'        {code}: "{key}",\n' for key, code in MAC_CODES.items())
     bindings = "".join(f'        "{fn}": {json.dumps(keys)},\n' for fn, keys in defaults.items())
-    return ('// From keyboard.tsv. Run .venv/bin/python -B -m pjdios.ios_keys > native/apple/devmods/manager/Keys.swift\n'
-            'enum Keys {\n'
-            f'    static let functions = [\n{functions}    ]\n'
-            f'    static let labels = [\n{labels}    ]\n'
-            f'    static let codes: [UInt16: String] = [\n{codes}    ]\n'
-            f'    static let defaults = [\n{bindings}    ]\n'
+    return ('// From keyboard.tsv. Run .venv/bin/python -B -m pjdios.ios_keys > native/modkit/Sources/PJDManage/Keys.swift\n'
+            'public enum Keys {\n'
+            f'    public static let functions = [\n{functions}    ]\n'
+            f'    public static let labels = [\n{labels}    ]\n'
+            f'    public static let codes: [UInt16: String] = [\n{codes}    ]\n'
+            f'    public static let defaults = [\n{bindings}    ]\n'
             '}\n')
 
 

@@ -135,7 +135,75 @@ static int interleavings(unsigned pressed, unsigned released) {
     return count;
 }
 
+static void face_chords(void) {
+    kbd_replace(@{@"SquareTriangleCross": @[@"KeyJ"], @"SquareTriangleCircle": @[@"KeyU"],
+                  @"SquareCrossCircle": @[@"KeyV"], @"TriangleCrossCircle": @[@"KeyB"],
+                  @"SquareTriangleCrossCircle": @[@"Spacebar"], @"Circle": @[@"Semicolon"],
+                  @"LStickLeft": @[@"KeyQ"], @"LStickRight": @[@"KeyE"]});
+    const uint64_t all = DM_BTN_A | DM_BTN_B | DM_BTN_X | DM_BTN_Y;
+    int start = publications;
+    down(KeyJ); expect(all ^ DM_BTN_A, 0, 0, 0, 0);
+    assert(publications == start + 1);
+    down(KeyU); expect(all, 0, 0, 0, 0);
+    up(KeyJ); expect(all ^ DM_BTN_B, 0, 0, 0, 0);
+    up(KeyU); neutral();
+    down(KeyV); expect(all ^ DM_BTN_X, 0, 0, 0, 0); up(KeyV);
+    down(KeyB); expect(all ^ DM_BTN_Y, 0, 0, 0, 0); up(KeyB);
+    down(KeyQ); down(KeyE);
+    down(Spacebar); expect(all, -1, 0, 1, 0);
+    down(Semicolon); expect(DM_BTN_A, -1, 0, 1, 0);
+    up(Spacebar); expect(DM_BTN_A, -1, 0, 1, 0);
+    up(Semicolon); horizontal(-1, 1);
+    kbd_reset(); neutral();
+}
+
+static void interrupt_chords(void) {
+    kbd_replace(@{@"SquareTriangleCross": @[@"LeftShift"], @"SquareTriangleCrossCircle": @[@"Spacebar", @"KeyV"],
+                  @"Triangle": @[@"KeyI"], @"Square": @[@"KeyJ"], @"Cross": @[@"KeyK"],
+                  @"Circle": @[@"KeyL", @"ReturnOrEnter"], @"L1": @[@"KeyQ"]});
+    const uint64_t all = DM_BTN_A | DM_BTN_B | DM_BTN_X | DM_BTN_Y;
+    down(Spacebar); down(KeyI); expect(DM_BTN_X, 0, 0, 0, 0);
+    up(KeyI); neutral();
+    down(Spacebar); neutral();
+    up(Spacebar); down(Spacebar); expect(all, 0, 0, 0, 0);
+    down(KeyJ); expect(DM_BTN_Y, 0, 0, 0, 0);
+    up(KeyJ); up(Spacebar); neutral();
+    down(LeftShift); down(KeyK); expect(DM_BTN_B, 0, 0, 0, 0);
+    up(KeyK); down(LeftShift); neutral();
+    up(LeftShift); down(LeftShift); expect(all ^ DM_BTN_A, 0, 0, 0, 0);
+    down(KeyL); expect(DM_BTN_A, 0, 0, 0, 0);
+    up(KeyL); up(LeftShift); neutral();
+    down(KeyI); down(KeyV); down(LeftShift); down(KeyQ); down(KeyI);
+    expect(all | DM_BTN_L, 0, 0, 0, 0);
+    down(ReturnOrEnter); expect(DM_BTN_A | DM_BTN_X | DM_BTN_L, 0, 0, 0, 0);
+    up(ReturnOrEnter); up(KeyI); up(KeyQ); neutral();
+    up(KeyV); up(LeftShift); neutral();
+}
+
+static void remap(void) {
+    kbd_replace(@{@"Circle": @[@"KeyZ", @"F12"]});
+    down(KeyZ); expect(DM_BTN_A, 0, 0, 0, 0);
+    down(F12); up(KeyZ); expect(DM_BTN_A, 0, 0, 0, 0);
+    up(F12); neutral();
+    assert(!kbd_key(GCKeyCodeSemicolon, YES));
+    assert(!kbd_key(GCKeyCodeReturnOrEnter, YES));
+    assert(!kbd_key(GCKeyCodeKeyQ, YES));
+    neutral();
+    down(F12);
+    kbd_replace(@{@"LStickLeft": @[@"KeyJ"], @"LStickRight": @[@"KeyE"]});
+    neutral();
+    down(KeyJ); down(KeyE); horizontal(-1, 1);
+    up(KeyJ); horizontal(0, 1);
+    kbd_replace(@{});
+    neutral();
+    assert(!kbd_key(GCKeyCodeKeyE, YES));
+    kbd_replace(nil);
+}
+
 int main(void) {
+    face_chords();
+    interrupt_chords();
+    remap();
     individual();
     chords();
     slides();

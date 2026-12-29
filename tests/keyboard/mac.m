@@ -22,6 +22,18 @@ int main(void) {
         pjd_key(15, false); expect(0, 0, 1);
         pjd_key(13, true); pjd_key(12, true);
         kbd_clear_locked(); expect(0, 0, 0);
+        assert(!pjd_configure_keys(@{@"SquareTriangleCross": @[@"KeyJ"],
+                                     @"SquareTriangleCrossCircle": @[@"Spacebar"], @"Triangle": @[@"KeyI"]}));
+        pjd_key(49, true); expect(DM_BTN_A | DM_BTN_B | DM_BTN_X | DM_BTN_Y, 0, 0);
+        pjd_key(38, true); pjd_key(49, false); expect(DM_BTN_B | DM_BTN_X | DM_BTN_Y, 0, 0);
+        pjd_key(38, false); expect(0, 0, 0);
+        pjd_key(49, true); pjd_key(34, true); expect(DM_BTN_X, 0, 0);
+        pjd_key(34, false); pjd_key(49, true); expect(0, 0, 0);
+        pjd_key(49, false); pjd_key(49, true); expect(DM_BTN_A | DM_BTN_B | DM_BTN_X | DM_BTN_Y, 0, 0);
+        pjd_key(49, false); pjd_key(38, true); pjd_key(34, true); expect(DM_BTN_X, 0, 0);
+        pjd_key(34, false); expect(0, 0, 0);
+        pjd_key(38, false); pjd_key(38, true); expect(DM_BTN_B | DM_BTN_X | DM_BTN_Y, 0, 0);
+        pjd_key(38, false); expect(0, 0, 0);
         assert(!pjd_configure_keys(@{@"Circle": @[@"KeyZ", @"F12"]}));
         assert(!pjd_key(36, true) && !pjd_key(12, true));
         pjd_key(6, true); pjd_key(111, true); pjd_key(6, false);

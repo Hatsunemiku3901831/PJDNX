@@ -2,6 +2,7 @@
 // (front_ios.m dm_setting_live), grouped as on the settings screen but without its headings, one row each, so the menu stays short over the game (its text size is fixed: front_ios.m
 // startGame). A pick is saved as Play saves it (LauncherModel.choose), so the settings screen shows it at the next start; a setting an env file fixes is shown, not changed. Settings
 // that need the next start (language, pipelines, the frame rate and so on), and ranges without live support, stay on the settings screen, which the menu's title points to.
+import PJDModKit
 import UIKit
 
 var gameMenuModel: LauncherModel?   // the settings screen's model (Launcher.swift); nil in an app without one: the menu has the layout only
@@ -45,6 +46,9 @@ private func gameMenuItems() -> [UIMenuElement] {
         controls.append(UIAction(title: GameMenuText.tap.text, state: tapOn ? .on : .off) { _ in dm_pad_tap_set(!tapOn) })
     }
     if dm_pad_custom_offered() { controls.append(touchControlsMenu()) }
+    controls.append(UIAction(title: DeviceText.keyboard, image: UIImage(systemName: "keyboard")) { _ in
+        pjdShowKeys()
+    })
     var items: [UIMenuElement] = []
     var placed = false
     if let m = gameMenuModel {

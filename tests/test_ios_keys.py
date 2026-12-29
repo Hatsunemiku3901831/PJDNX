@@ -36,8 +36,21 @@ class KeyboardTest(unittest.TestCase):
                 ios_keys.parse(data, KNOWN)
 
     def test_manager_keys(self):
-        source = ROOT / "native/apple/devmods/manager/Keys.swift"
+        source = ROOT / "native/modkit/Sources/PJDManage/Keys.swift"
         self.assertEqual(source.read_bytes(), ios_keys.manager_keys().encode())
+
+    def test_default_chords(self):
+        defaults = ios_keys.parse(ios_keys.TABLE.read_bytes(), ios_keys.MAC_CODES)
+        self.assertEqual(len(ios_keys.FUNCTIONS), 29)
+        self.assertEqual(ios_keys.FUNCTIONS[defaults["Spacebar"]], "SquareTriangleCrossCircle")
+        self.assertEqual([ios_keys.FUNCTIONS[defaults["Key" + k]] for k in "QEUO"], ["L1", "R1", "L2", "R2"])
+        self.assertEqual([ios_keys.FUNCTIONS[defaults["Key" + k]] for k in "IJKL"],
+                         ["Triangle", "Square", "Cross", "Circle"])
+        self.assertEqual([k for k, fn in defaults.items() if fn == 0], ["KeyL", "ReturnOrEnter"])
+        self.assertNotIn("Semicolon", defaults)
+        for name in ("RStickLeft", "LStickLeft", "LStickRight"):
+            self.assertNotIn(ios_keys.FUNCTIONS.index(name), defaults.values())
+        self.assertEqual([k for k, fn in defaults.items() if fn >= 24], ["Spacebar"])
 
     def test_keyboard_wiring(self):
         source = (NX / "dm/ios/Sources/DmGamepad.m").read_text()

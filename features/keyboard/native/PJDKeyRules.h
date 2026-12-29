@@ -2,7 +2,7 @@
 #include "input_map.h"
 
 static struct {
-    bool down[KBD_COUNT];
+    enum { KBD_UP, KBD_HELD, KBD_INTERRUPTED } state[KBD_COUNT];
     uint32_t held;
     int owner[2][2];  // [stick][axis], zero for neutral, otherwise IM_LUP ... IM_RRIGHT
 } kbd;
@@ -28,13 +28,21 @@ static int32_t kbd_axis(int stick, int axis) {
 }
 
 static bool kbd_update(size_t i, bool pressed) {
-    kbd.down[i] = pressed;
+    // An interrupted shortcut stays physically down until release, including during key repeat.
+    if ((kbd.state[i] != KBD_UP) == pressed) return false;
+    kbd.state[i] = pressed ? KBD_HELD : KBD_UP;
+    int fn = kbd_fn(i);
+    bool interrupt = pressed && fn < 4;
     uint32_t before = kbd.held;
     kbd.held = 0;
-    for (size_t j = 0; j < KBD_COUNT; ++j)
-        if (kbd.down[j]) kbd.held |= 1u << kbd_fn(j);
+    for (size_t j = 0; j < KBD_COUNT; ++j) {
+        if (kbd.state[j] != KBD_HELD) continue;
+        int active = kbd_fn(j);
+        if (interrupt && active > IM_RRIGHT) kbd.state[j] = KBD_INTERRUPTED;
+        else kbd.held |= pjd_masks[active];
+    }
     bool changed = before != kbd.held;
-    if (changed && kbd_fn(i) >= IM_LUP) kbd_direction(kbd_fn(i), pressed);
+    if (changed && fn >= IM_LUP && fn <= IM_RRIGHT) kbd_direction(fn, pressed);
     return changed;
 }
 

@@ -3,6 +3,10 @@
 #pragma once
 #include <stdbool.h>
 
+#ifdef __OBJC__
+@class NSString;
+#endif
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -12,6 +16,11 @@ bool dm_pad_tap(void);   // DmGamepad.m: Tap mode (no controls, every touch to t
 bool dm_pad_tap_offered(void);   // Tap only in handheld mode
 void dm_pad_tap_set(bool on);   // releases every touch first, and is saved for the next start
 void pjd_edit_pad(void);
+void pjd_keys_reload(void);
+bool pjd_keyboard_connected(void);
+#ifdef __OBJC__
+void pjd_record_key(void (^record)(NSString *key));
+#endif
 bool dm_pad_custom_offered(void);   // touch controls are active (not in Tap, no controller connected, not hidden by keyboard use)
 bool dm_pad_swap_face(void);   // A/B and X/Y swapped on the touch diamond
 void dm_pad_swap_face_set(bool on);

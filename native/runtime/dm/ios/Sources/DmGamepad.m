@@ -1,7 +1,7 @@
 #include "PJDBuild.h"
 // EDAN: symmetric touch keys, and two undrawn sticks that take any other touch in their half. See PJDPad.h and PJDPadEditor.h.
 //   The virtual gamepad (all but the menu button) hides while a physical controller is connected, and after a mapped physical keyboard key press until a direct screen touch or keyboard disconnect; unclaimed touches go to the game only when a local game viewport exists. Physical controllers keep every button (D-pad and right stick included) and map by position: bottom = B, right = A, left = Y, top = X (same positions as on a Switch controller); a Nintendo pad maps by its labels (pad_apple.h).
-//   EDAN physical keyboard bindings are compiled from keyboard.tsv.
+//   EDAN physical keyboard defaults come from keyboard.tsv.
 //   Each physical controller is a player of its own (local co-op), as on the Mac: the first one connected is player 1, together with the touch gamepad and physical keyboard, the next player 2, and so on up to 8; see "Physical controllers" below.
 //   Shaking the phone shakes the controller (DM_BTN_SHAKE: its six-axis sensor, hle_hid.c), whichever controls are in use; see "Shaking the phone" below.
 #import <UIKit/UIKit.h>
@@ -223,6 +223,7 @@ static BOOL parseMenuPosition(NSString *value, CGPoint *out) {
 
 - (instancetype)initWithFrame:(CGRect)f {
     if ((self = [super initWithFrame:f])) {
+        pjd_keys_reload();
         _layout = dm_layout(self.bounds, UIEdgeInsetsZero, NO, CGRectNull, DM_PICTURE_16_9);   // until the front end arranges it
         [self registerForTraitChanges:@[UITraitDisplayScale.class] withHandler:^(id<UITraitEnvironment> environment, UITraitCollection *previous) {
             [(UIView *)environment setNeedsLayout];
@@ -735,9 +736,10 @@ static void placeLabel(CATextLayer *t, CGPoint c, CGFloat fs) {
     return YES;
 }
 - (void)handleKeyboard:(GCKeyboardInput *)keyboard keyCode:(GCKeyCode)keyCode pressed:(BOOL)pressed {
+    BOOL cmd = [keyboard buttonForKeyCode:GCKeyCodeLeftGUI].isPressed || [keyboard buttonForKeyCode:GCKeyCodeRightGUI].isPressed;
+    if (kbd_record) { kbd_capture(keyCode, pressed, cmd); return; }
     if (![self keyboardAllowed]) { kbd_reset(); return; }
     if (cp_handle_key(keyCode, pressed)) return;
-    BOOL cmd = [keyboard buttonForKeyCode:GCKeyCodeLeftGUI].isPressed || [keyboard buttonForKeyCode:GCKeyCodeRightGUI].isPressed;
     if (pressed && (cmd || keyCode == GCKeyCodeLeftGUI || keyCode == GCKeyCodeRightGUI)) return;
     if (kbd_key(keyCode, pressed) && pressed && !_padConnected && !_kbHidden) {
         _kbHidden = YES;

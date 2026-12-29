@@ -2629,7 +2629,7 @@
       "sha256": "e8f33d2e0457fc8eb29e939a76cdca4eb3fa55caa6e485fddfef2353532224a6",
       "git_blob_sha": "7dd94146f9e47d2202f248957bbc80afa9e166f3",
       "category": "ios",
-      "local_sha256": "ddf9e7c4a20892b316219007f9353d471e3a3d762ab72c1e931bb3f1769db723"
+      "local_sha256": "f8402ac1b9ec31485efe8f2efefdb586cabded2eeae15ffb30fa4ce86db0412f"
     },
     {
       "path": "dm/ios/Sources/DmGamepad.m",
@@ -2638,7 +2638,7 @@
       "sha256": "f9cd763fb1b7dd30fc17e0414c3512cdeffcd68c30c93663a1c8a16a03d886e8",
       "git_blob_sha": "0855e017028b93a34feccb4ba3c955d14ad02cda",
       "category": "ios",
-      "local_sha256": "1ab8ccadc7741459108e902487d821d58b20cf3f641aa0f8e1ed645f80a79968"
+      "local_sha256": "de698673b2440ce66f38979e70576f3a40d660d36b128c89a15d80127e25e4f7"
     },
     {
       "path": "dm/ios/Sources/DmHostingController.swift",
@@ -2679,7 +2679,7 @@
       "sha256": "38aaa0542d4ec4c96816130eabbcef86296353b94ca49fab29a20a37eaded473",
       "git_blob_sha": "b15849e393b8842df2c02f232b737f7af53b3cef",
       "category": "ios",
-      "local_sha256": "cc6d039e07bce106a6854663298b893dcb3198a41e2481a42a3f23e6b72474e5"
+      "local_sha256": "7abcda76fdd3a5e262c69e361b3430ec8770a9a85899923efa12521c75301e0a"
     },
     {
       "path": "dm/ios/Sources/Launcher.swift",

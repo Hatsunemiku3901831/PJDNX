@@ -1,6 +1,6 @@
-// From keyboard.tsv. Run .venv/bin/python -B -m pjdios.ios_keys > native/apple/devmods/manager/Keys.swift
-enum Keys {
-    static let functions = [
+// From keyboard.tsv. Run .venv/bin/python -B -m pjdios.ios_keys > native/modkit/Sources/PJDManage/Keys.swift
+public enum Keys {
+    public static let functions = [
         "Up",
         "Left",
         "Down",
@@ -9,24 +9,29 @@ enum Keys {
         "Square",
         "Cross",
         "Circle",
-        "LStickLeft",
-        "LStickRight",
-        "RStickLeft",
         "RStickRight",
         "L1",
         "R1",
-        "Plus",
         "L2",
         "R2",
+        "Plus",
         "L3",
         "R3",
         "Minus",
         "LStickUp",
         "LStickDown",
+        "LStickLeft",
+        "LStickRight",
         "RStickUp",
         "RStickDown",
+        "RStickLeft",
+        "SquareTriangleCross",
+        "SquareTriangleCircle",
+        "SquareCrossCircle",
+        "TriangleCrossCircle",
+        "SquareTriangleCrossCircle",
     ]
-    static let labels = [
+    public static let labels = [
         "Circle": "○",
         "Cross": "×",
         "Triangle": "△",
@@ -51,6 +56,11 @@ enum Keys {
         "RStickDown": "右摇杆向下",
         "RStickLeft": "右摇杆向左",
         "RStickRight": "右摇杆向右",
+        "SquareTriangleCross": "□△×",
+        "SquareTriangleCircle": "□△○",
+        "SquareCrossCircle": "□×○",
+        "TriangleCrossCircle": "△×○",
+        "SquareTriangleCrossCircle": "□△×○",
         "KeyA": "A",
         "KeyS": "S",
         "KeyD": "D",
@@ -126,7 +136,7 @@ enum Keys {
         "DownArrow": "↓",
         "UpArrow": "↑",
     ]
-    static let codes: [UInt16: String] = [
+    public static let codes: [UInt16: String] = [
         0: "KeyA",
         1: "KeyS",
         2: "KeyD",
@@ -202,24 +212,22 @@ enum Keys {
         125: "DownArrow",
         126: "UpArrow",
     ]
-    static let defaults = [
+    public static let defaults = [
         "Up": ["KeyW", "UpArrow"],
         "Left": ["KeyA", "LeftArrow"],
         "Down": ["KeyS", "DownArrow"],
         "Right": ["KeyD", "RightArrow"],
-        "Triangle": ["KeyO"],
-        "Square": ["KeyK"],
-        "Cross": ["KeyL"],
-        "Circle": ["Semicolon", "ReturnOrEnter"],
-        "LStickLeft": ["KeyQ"],
-        "LStickRight": ["KeyE"],
-        "RStickLeft": ["KeyI"],
+        "Triangle": ["KeyI"],
+        "Square": ["KeyJ"],
+        "Cross": ["KeyK"],
+        "Circle": ["KeyL", "ReturnOrEnter"],
         "RStickRight": ["KeyP"],
-        "L1": ["LeftShift"],
-        "R1": ["Spacebar"],
+        "L1": ["KeyQ"],
+        "R1": ["KeyE"],
+        "L2": ["KeyU"],
+        "R2": ["KeyO"],
+        "SquareTriangleCrossCircle": ["Spacebar"],
         "Plus": ["Escape"],
-        "L2": ["KeyZ"],
-        "R2": ["KeyC"],
         "L3": ["KeyF"],
         "R3": ["KeyG"],
         "Minus": ["Tab"],

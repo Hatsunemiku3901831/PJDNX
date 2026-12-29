@@ -130,20 +130,10 @@ extension ManagerText {
 
 extension ManagerText {
     static let keys = "键位"
-    static let noKeys = "没有键"
-    static let addKey = "加一个键"
-    static let recording = "按一个键…"
     static let commandNote = "点别处取消。带 ⌘ 的留给菜单。"
     static let keyNote = "下次开游戏生效。"
-    static let move = "换过来"
-    static let resetKeys = "恢复默认"
     static let keyAction = "改键位"
     static let resetKeyAction = "恢复默认键位"
-    static func addKeyTo(_ name: String) -> String { "给“\(name)”加一个键" }
-    static func dropKey(_ name: String) -> String { "去掉“\(name)”" }
-    static func moveKey(_ key: String, _ from: String, _ to: String) -> String {
-        "“\(key)”现在是“\(from)”，换给“\(to)”吗？"
-    }
 }
 
 extension ManagerText {
