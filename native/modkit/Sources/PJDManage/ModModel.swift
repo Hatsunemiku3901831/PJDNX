@@ -129,6 +129,8 @@ public final class ModModel: ObservableObject {
         self.task = task
         let selected = pending, flag = task.flag
         results = []
+        source = ""
+        step = nil
         importing = true
         showingImport = true
         queue.async { [inbox = intake.inbox] in

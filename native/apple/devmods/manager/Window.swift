@@ -55,10 +55,14 @@ private struct ManagerWindow: View {
         case .missing(let path):
             VStack {
                 Text(ManagerText.missing(path))
+                if let message = model.dataBlocked { Text(message) }
                 HStack {
                     Button(ManagerText.retry, action: model.start)
-                    Button(ManagerText.useData) { model.pickData(existing: true) }
-                    Button(ManagerText.fresh) { model.relocate(.fresh) }
+                    Group {
+                        Button(ManagerText.useData) { model.pickData(existing: true) }
+                        Button(ManagerText.fresh) { model.relocate(.fresh) }
+                    }
+                    .disabled(model.dataBlocked != nil)
                 }
                 .disabled(model.moving != nil)
             }
@@ -71,17 +75,33 @@ private struct ManagerWindow: View {
                 .navigationSplitViewColumnWidth(180)
             } detail: {
                 VStack(spacing: 0) {
-                    if model.interrupted {
-                        HStack {
-                            Text(ManagerText.interrupted)
-                            Button(ManagerText.log, action: model.showLog)
-                        }.padding(.vertical, 6)
+                    VStack(spacing: 0) {
+                        if model.interrupted {
+                            HStack {
+                                Text(ManagerText.interrupted)
+                                Button(ManagerText.log, action: model.showLog)
+                            }.padding(.vertical, 6)
+                        }
+                        if model.page == .mods {
+                            if let mods = model.mods { ModView(model: model, mods: mods) }
+                            else if !model.hasGame { Text(ManagerText.needGame) }
+                        }
+                        else if model.page == .game, let game = model.game { GameView(model: model, game: game) }
                     }
-                    if model.page == .mods {
-                        if let mods = model.mods { ModView(model: model, mods: mods) }
-                        else if !model.hasGame { Text(ManagerText.needGame) }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    Divider()
+                    HStack {
+                        ProfileMenu(model: model).labelStyle(.titleOnly).fixedSize()
+                        Spacer()
+                        Button(DeviceText.receive) { model.pickMods(folder: false) }
+                            .disabled(model.modBusy || model.game?.busy == true)
+                        Button(DeviceText.apply) { model.mods?.apply() }
+                            .disabled(!model.pendingChanges || model.modBusy || model.game?.busy == true)
+                        Button(model.playTitle, action: model.play)
+                            .buttonStyle(.borderedProminent)
+                            .disabled(!model.canPlay)
                     }
-                    else if model.page == .game, let game = model.game { GameView(model: model, game: game) }
+                    .padding(10)
                 }
             }
             .onChange(of: undoManager, initial: true) { _, manager in model.edits.manager = manager }
@@ -89,21 +109,7 @@ private struct ManagerWindow: View {
             .navigationTitle(model.modsState.profiles.name)
             .navigationSubtitle(ManagerText.summary(model.mods?.page))
             .toolbar {
-                ToolbarItem {
-                    ProfileMenu(model: model)
-                        .labelStyle(.iconOnly)
-                        .accessibilityLabel(ManagerText.profiles)
-                }
                 ToolbarItem { SearchBox(model: model).frame(width: 180).disabled(!model.viewingMods) }
-                ToolbarItemGroup(placement: .automatic) {
-                    Button(DeviceText.receive, systemImage: "square.and.arrow.down") { model.pickMods(folder: false) }
-                        .disabled(model.modBusy || model.game?.busy == true)
-                    Button(DeviceText.apply, systemImage: "checkmark.circle") { model.mods?.apply() }
-                        .disabled(!model.pendingChanges || model.modBusy || model.game?.busy == true)
-                    Button(model.playTitle, systemImage: "play.fill", action: model.play)
-                        .buttonStyle(.borderedProminent)
-                        .disabled(!model.canPlay)
-                }
             }
             .alert(model.modsState.notice?.title ?? "",
                    isPresented: Binding(get: { model.modsState.notice != nil },
@@ -224,7 +230,6 @@ private struct ProfileForm: View {
     }
 }
 
-// SwiftUI's searchable always places the field after the play button on macOS.
 private struct SearchBox: NSViewRepresentable {
     @ObservedObject var model: Manager
 

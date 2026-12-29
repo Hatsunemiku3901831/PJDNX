@@ -152,6 +152,14 @@ final class RelocateTests {
         let gone = place.appendingPathComponent("gone")
         try fm.moveItem(at: disk, to: gone)
         #expect(try session.start(host: Host(other)) == nil)
+        // The save lock is gone with the disk, so only the notification knows about the game.
+        session.gameChanged(true)
+        for request in [Relocation.use(home), .fresh] {
+            #expect(throws: ModKitError.self) {
+                try session.relocate(request, app: "测试") { _ in Issue.record("不该问"); return .cancel }
+            }
+        }
+        session.gameChanged(false)
         if retry {
             try fm.moveItem(at: gone, to: disk)
         } else {

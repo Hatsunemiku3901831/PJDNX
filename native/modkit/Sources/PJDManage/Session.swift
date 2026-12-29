@@ -61,12 +61,12 @@ public final class Session {
         return true
     }
 
-    public func start(host: ManageHost) throws -> (intake: Intake, mods: ModModel?)? {
+    public func start(host: ManageHost) throws -> (intake: Intake, boot: DeviceBoot.State, mods: ModModel?)? {
         guard try locate() else { return nil }
         let intake = Intake(host: host)
         try withExtendedLifetime(acquire()) { _ in try intake.start() }
-        let mods = DeviceBoot(host.home).state == .ready ? ModModel(intake: intake) : nil
-        return (intake, mods)
+        let boot = DeviceBoot(host.home).state
+        return (intake, boot, boot == .ready ? ModModel(intake: intake) : nil)
     }
 
     public func changeData(_ work: () throws -> Void) throws -> Bool {

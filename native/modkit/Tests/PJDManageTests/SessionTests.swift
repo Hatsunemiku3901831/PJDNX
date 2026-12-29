@@ -42,6 +42,15 @@ final class SessionTests {
         #expect(!FileManager.default.fileExists(atPath: folder.path))
     }
 
+    @Test func openingState() throws {
+        let host = StartupHost(session: session)
+        let empty = try #require(try session.start(host: host))
+        #expect(empty.boot == .empty && empty.mods == nil)
+        try Data([0]).writeFile(host.home.content.appendingPathComponent("romfs.img"))
+        let broken = try #require(try session.start(host: host))
+        #expect(broken.boot == .broken && broken.mods == nil)
+    }
+
     @Test(arguments: [false, true])
     func openingAndActions(playing: Bool) throws {
         let host = StartupHost(session: session), fm = FileManager.default

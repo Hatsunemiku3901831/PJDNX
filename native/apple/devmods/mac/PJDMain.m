@@ -114,6 +114,16 @@ static BOOL enoughSpace(void) {
     return NO;
 }
 
+// The manager decodes the same file strictly, so a number is no switch here either.
+static BOOL validSettings(NSDictionary *settings) {
+    for (NSString *name in @[@"fullscreen", @"metalfx", @"display120"]) {
+        id value = settings[name];
+        if (value && CFGetTypeID((__bridge CFTypeRef)value) != CFBooleanGetTypeID()) return NO;
+    }
+    id folder = settings[@"screenshots"];
+    return !folder || [folder isKindOfClass:NSString.class];
+}
+
 static BOOL configure(NSString *place, NSString *documents, NSString *code, NSDictionary *built, NSDictionary *plan) {
     NSString *path = [place stringByAppendingPathComponent:@"settings.json"];
     NSDictionary *settings = nil;
@@ -126,9 +136,9 @@ static BOOL configure(NSString *place, NSString *documents, NSString *code, NSDi
             return NO;
         }
     }
-    NSString *keyError = pjd_configure_keys(settings[@"keys"]);
-    if (keyError) {
-        alert(path, keyError, @"好", nil);
+    NSString *problem = validSettings(settings) ? pjd_configure_keys(settings[@"keys"]) : @"设置格式不对。";
+    if (problem) {
+        alert(path, problem, @"好", nil);
         return NO;
     }
     for (NSString *k in NSProcessInfo.processInfo.environment) {

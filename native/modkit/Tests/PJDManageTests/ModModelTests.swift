@@ -78,6 +78,18 @@ import Testing
         #expect(mods.page.resources.map(\.title) == ["A", "B", "C"])
     }
 
+    @Test func secondBatch() async throws {
+        let mods = try model()
+        for name in ["A", "B"] {
+            try intake.inbox.receive(resource(name))
+            mods.pending = intake.pending
+            mods.importAll()
+            #expect(mods.source.isEmpty && mods.step == nil)
+            await drain(host.modQueue)
+            #expect(mods.source == DeviceText.source(name, index: 1, count: 1) && mods.step != nil)
+        }
+    }
+
     @Test func changedPCPriority() async throws {
         let fm = FileManager.default
         let folder = home.inbox.appendingPathComponent("mods")

@@ -87,12 +87,12 @@ final class Manager: ObservableObject, ManageHost {
                         }
                         return
                     }
+                    DispatchQueue.main.async { self.watchGame() }
                 }
                 guard let library = try session.start(host: self) else {
                     DispatchQueue.main.async { self.state = .missing(self.session.data.path) }
                     return
                 }
-                let boot = DeviceBoot(home).state
                 let saved = try Preferences(app: app, place: session.place)
                 let notes = try Notes(home: home), profiles = session.profiles!
                 let received = library.intake.pending.count
@@ -105,12 +105,11 @@ final class Manager: ObservableObject, ManageHost {
                     mods = library.mods
                     game = GameModel(host: self, importer: GameImport(home), received: received)
                     observeModels()
-                    watchGame()
                     hasGame = mods != nil
                     page = hasGame ? .mods : .game
-                    needsPreparation = boot == .prepare
+                    needsPreparation = library.boot == .prepare
                     state = .ready
-                    game.enter(boot)
+                    game.enter(library.boot)
                     if !early.isEmpty {
                         receive(early)
                         early = []
@@ -155,11 +154,11 @@ final class Manager: ObservableObject, ManageHost {
     private func watchGame() {
         let center = NSWorkspace.shared.notificationCenter
         for name in [NSWorkspace.didLaunchApplicationNotification, NSWorkspace.didTerminateApplicationNotification] {
-            center.publisher(for: name).sink { [weak self] note in
+            center.addObserver(forName: name, object: nil, queue: .main) { [self] note in
                 let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
-                guard let self, app?.bundleIdentifier == self.gameID else { return }
-                self.gameChanged(name == NSWorkspace.didLaunchApplicationNotification)
-            }.store(in: &observations)
+                guard app?.bundleIdentifier == gameID else { return }
+                gameChanged(name == NSWorkspace.didLaunchApplicationNotification)
+            }
         }
         gameChanged(!NSRunningApplication.runningApplications(withBundleIdentifier: gameID).isEmpty)
     }
@@ -294,13 +293,15 @@ final class Manager: ObservableObject, ManageHost {
         modQueue.async { [self] in
             let boot = DeviceBoot(home).state
             DispatchQueue.main.async { [self] in
-                if boot == .ready {
-                    if let mods {
-                        mods.reload()
-                    } else {
-                        mods = ModModel(intake: intake!)
-                        observeMods()
-                    }
+                if boot != .ready {
+                    mods = nil
+                    pendingChanges = false
+                    edits.manager?.removeAllActions()
+                } else if let mods {
+                    mods.reload()
+                } else {
+                    mods = ModModel(intake: intake!)
+                    observeMods()
                 }
                 hasGame = boot == .ready
                 needsPreparation = boot == .prepare
@@ -413,7 +414,8 @@ extension Manager {
     }
 
     func relocate(_ request: Relocation) {
-        if case .ready = state, busy || dataBlocked != nil { return }
+        guard dataBlocked == nil else { return }
+        if case .ready = state, busy { return }
         let flag = Progress(totalUnitCount: 0)
         moving = flag
         progress = (ManagerText.moving, "", nil, flag)

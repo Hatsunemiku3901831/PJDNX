@@ -2,12 +2,18 @@ import PJDModKit
 import Combine
 import Foundation
 
-private var damaged = Set<String>()
+// A full check takes long, so its result outlives the page. Each data directory keeps its own.
+private var checks = [String: Set<String>]()
 
 public final class GameModel: ObservableObject {
     private let host: ManageHost
     private var queue: DispatchQueue { host.gameQueue }
     private let importer: GameImport
+    private let folder: String
+    private var damaged: Set<String> {
+        get { checks[folder] ?? [] }
+        set { checks[folder] = newValue }
+    }
     private var picked = [URL](), scoped = [URL](), sources = [URL]()
     private var originalFiles = [URL](), keyFiles = [URL]()
     private var task: ManageTask?
@@ -40,6 +46,7 @@ public final class GameModel: ObservableObject {
     public init(host: ManageHost, importer: GameImport, received: Int) {
         self.host = host
         self.importer = importer
+        folder = host.home.content.path
         self.received = received
         let initial = host.gameQueue.sync { try! importer.scan([]) }
         scan = initial

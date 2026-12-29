@@ -55,7 +55,8 @@ final class Host: ManageHost {
     }
     deinit { try? FileManager.default.removeItem(at: root) }
 
-    private func model(bad: String = "") throws -> GameModel {
+    private func model(_ other: Host? = nil, bad: String = "") throws -> GameModel {
+        let host = other ?? host
         let rows = try JSON.read(fixtures.appendingPathComponent("expected.json").path)["records"].items
         let records = try rows.map { row in
             let name = try row["name"].text
@@ -65,15 +66,18 @@ final class Host: ManageHost {
                                   label: "包 \(name)", songs: songs, version: row["version"].integer,
                                   sha256: name == bad ? "wrong" : row["sha256"].text, index: row["index"].text)
         }
-        return GameModel(host: host, importer: GameImport(home, records, others: []), received: 0)
+        return GameModel(host: host, importer: GameImport(host.home, records, others: []), received: 0)
     }
 
     private func settle(_ game: GameModel) async {
-        while game.busy {
-            await withCheckedContinuation { continuation in
-                host.gameQueue.async { DispatchQueue.main.async { continuation.resume() } }
-            }
-        }
+        while game.busy { try! await Task.sleep(for: .milliseconds(1)) }
+    }
+
+    private func damage() throws {
+        let image = home.content.appendingPathComponent("romfs.img")
+        var data = try Data(contentsOf: image)
+        data[32] ^= 1
+        try data.write(to: image)
     }
 
     private func select(_ game: GameModel, _ package: String = "plain.pkg") async throws {
@@ -216,10 +220,7 @@ final class Host: ManageHost {
         try await select(first)
         first.run()
         await settle(first)
-        let image = home.content.appendingPathComponent("romfs.img")
-        var data = try Data(contentsOf: image)
-        data[32] ^= 1
-        try data.write(to: image)
+        try damage()
         first.verify()
         await settle(first)
         let game = try model()
@@ -233,5 +234,33 @@ final class Host: ManageHost {
         game.verify()
         await settle(game)
         #expect(game.message == "5 份都是好的。")
+    }
+
+    // Moving to another data directory builds a new model, and so does coming back.
+    @Test func damageStaysWithData() async throws {
+        let other = Host(root.appendingPathComponent("other"))
+        try DeviceInbox(other.home).start()
+        try FileManager.default.copyItem(at: fixtures.appendingPathComponent("plain.pkg"), to: source)
+        for host in [host, other] {
+            let game = try model(host)
+            game.take(try DeviceIntake([source]), scoped: [])
+            await settle(game)
+            game.run()
+            await settle(game)
+        }
+        try damage()
+        let first = try model()
+        first.verify()
+        await settle(first)
+        let second = try model(other)
+        #expect(!second.bad(try #require(second.installedBase)))
+        second.take(try DeviceIntake([source]), scoped: [])
+        await settle(second)
+        #expect(second.checked.isEmpty)
+        second.verify()
+        await settle(second)
+        #expect(second.message == "5 份都是好的。")
+        let back = try model()
+        #expect(back.bad(try #require(back.installedBase)))
     }
 }
