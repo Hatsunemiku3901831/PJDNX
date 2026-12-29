@@ -39,7 +39,7 @@ iOS 每版只构建设备端导入应用，歌曲包在设备上导入。`check`
 
 ## 已定结论与规则
 
-- iOS 签名用自己的开发团队，描述文件需包含目标设备。免费的个人团队也行，描述文件 7 天到期，一台设备最多同时装 3 个应用。现行构建不再请求 `increased-memory-limit`。设置 `PJD_TEAM` 及 `PJD_BUNDLE_PREFIX` 或用 `--team` 和 `--bundle-prefix`。默认前缀 1.0.9 是 `local.pjdios.jp109`，1.0.8 是 `local.pjdios.jp108`，后面自动加 `.diva`。本机没有合用的描述文件时，`sign` 后面加 `--provision`，让 Xcode 去更新。
+- iOS 签名用自己的开发团队，描述文件需包含目标设备。免费的个人团队也行，描述文件 7 天到期，一台设备最多同时装 3 个应用。现行构建不再请求 `increased-memory-limit`。设置 `PJD_TEAM` 及 `PJD_BUNDLE_PREFIX` 或用 `--team` 和 `--bundle-prefix`。默认前缀 1.0.9 是 `local.pjdios.jp109`，1.0.8 是 `local.pjdios.jp108`，后面自动加 `.diva`。本机没有合用的描述文件时，`sign` 后面加 `--provision`，让 Xcode 去更新。没到期时它沿用旧的那份，想提前续 7 天，先把 `~/Library/Developer/Xcode/UserData/Provisioning Profiles/` 里这个应用的旧描述文件挪走，再签再装，2026-12-29 这样续成过一次。
 - [common.py](../../pjdios/common.py) 解析本机挂载。可用 `PJD_CLANG` 指定编译器。历史研究使用的 `PJD_MODS` 指向原始 Steam 包。
 - Windows 验证和 Module 探针只保留历史专题。现行工具为明文导入、生成表、构建应用和文档检查，见下方归属及 [catalog](catalog.md)。
 - [文档检查](../../tools/check_index.py) 在公开克隆中核对入口卡、仓内链接和代码归属。本机另核对 PLAN、交接、A1、全部专题与证据。迁移后的标准库复验、离线核对页和历史工作流见下方本机专题。A1 需求文档自 2026-12-20 起作废，入口卡里指向它的链接只作历史出处。
@@ -51,7 +51,7 @@ iOS 每版只构建设备端导入应用，歌曲包在设备上导入。`check`
 - [ ] Ghidra 导出、原始 `verification.json` 和完整元数据目录未随迁。缺失的独立核验不计入验收。
 - [ ] `test_real_inputs` 需原始 Module 对象，本机未启用。（M6）
 - [ ] [Windows 核验记录](../../private/nx/verified.json) 保留 5 个历史 NCA 签名异常；本轮只核对现成明文与既有摘要，来源风险未关闭，归 [host](host.md)。（跨里程碑）
-- [x] 开发签名、Mac 游戏隔离档测试、iPad 安装和实际启动都已验证，最近一次是 2026-12-27 用小 IPA（109.6）覆盖安装“歌姬计划M”。[Apple](../../PROJECT/host/MAC_IOS.md)（M3）
+- [x] 开发签名、Mac 游戏隔离档测试、iPad 安装和实际启动都已验证，最近一次是 2026-12-29 覆盖安装“歌姬计划M”，内核和 Mac 版相同。[Apple](../../PROJECT/host/MAC_IOS.md)（M3）
 
 ## 归属
 
