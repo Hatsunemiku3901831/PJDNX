@@ -46,8 +46,6 @@ observe	song-limit	0xc9318	3090	b9400280	load: before reading record PV
 observe	song-limit	0xc932c	3346	f1000739	load: before decrementing remaining records
 observe	song-limit	0xc90e0	3602	aa1303e0	write: primary record count in x0
 observe	song-limit	0xc9540	3858	394002c8	commit: nn::fs::Commit result in w0
-observe	stage-rate	0x2005ec	272	f8286a69	initial flags in x9, phase relative to x19
-observe	stage-rate	0x4a5c90	528	7100091f	history count in w8 before blend
 observe	stage-rate	0x20a5b4	784	4a492c2a	heavy handheld flag in w1
 observe	stage-rate	0x20a604	1040	4a49302a	heavy docked flag in w1
 observe	stage-rate	0x20a654	1296	4a49342a	light handheld flag in w1

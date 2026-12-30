@@ -38,7 +38,6 @@ static void pjd_attach_ensemble(void) {
     if (stage) {
         const char *game = getenv("DM_PRESENT_HZ");
         pjd_stage_half = atoi(game) > atoi(stage);
-        pjd_stage_blend = getenv("PJD_STAGE_BLEND") != NULL;
         gate_obs_set(PJD_STAGE_GATE, pjd_stage_gate);
         LOG("PJDIOS: 3D at %s Hz, game at %s Hz", stage, game);
     }

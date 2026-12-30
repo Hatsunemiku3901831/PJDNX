@@ -111,7 +111,7 @@ def check(app, ctx):
         self.assertEqual(cuts[-3:], [(at, before, "00102e1e", why) for at, before, _, why in rows])
 
     def test_locked_combinations(self):
-        self.assertEqual(features.ACTIVE.fingerprint(), "3d744608e6c636358a8cc19f90d040b277ff7a5f7deea3d4b2f96bd86183d35c")
+        self.assertEqual(features.ACTIVE.fingerprint(), "b9ceeecbb9b65fed73e84e0d1c86931af1fae673cbd515f3fa39ee664996d001")
         mac_arm.expected(features.ACTIVE)
 
     def test_clang_compatibility_does_not_relax_image_digest(self):

@@ -2,7 +2,7 @@
   "id": "stage-rate",
   "name": "Stage Rate",
   "kind": "function",
-  "version": "1",
+  "version": "3",
   "target": {
     "title": "0100F3100DA46000",
     "versions": ["1.0.8", "1.0.9"]

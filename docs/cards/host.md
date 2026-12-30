@@ -42,7 +42,7 @@
 - 静态观察：`private/nx/embed/modules.o` 是 arm64 iOS 可重定位目标文件，59,770,704 B。已回读 Mach-O 头、平台和每个角色的 x0/img/x1 共 15 段，按 16 KiB 对齐核对内容与补零。[BASELINE](../../PROJECT/host/history/BASELINE.md)
 - 静态观察：另有两份隔离的目标文件。`private/extension/rewrite/modules.o` 带 15 个成绩观察点，`private/lyric-hooks/combined/rewrite/modules.o` 带 15 个成绩与 7 个歌词观察点，后者用于联合测试的来源核验。三份都由 Windows NDK Clang 生成。[BASELINE](../../PROJECT/host/history/BASELINE.md)
 - 运行验证（模拟）：每处只映射 4 字节入口和 44 字节观察段，用合成线程页、栈、数据、寄存器和单条 RET 充当回调。结果只验证单条回放和参数协议，没有执行游戏函数或包内程序。C 回调的真实行为见 [scores](scores.md) 与 [lyrics](lyrics.md)。[ARM_REPLAY](../../PROJECT/host/history/ARM_REPLAY.md)
-- 【静】[stage-rate](../../features/stage-rate) 占观察门 16。开机时设置半速位和首个子帧，合成时决定是否混合前后两张图，另四处分别控制重、轻两档在掌机和主机模式下的写入。两端启动时取音游与 3D PV 设置的较小值，只有结果为 60 才设 `PJD_STAGE_HZ=60`。120/60 强制隔帧，60/60 禁止再次减半，默认 120/120 不设变量、不挂回调，保留官方行为。[六处原指令](../../PROJECT/host/MAC_ARM.md#3d-pv-隔帧渲染)。【实】1.0.8 仅编译，1.0.9 仅 Mac、仅无窗口。
+- 【静】[stage-rate](../../features/stage-rate) 占观察门 16。两端取音游与 3D PV 设置的较小值，只有结果为 60 才设 `PJD_STAGE_HZ=60` 并挂回调。启动和主菜单背景初始化保留原速，进入 3D 场景后由[四个写入点](../../PROJECT/host/MAC_ARM.md#3d-pv-隔帧渲染)控制重、轻两档在掌机和主机模式的半速位。120/60 强制隔帧，沿用官方混合，60/60 禁止再次减半。默认 120/120 不挂回调，保留官方负载策略。
 
 **镜像与覆盖读取**
 
