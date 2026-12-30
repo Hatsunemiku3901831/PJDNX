@@ -135,6 +135,8 @@ static int interleavings(unsigned pressed, unsigned released) {
     return count;
 }
 
+static const uint64_t directions = DM_BTN_UP | DM_BTN_DOWN | DM_BTN_LEFT | DM_BTN_RIGHT;
+
 static void face_chords(void) {
     kbd_replace(@{@"SquareTriangleCross": @[@"KeyJ"], @"SquareTriangleCircle": @[@"KeyU"],
                   @"SquareCrossCircle": @[@"KeyV"], @"TriangleCrossCircle": @[@"KeyB"],
@@ -150,8 +152,10 @@ static void face_chords(void) {
     down(KeyV); expect(all ^ DM_BTN_X, 0, 0, 0, 0); up(KeyV);
     down(KeyB); expect(all ^ DM_BTN_Y, 0, 0, 0, 0); up(KeyB);
     down(KeyQ); down(KeyE);
-    down(Spacebar); expect(all, -1, 0, 1, 0);
-    down(Semicolon); expect(DM_BTN_A, -1, 0, 1, 0);
+    start = publications;
+    down(Spacebar); expect(directions, -1, 0, 1, 0);
+    assert(publications == start + 1);
+    down(Semicolon); expect(directions | DM_BTN_A, -1, 0, 1, 0);
     up(Spacebar); expect(DM_BTN_A, -1, 0, 1, 0);
     up(Semicolon); horizontal(-1, 1);
     kbd_reset(); neutral();
@@ -160,23 +164,22 @@ static void face_chords(void) {
 static void interrupt_chords(void) {
     kbd_replace(@{@"SquareTriangleCross": @[@"LeftShift"], @"SquareTriangleCrossCircle": @[@"Spacebar", @"KeyV"],
                   @"Triangle": @[@"KeyI"], @"Square": @[@"KeyJ"], @"Cross": @[@"KeyK"],
-                  @"Circle": @[@"KeyL", @"ReturnOrEnter"], @"L1": @[@"KeyQ"]});
+                  @"Circle": @[@"KeyL", @"ReturnOrEnter"], @"L1": @[@"KeyQ"], @"Up": @[@"KeyW"]});
     const uint64_t all = DM_BTN_A | DM_BTN_B | DM_BTN_X | DM_BTN_Y;
-    down(Spacebar); down(KeyI); expect(DM_BTN_X, 0, 0, 0, 0);
-    up(KeyI); neutral();
-    down(Spacebar); neutral();
-    up(Spacebar); down(Spacebar); expect(all, 0, 0, 0, 0);
-    down(KeyJ); expect(DM_BTN_Y, 0, 0, 0, 0);
-    up(KeyJ); up(Spacebar); neutral();
+    down(Spacebar); down(KeyI); expect(directions | DM_BTN_X, 0, 0, 0, 0);
+    up(KeyI); expect(directions, 0, 0, 0, 0);
+    down(KeyW); down(Spacebar); expect(directions, 0, 0, 0, 0);
+    up(Spacebar); expect(DM_BTN_UP, 0, 0, 0, 0);
+    up(KeyW); neutral();
     down(LeftShift); down(KeyK); expect(DM_BTN_B, 0, 0, 0, 0);
     up(KeyK); down(LeftShift); neutral();
     up(LeftShift); down(LeftShift); expect(all ^ DM_BTN_A, 0, 0, 0, 0);
     down(KeyL); expect(DM_BTN_A, 0, 0, 0, 0);
     up(KeyL); up(LeftShift); neutral();
     down(KeyI); down(KeyV); down(LeftShift); down(KeyQ); down(KeyI);
-    expect(all | DM_BTN_L, 0, 0, 0, 0);
-    down(ReturnOrEnter); expect(DM_BTN_A | DM_BTN_X | DM_BTN_L, 0, 0, 0, 0);
-    up(ReturnOrEnter); up(KeyI); up(KeyQ); neutral();
+    expect(directions | (all ^ DM_BTN_A) | DM_BTN_L, 0, 0, 0, 0);
+    down(ReturnOrEnter); expect(directions | DM_BTN_A | DM_BTN_X | DM_BTN_L, 0, 0, 0, 0);
+    up(ReturnOrEnter); up(KeyI); up(KeyQ); expect(directions, 0, 0, 0, 0);
     up(KeyV); up(LeftShift); neutral();
 }
 

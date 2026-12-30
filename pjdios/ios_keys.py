@@ -29,7 +29,10 @@ FUNCTIONS.extend(CHORD_NAMES)
 
 def function_masks():
     masks = [1 << i for i in range(len(FUNCTIONS) - len(CHORDS))]
-    masks.extend(sum(1 << FUNCTIONS.index(fn) for fn in chord) for chord in CHORDS)
+    for chord in CHORDS:
+        # Keep the four face symbols in settings, but send the D-pad to the game.
+        buttons = ("Up", "Down", "Left", "Right") if len(chord) == 4 else chord
+        masks.append(sum(1 << FUNCTIONS.index(fn) for fn in buttons))
     rows = ",\n".join("    " + ", ".join(map(str, masks[i:i + 8])) for i in range(0, len(masks), 8))
     return f"static const uint32_t pjd_masks[] = {{\n{rows}\n}};\n"
 

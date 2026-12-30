@@ -38,8 +38,10 @@ static bool kbd_update(size_t i, bool pressed) {
     for (size_t j = 0; j < KBD_COUNT; ++j) {
         if (kbd.state[j] != KBD_HELD) continue;
         int active = kbd_fn(j);
-        if (interrupt && active > IM_RRIGHT) kbd.state[j] = KBD_INTERRUPTED;
-        else kbd.held |= pjd_masks[active];
+        uint32_t mask = pjd_masks[active];
+        if (interrupt && active > IM_RRIGHT && (mask & (DM_BTN_A | DM_BTN_B | DM_BTN_X | DM_BTN_Y)))
+            kbd.state[j] = KBD_INTERRUPTED;
+        else kbd.held |= mask;
     }
     bool changed = before != kbd.held;
     if (changed && fn >= IM_LUP && fn <= IM_RRIGHT) kbd_direction(fn, pressed);

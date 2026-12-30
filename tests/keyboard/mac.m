@@ -24,12 +24,13 @@ int main(void) {
         kbd_clear_locked(); expect(0, 0, 0);
         assert(!pjd_configure_keys(@{@"SquareTriangleCross": @[@"KeyJ"],
                                      @"SquareTriangleCrossCircle": @[@"Spacebar"], @"Triangle": @[@"KeyI"]}));
-        pjd_key(49, true); expect(DM_BTN_A | DM_BTN_B | DM_BTN_X | DM_BTN_Y, 0, 0);
+        const uint64_t directions = DM_BTN_UP | DM_BTN_DOWN | DM_BTN_LEFT | DM_BTN_RIGHT;
+        pjd_key(49, true); expect(directions, 0, 0);
         pjd_key(38, true); pjd_key(49, false); expect(DM_BTN_B | DM_BTN_X | DM_BTN_Y, 0, 0);
         pjd_key(38, false); expect(0, 0, 0);
-        pjd_key(49, true); pjd_key(34, true); expect(DM_BTN_X, 0, 0);
-        pjd_key(34, false); pjd_key(49, true); expect(0, 0, 0);
-        pjd_key(49, false); pjd_key(49, true); expect(DM_BTN_A | DM_BTN_B | DM_BTN_X | DM_BTN_Y, 0, 0);
+        pjd_key(49, true); pjd_key(34, true); expect(directions | DM_BTN_X, 0, 0);
+        pjd_key(34, false); pjd_key(49, true); expect(directions, 0, 0);
+        pjd_key(49, false); pjd_key(49, true); expect(directions, 0, 0);
         pjd_key(49, false); pjd_key(38, true); pjd_key(34, true); expect(DM_BTN_X, 0, 0);
         pjd_key(34, false); expect(0, 0, 0);
         pjd_key(38, false); pjd_key(38, true); expect(DM_BTN_B | DM_BTN_X | DM_BTN_Y, 0, 0);
