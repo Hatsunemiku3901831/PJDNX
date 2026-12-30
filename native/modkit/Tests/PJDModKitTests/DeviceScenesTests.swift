@@ -59,6 +59,32 @@ struct DeviceScenesTests {
         #expect(try JSON.read(part.path)["songs"][song["id"].text]["must"].strings == ["stage:STGB", "stage:STGC"])
     }
 
+    @Test func exhaustedSceneCodesKeepSong() throws {
+        let first = try f.library.importSource(folder, available: .max, media: f.media, imported: imported)
+        let scenes = f.mods.appendingPathComponent("ready/scenes")
+        let old = try scenes.appendingPathComponent(first["packs"].items[0]["id"].text + "/part.json")
+        let part = try JSON.read(old.path)
+        let numbers = try part["numbers"].merging(["codes": .array([.int(0), .int(1296)])])
+        try part.merging(["numbers": numbers]).save(old.path)
+
+        let other = try f.pack("other", charts: [2])
+        for path in ["rom/mod_pv_field.txt", "rom/rob"] {
+            try FileManager.default.copyItem(at: folder.appendingPathComponent(path),
+                                             to: other.appendingPathComponent(path))
+        }
+        let result = try f.library.importSource(other, available: .max, media: f.media, imported: imported)
+        let pack = try result["packs"].items[0], song = try pack["songs"].items[0]
+        try #require(try pack["result"].text == "imported")
+        try #require(try song["status"].text == "ok")
+        let pv = try f.library.list()["pv"][song["id"].text]
+        #expect(try pv["shown"].text == "cover")
+        #expect(try pv["notes"].strings.first == "带 3D 的歌太多，场景用的短码不够了。删掉一些带 3D 的包再导入")
+        let file = try scenes.appendingPathComponent(pack["id"].text + "/part.json")
+        let saved = try JSON.read(file.path)
+        #expect(try saved["files"].pairs.isEmpty)
+        #expect(try saved["numbers"]["codes"].items.map { try $0.integer } == [0, 0])
+    }
+
     @Test func brokenMotionKeepsSong() throws {
         try Data("bad".utf8).write(to: folder.appendingPathComponent("rom/rob/mot_PV101_B.farc"))
         let answer = try f.library.importSource(folder, available: .max, media: f.media, imported: imported)

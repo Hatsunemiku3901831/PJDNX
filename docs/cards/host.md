@@ -36,6 +36,7 @@
 
 **配置与改写**
 
+- 【实，仅 Mac】[pv-range](../../features/pv-range) 在两版各等长改写五条指令，支持运行号到 4095，不新增门号。1.0.9 仅无窗口实跑，1.0.8 仅编译。见本机 `local/memory/songcap/cards/S1.md`。
 - 静态观察：[game.tsv](../../profiles/v524288/0100F3100DA46000/game.tsv) 绑定 NPDM、显示版本和 build ID。模块顺序取自 profile_guess，文件注明未经设备验证。rtld 只保留输入校验，由宿主接管动态链接。main BSS 3,184,650,536 B，前置跳转区偏移 −32 MiB。[BASELINE](../../PROJECT/host/history/BASELINE.md)
 - 推测：配置中的内存分区来自上游静态推断，game.tsv 标为暂定。[BASELINE](../../PROJECT/host/history/BASELINE.md)
 - 静态观察：subsdk2 与 sdk 原件哈希相同，仍按两个角色分别改写，各有 5 处上游指令替换，原字节和结果已独立核对。没有 DIVA 行为补丁。[BASELINE](../../PROJECT/host/history/BASELINE.md)

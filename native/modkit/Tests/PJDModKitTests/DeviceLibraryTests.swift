@@ -122,6 +122,32 @@ struct DeviceLibraryTests {
         #expect(try rows[0]["reason"].text == "这个包的配置被 PC 上的管理器改坏了，请重新下载原包。")
     }
 
+    @Test func isolateRejectedSong() throws {
+        let folder = try f.pack("trial", charts: [1, 2])
+        let db = folder.appendingPathComponent("rom/mod_pv_db.txt")
+        let bad = "pv_101.bpm\npv_101.performer.0.chara=XYZ\npv_101.performer.0.pv_costume=99\n"
+        try (Data(bad.utf8) + Data(contentsOf: db)).write(to: db)
+        let (pack, progress) = try progressReport(folder)
+        let songs = try pack["songs"].items
+        try #require(try songs.map { try $0["status"].text } == ["rejected", "ok"])
+        let id = try songs[0]["id"].text
+        let reason = "\(id) PV101 缺少角色衣装 XYZ COS 99，请核对 performer.0.pv_costume；歌曲表里有 1 行读不懂，已跳过（第 1 行）"
+        #expect(try songs[0]["reason"].text == reason)
+        #expect(progress.filter { $0.hasPrefix("试合并") } == ["试合并 2/2", "试合并 0/2", "试合并 1/2"])
+        let files = try fm.contentsOfDirectory(atPath: f.mods.appendingPathComponent("ready/songs").path)
+        #expect(try files == [songs[1]["id"].text])
+    }
+
+    @Test func importWithDamagedLibrarySong() throws {
+        let id = try importSong("old", chart: 1)["id"].text
+        let audio = f.mods.appendingPathComponent("ready/songs/\(id)/audio/song.ogg")
+        let data = try Data(contentsOf: audio)
+        try data.dropLast().write(to: audio)
+        _ = try importSong("new", chart: 2)
+        let error = #expect(throws: ModKitError.self) { try f.library.apply(mounted: []) }
+        #expect(error?.message.contains("\(id): bad file audio/song.ogg") == true)
+    }
+
     @Test func partialImport() throws {
         let pack = try importPack("partial", charts: [1, 2, 3], badAudio: 102)
         let songs = try pack["songs"].items
@@ -647,7 +673,7 @@ struct DeviceLibraryTests {
         #expect(try pack.pairs.map(\.0).sorted() == ["author", "id", "name", "result", "songs", "version"])
         #expect(try doc.pairs.map(\.0).sorted() ==
                 ["author", "format", "id", "imported", "kit", "name", "songs", "source", "version"])
-        #expect(progress == ["检查 0/2", "检查 2/2", "转制 0/2", "试合并 0/2", "转制 1/2", "试合并 1/2",
+        #expect(progress == ["检查 0/2", "检查 2/2", "转制 0/2", "转制 1/2",
                              "试合并 2/2", "读歌 1/2", "读歌 2/2", "做封面 1/2", "做封面 2/2", "最后写文件、核对 0/0", "入库 2/2"])
         #expect(!exists(f.mods.appendingPathComponent("costumes.json")))
         #expect(try JSON.read(f.mods.appendingPathComponent("mods.json").path).get("order") == nil)

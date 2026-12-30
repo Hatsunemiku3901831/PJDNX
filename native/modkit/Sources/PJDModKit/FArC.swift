@@ -1,6 +1,8 @@
 import Foundation
 import zlib
 
+let farcMemberLimit = 128 * 1024 * 1024
+
 package func farcGzip(_ raw: Data) throws -> Data {
     var stream = z_stream()
     guard deflateInit2_(&stream, 9, Z_DEFLATED, 31, 8, Z_DEFAULT_STRATEGY, ZLIB_VERSION,
@@ -66,7 +68,7 @@ private func farcMember(_ bytes: Data) throws -> (name: String, packed: Data, pl
     }
     let offset = word(end + 1), packed = word(end + 5), plain = word(end + 9)
     guard offset >= end + 13, offset + packed <= bytes.count else { throw ModKitError("bad FArC member bounds") }
-    guard plain > 0, plain <= 128 * 1024 * 1024 else { throw ModKitError("unsupported FArC member") }
+    guard plain > 0, plain <= farcMemberLimit else { throw ModKitError("unsupported FArC member") }
     guard let name = String(data: bytes[12..<end], encoding: .ascii) else { throw ModKitError("non-ASCII FArC name") }
     return (name, bytes[offset..<(offset + packed)], plain)
 }

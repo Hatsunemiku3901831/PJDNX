@@ -118,6 +118,14 @@ struct ArtTests {
         #expect([b.x,b.y,b.width,b.height] == [2,2,8,8])
     }
 
+    @Test func oversizedThumbnails() throws {
+        let tex = texture(4, 4, 9, Data(count: 16))
+        var atlas = spriteData([("TEX", tex)], [("001", rectangle(0, 0, 0, 4, 4, 4, 4))])
+        atlas.count = (128 << 20) + 1
+        let error = #expect(throws: ModKitError.self) { try packThumbnails(atlas, songs: 3391) }
+        #expect(error?.message == "启用的歌有 3391 首，选曲页的小图册放不下。停用或删掉一些包，再点“应用更改”")
+    }
+
     @Test func archiveRoundtrip() throws {
         let data = pixels(Array("synthetic asset".utf8),100)
         let (name, member) = try farcUnpack(farcPack("spr_sel_pv123.bin",data))

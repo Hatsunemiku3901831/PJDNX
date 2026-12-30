@@ -125,11 +125,17 @@ func appendArt(_ base: SpriteDB, _ thumb: Data, _ art: [CoverInput],
         add("SPRTEX_SEL_PVTMB_MERGE_D5COMP_\(page)", textureFlag | sharedGroup << shift | page)
     }
     for (i, entry) in thumbs.enumerated() { add("SPR_SEL_PVTMB_\(label(entry.1))", sharedGroup << shift | (original.ns+i)) }
-    let thumbnails = try farcPack("spr_sel_pvtmb.bin", atlas)
+    let thumbnails = try packThumbnails(atlas, songs: art.count)
     let encoded = try db.serialized()
     let check = try SpriteDB(encoded, wide: true)
     try require(Set(check.rows.map(\.info)).count == db.rows.count, "扩展精灵和纹理索引重复")
     try require(check.groups.starts(with: base.groups) && check.rows.starts(with: oldRows), "original records changed")
     try require(check == db, "sprite DB roundtrip differs")
     return [(album, thumbnails), (spriteFile, encoded)]
+}
+
+func packThumbnails(_ atlas: Data, songs: Int) throws -> Data {
+    try require(atlas.count <= farcMemberLimit,
+                "启用的歌有 \(songs) 首，选曲页的小图册放不下。停用或删掉一些包，再点“应用更改”")
+    return try farcPack("spr_sel_pvtmb.bin", atlas)
 }
