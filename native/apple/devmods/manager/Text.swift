@@ -1,4 +1,5 @@
 import Foundation
+import PJDManage
 import PJDModKit
 
 enum ManagerText {
@@ -47,6 +48,19 @@ enum ManagerText {
     static let metalfx = "MetalFX 放大"
     static let display120 = "全屏时把屏幕切到 120 Hz"
     static let switchNote = "切换时屏幕会黑一下。"
+    static let overlay = "左上角显示性能数据"
+    static let overlayItems = "显示内容"
+    static let overlayNote = "下次开游戏生效。帧数是整个画面每秒更新的次数，只把 3D PV 选成 60 时仍是 120。"
+        + "内存、CPU 和 GPU 只算游戏自己的，CPU 的 100% 是一个核心。"
+
+    static func title(_ item: OverlayItem) -> String {
+        switch item {
+        case .fps: "帧数"
+        case .memory: "内存"
+        case .cpu: "CPU"
+        case .gpu: "GPU"
+        }
+    }
 
     static func missing(_ path: String) -> String { "游戏数据在“\(path)”，现在读不到。" }
 

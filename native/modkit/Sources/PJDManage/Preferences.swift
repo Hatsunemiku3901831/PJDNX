@@ -1,6 +1,10 @@
 import Foundation
 import PJDModKit
 
+public enum OverlayItem: String, Codable, CaseIterable {
+    case fps, memory, cpu, gpu
+}
+
 public struct Preferences: Equatable {
     private struct Values: Codable {
         var fullscreen: Bool?
@@ -9,6 +13,8 @@ public struct Preferences: Equatable {
         var metalfx: Bool?
         var gameHz: Int?
         var stageHz: Int?
+        var overlay: Bool?
+        var overlayItems: [OverlayItem]?
         var keys: [String: [String]]?
     }
 
@@ -18,6 +24,8 @@ public struct Preferences: Equatable {
     public var metalfx = false
     public var gameHz = 120
     public var stageHz = 120
+    public var overlay = false
+    public var overlayItems: Set<OverlayItem> = [.fps]
     public var keys: [String: [String]]?
     private let original: String
 
@@ -37,6 +45,8 @@ public struct Preferences: Equatable {
         metalfx = values.metalfx ?? false
         gameHz = values.gameHz ?? 120
         stageHz = values.stageHz ?? 120
+        overlay = values.overlay ?? false
+        overlayItems = Set(values.overlayItems ?? [.fps])
         keys = values.keys
     }
 
@@ -45,6 +55,8 @@ public struct Preferences: Equatable {
                             screenshots: screenshots == original ? nil : screenshots,
                             display120: display120 ? true : nil, metalfx: metalfx ? true : nil,
                             gameHz: gameHz == 120 ? nil : gameHz, stageHz: stageHz == 120 ? nil : stageHz,
+                            overlay: overlay ? true : nil,
+                            overlayItems: overlayItems == [.fps] ? nil : OverlayItem.allCases.filter(overlayItems.contains),
                             keys: keys)
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]

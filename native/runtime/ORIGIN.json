@@ -1690,7 +1690,7 @@
       "sha256": "4b954bc20a1375d803e1ee90ecad2e0f769243ff5f65d40fa437fa936788849a",
       "git_blob_sha": "4767b20a5b2c9594c1117e760a2729bea626ef60",
       "category": "host",
-      "local_sha256": "d6b847a889d515615013ca0ac55dba3681f693273dac1aec4ea365385b4ec599"
+      "local_sha256": "805d402e4e314c96f56596294752a50c6668743d315f50e0d4c4b2cb60ac6acf"
     },
     {
       "path": "dm/host/front_mac_input.h",

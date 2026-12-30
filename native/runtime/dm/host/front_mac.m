@@ -45,6 +45,7 @@ static void merge_rumble_to(void (*sink)(const dm_haptic_state *));
 #include "user_select_mac.h"
 #include "err_dialog_mac.h"
 #import "PJDShell.m"
+#import "PJDOverlay.h"
 #include <errno.h>
 #include <signal.h>
 #include <stdatomic.h>
@@ -2560,6 +2561,7 @@ void front_run(void (*guest)(void)) {
         g_shot_target = [DmShotTarget new];
         NSApp.mainMenu = pjd_menu(v, g_shot_target, v.keepOnTop, want_top == FRONT_MAC_TOP_SPACES,
                                   v.pauseOnFocusLoss, g_focus_keep, dm_audio_muted());
+        pjd_overlay(v);
         if (want_fs) {
             g_fs_asked = CACurrentMediaTime(); g_fs_starting = 1;   // front_screen_settling: the display link waits for fullscreen
             // A game opened from a fullscreen app starts while macOS leaves that Space. Wait for activation and for the window to reach the active Space before asking for fullscreen

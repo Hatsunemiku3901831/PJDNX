@@ -49,3 +49,20 @@ import Testing
     map.assign("UpArrow", to: nil)
     try check(#"{"keys":{}}"#)
 }
+
+@Test func saveOverlay() throws {
+    let place = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try FileManager.default.createDirectory(at: place, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: place) }
+    let file = place.appendingPathComponent("settings.json")
+    var preferences = Preferences(app: "测试")
+    #expect(!preferences.overlay)
+    #expect(preferences.overlayItems == [.fps])
+    preferences.overlay = true
+    try preferences.save(to: place)
+    #expect(try Data(contentsOf: file) == Data(#"{"overlay":true}"#.utf8))
+    preferences.overlayItems = [.gpu, .memory]
+    try preferences.save(to: place)
+    #expect(try Data(contentsOf: file) == Data(#"{"overlay":true,"overlayItems":["memory","gpu"]}"#.utf8))
+    #expect(try Preferences(app: "测试", place: place) == preferences)
+}

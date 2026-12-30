@@ -116,7 +116,7 @@ static BOOL enoughSpace(void) {
 
 // The manager decodes the same file strictly, so a number is no switch here either.
 static BOOL validSettings(NSDictionary *settings) {
-    for (NSString *name in @[@"fullscreen", @"metalfx", @"display120"]) {
+    for (NSString *name in @[@"fullscreen", @"metalfx", @"display120", @"overlay"]) {
         id value = settings[name];
         if (value && CFGetTypeID((__bridge CFTypeRef)value) != CFBooleanGetTypeID()) return NO;
     }
@@ -124,6 +124,9 @@ static BOOL validSettings(NSDictionary *settings) {
         id value = settings[name];
         if (value && ![@[@60, @120] containsObject:value]) return NO;
     }
+    id items = settings[@"overlayItems"];
+    NSSet *known = [NSSet setWithObjects:@"fps", @"memory", @"cpu", @"gpu", nil];
+    if (items && !([items isKindOfClass:NSArray.class] && [[NSSet setWithArray:items] isSubsetOfSet:known])) return NO;
     id folder = settings[@"screenshots"];
     return !folder || [folder isKindOfClass:NSString.class];
 }
@@ -168,6 +171,9 @@ static BOOL configure(NSString *place, NSString *documents, NSString *code, NSDi
     env[@"DM_PRESENT_HZ"] = game.stringValue;
     if (MIN(game.intValue, stage.intValue) == 60) env[@"PJD_STAGE_HZ"] = @"60";
     else unsetenv("PJD_STAGE_HZ");
+    NSArray *shown = settings[@"overlayItems"] ?: @[@"fps"];
+    if ([settings[@"overlay"] boolValue] && shown.count) env[@"PJD_OVERLAY"] = [shown componentsJoinedByString:@","];
+    else unsetenv("PJD_OVERLAY");
     if ([settings[@"display120"] boolValue]) unsetenv("DM_SCREEN_MATCH");
     else env[@"DM_SCREEN_MATCH"] = @"0";
     if (testing) {

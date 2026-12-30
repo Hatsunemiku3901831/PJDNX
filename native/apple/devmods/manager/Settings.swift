@@ -1,3 +1,4 @@
+import PJDManage
 import PJDModKit
 import SwiftUI
 
@@ -42,6 +43,21 @@ struct GeneralSettings: View {
                         } footer: {
                             Text(DeviceText.rateNote)
                         }
+                        Section {
+                            Toggle(ManagerText.overlay, isOn: $model.preferences.overlay)
+                            LabeledContent(ManagerText.overlayItems) {
+                                ForEach(OverlayItem.allCases, id: \.self) { item in
+                                    Toggle(ManagerText.title(item), isOn: Binding(
+                                        get: { model.preferences.overlayItems.contains(item) },
+                                        set: { _ in model.preferences.overlayItems.formSymmetricDifference([item]) }
+                                    ))
+                                    .toggleStyle(.checkbox)
+                                }
+                            }
+                            .disabled(!model.preferences.overlay)
+                        } footer: {
+                            Text(ManagerText.overlayNote)
+                        }
                     }
                     .formStyle(.grouped)
                     .fileImporter(isPresented: $choosing, allowedContentTypes: [.folder]) { result in
@@ -60,7 +76,7 @@ struct GeneralSettings: View {
             }
         }
         .onChange(of: model.preferences) { model.save() }
-        .frame(width: 520, height: page == .general ? 430 : page == .keys ? 480 : 280)
+        .frame(width: 520, height: page == .general ? 520 : page == .keys ? 480 : 280)
     }
 }
 
