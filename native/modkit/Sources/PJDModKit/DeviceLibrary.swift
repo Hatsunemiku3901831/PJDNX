@@ -185,7 +185,7 @@ extension DeviceLibrary {
         let tracks = try dressedSongs(packs, wardrobe: wardrobe(packs))
         let songs = try DeviceSelection(tracks)
         var choices = try songs.choices.map { row in
-            guard let bindings = try songs.bindings.get(row["id"].text) else { return row }
+            guard let bindings = try songs.bindings[row["id"].text] else { return row }
             return try row.merging(["bindings": bindings])
         }
         func parts(_ key: String) throws -> [JSON] {
@@ -365,19 +365,17 @@ extension DeviceLibrary {
 
 struct DeviceSelection {
     var choices = [JSON]()
-    var bindings: JSON = [:]
+    var bindings = [String:JSON]()
     var labels = [String:String]()
 
     init(_ songs: [JSON]) throws {
         let valid = try songs.filter { try $0["status"].text == "ok" }
-        var refs = [(String,JSON)]()
         for song in try valid.sorted(by: { try $0["slot"].integer < $1["slot"].integer }) {
             let id = try song["id"].text, costumes = try song["bindings"]
             choices.append(try ["id": .string(id), "slot": song["slot"], "lock": song["lock"]])
-            if costumes.truth { refs.append((id, costumes)) }
+            if costumes.truth { bindings[id] = costumes }
             labels[id] = try "\(id) PV\(song["original"].integer)"
         }
-        bindings = .object(refs)
     }
 }
 

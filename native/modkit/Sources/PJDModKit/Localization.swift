@@ -80,7 +80,7 @@ extension MergeInputs {
     package func chineseFont() throws -> ChineseFont { try ChineseFont(source: font) }
 }
 
-package func localized(_ variant: String, source: JSON, active: JSON, parent: String, font: [String:Data])
+package func localized(_ variant: String, source: JSON, active: JSON, parent: String, font: [String:JSON])
     throws -> (rules: JSON, doc: JSON) {
     try require(active["mode"].text == "standard" && active["judgment"].text == "unchanged"
                 && active["autoplay"].isFalse && active["scoreHook"].isFalse, "parent is not the fixed standard-mode test")
@@ -94,7 +94,7 @@ package func localized(_ variant: String, source: JSON, active: JSON, parent: St
     let files = try source["files"]
     var changes: [(String,JSON)] = [("rules/active.json", try rules.stored.fileRecord)]
     for (jp, cn) in spriteCopies { changes.append((cn, try files[jp])) }
-    for (path, bytes) in font { changes.append((path, bytes.fileRecord)) }
+    for (path, entry) in font { changes.append((path, entry)) }
     let apple: JSON = ["parent": .string(parent), "language": .string(language)]
     return try (rules, source.merging(["apple": apple, "rules": .string(fingerprint(rules)), "files": files.merging(.object(changes))]))
 }

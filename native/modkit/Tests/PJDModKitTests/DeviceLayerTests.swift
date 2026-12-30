@@ -16,6 +16,32 @@ struct DeviceLayerTests {
         #expect(try files.matches(["romfs/change": new.fileRecord, "romfs/add": new.fileRecord]))
     }
 
+    @Test func layerRecords() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let source = root.appendingPathComponent("audio"), audio = Data("audio".utf8)
+        try audio.writeFile(source)
+        let out = root.appendingPathComponent("layer")
+        let layer = try DeviceLayer(out, base: "fixture", files: [:])
+        try layer.write(["table": Data("table".utf8)], media: ["song": (source, sha256(audio))], romfs: [])
+        try layer.tables([], rows: [], font: .empty)
+        let reference = try payloadFiles(out.path)
+        _ = try layer.finish()
+        let files = try JSON.read(out.appendingPathComponent("layer.json").path)["files"]
+        #expect(try files.matches(reference))
+    }
+
+    @Test(arguments: ["extra", "short"])
+    func layerFileMismatch(_ change: String) throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let layer = try DeviceLayer(root, base: "fixture", files: [:])
+        try layer.write(["short": Data("table".utf8)], media: [:], romfs: [])
+        try Data([0]).write(to: root.appendingPathComponent("romfs/" + change))
+        let error = #expect(throws: ModKitError.self) { try layer.finish() }
+        #expect(error?.message == "文件回读不符 romfs/\(change)")
+    }
+
     @Test func deviceRuntimeTables() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }

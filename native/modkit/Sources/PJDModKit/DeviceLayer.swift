@@ -22,7 +22,7 @@ extension DeviceCatalog {
                       romfs: Set(paths.map { Data($0.utf8) }), font: inputs.chineseFont().plan(), sprites: .jp)
     }
 
-    func compose(_ root: URL, out: URL, choices: [JSON], bindings: JSON, labels: [String:String],
+    func compose(_ root: URL, out: URL, choices: [JSON], bindings: [String:JSON], labels: [String:String],
                  core: EdenCore? = nil, sources: [String:URL] = [:],
                  progress: (String, Int, Int) -> Void = { _,_,_ in }, cancelled: () -> Bool = { false },
                  missing: (([Unicode.Scalar]) -> Void)? = nil) throws -> String {
@@ -39,7 +39,8 @@ extension DeviceCatalog {
         if choices.isEmpty, let core {
             try step(DeviceText.writing, 0, 0)
             let db = try Data(contentsOf: product.rom.appendingPathComponent(databasePath))
-            try layer.write([databasePath: core.addVoices(to: db)], media: audio, romfs: romfs, check: check)
+            try layer.write([databasePath: core.addVoices(to: db)], media: audio, romfs: romfs,
+                            voices: Set(audio.keys), check: check)
             try check()
             try layer.tables([], rows: [], font: .empty)
             try check()
@@ -51,14 +52,14 @@ extension DeviceCatalog {
                                            sources: sources, step: step)
         try check()
         let lyrics = try core?.addLyrics(to: &additions)
-        var patch = try inputs.mergedTables(merged, additions, step: step)
+        var patch = try inputs.mergedTables(merged, additions, write: layer.writePatch, step: step)
         try step(DeviceText.writing, 0, 0)
         if let lyrics { patch.merge(lyrics) { _, chart in chart } }
         if let core, !voices.isEmpty {
             patch[databasePath] = try core.addVoices(to: patch[databasePath]!)
             additions.media.merge(audio) { _, voice in voice }
         }
-        try layer.write(patch, media: additions.media, romfs: romfs, check: check)
+        try layer.write(patch, media: additions.media, romfs: romfs, voices: Set(audio.keys), check: check)
         try check()
         try layer.localize(self, product: merged, choices: sorted, voices: voices.map(\.file))
         try check()
@@ -73,9 +74,11 @@ extension DeviceCatalog {
     }
 }
 
-struct DeviceLayer {
+final class DeviceLayer {
     let out: URL, base: String
     let original: [Data:JSON]
+    private var records = [String:JSON]()
+    private var payload: JSON { .object(records.map { ($0.key, $0.value) }) }
 
     init(_ out: URL, base: String, files: JSON) throws {
         self.out = out
@@ -84,25 +87,40 @@ struct DeviceLayer {
         try FileManager.default.createDirectory(at: out.appendingPathComponent("romfs"), withIntermediateDirectories: true)
     }
 
+    private func write(_ name: String, _ data: Data) throws {
+        let entry = data.fileRecord
+        if try original[Data(name.utf8)]?.matches(entry) == true { return }
+        try data.writeFile(out.appendingPathComponent(name))
+        records[name] = entry
+    }
+
+    func writePatch(_ path: String, _ data: Data) throws {
+        try write("romfs/" + path, data)
+    }
+
     func write(_ patch: [String:Data], media: [String:(URL,String)], romfs: Set<Data>,
-               check: () throws -> Void = {}) throws {
+               voices: Set<String> = [], check: () throws -> Void = {}) throws {
         let fm = FileManager.default
         for (path, data) in patch {
             try check()
-            let name = "romfs/" + path
-            if try original[Data(name.utf8)]?.matches(data.fileRecord) != true {
-                try data.writeFile(out.appendingPathComponent(name))
-            }
+            try writePatch(path, data)
         }
         for (path, (source, expected)) in media {
             try check()
             let name = "romfs/" + path
-            try require(original[Data(name.utf8)] == nil && patch[path] == nil && !romfs.contains(Data(path.utf8)),
+            try require(original[Data(name.utf8)] == nil && records[name] == nil && !romfs.contains(Data(path.utf8)),
                         "文件冲突 \(path)")
             let target = out.appendingPathComponent(name)
             try fm.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
             try fm.copyItem(at: source, to: target)
-            try require(digest(target.path) == expected, "文件回读不符 \(path)")
+            if voices.contains(path) {
+                let entry = try record(target.path)
+                try require(entry["sha256"].text == expected, "文件回读不符 \(path)")
+                records[name] = entry
+            } else {
+                let size = try source.resourceValues(forKeys: [.fileSizeKey]).fileSize!
+                records[name] = ["bytes": .int(size), "sha256": .string(expected)]
+            }
         }
     }
 
@@ -110,18 +128,20 @@ struct DeviceLayer {
         let inputs = base.inputs, romfs = base.romfs
         let parent = try product.doc["files"]
         let catalog = try JSON.array(product.songs).stored.fileRecord
-        let merged = try parent.merging(payloadFiles(out.path)).merging(["catalog/songs.json": catalog])
+        let merged = try parent.merging(payload).merging(["catalog/songs.json": catalog])
         let source = try product.doc.merging(["files": merged, "packs": .array(product.doc["packs"].items + choices)])
-        let files = base.font.files
-        let overlay = try localized("ensemble", source: source, active: product.rules, parent: sha256(source.stored), font: files)
-        _ = try base.sprites.apply(out, rom: inputs.rom, jp: inputs.jp, sprites: inputs.sprites) { archive in
+        let font = base.font.files.mapValues(\.fileRecord)
+        let overlay = try localized("ensemble", source: source, active: product.rules, parent: sha256(source.stored), font: font)
+        _ = try base.sprites.apply(out, rom: inputs.rom, jp: inputs.jp, sprites: inputs.sprites) { [self] archive in
             let path = "romfs/" + switchRoot + "2d/" + archive
-            return !romfs.contains(Data(("rom_switch_cn/rom/2d/" + archive).utf8)) && merged.get(path) != nil
+            return !romfs.contains(Data(("rom_switch_cn/rom/2d/" + archive).utf8))
+                && (records[path] != nil || original[Data(path.utf8)] != nil)
         }
-        let changed = try files.filter { try original[Data($0.key.utf8)]?.matches($0.value.fileRecord) != true }
-        try applyFont(changed, to: out)
+        for (jp, cn) in spriteCopies { records[cn] = records[jp] }
+        let changed = try base.font.files.filter { try original[Data($0.key.utf8)]?.matches(font[$0.key]!) != true }
+        for path in try applyFont(changed, to: out) { records[path] = font[path] }
         // Reconstruct the logical payload in memory. Only the delta belongs on disk.
-        let actual = try parent.merging(payloadFiles(out.path)).merging([
+        let actual = try parent.merging(payload).merging([
             "catalog/songs.json": catalog, "rules/active.json": overlay.rules.stored.fileRecord,
         ])
         _ = try validateContents(overlay.doc, profile: profileHash, payload: actual,
@@ -129,21 +149,28 @@ struct DeviceLayer {
     }
 
     func tables(_ identities: [SongIdentity], rows: [JSON], font: FontPlan) throws {
-        let masks = try extraMasks(rows)
+        let masks = try Dictionary(uniqueKeysWithValues: extraMasks(rows).pairs)
         var roster = "", glyphs = ""
         for song in identities {
-            let mask = try masks[song.key].integer
+            let mask = try masks[song.key]!.integer
             roster += "\(song.slot)\t\(song.key)\t\(song.revision)\t\(mask)\n"
         }
         for cell in font.cells { glyphs += "cell\t" + cell.map(String.init).joined(separator: "\t") + "\n" }
         for char in font.extra { glyphs += "extra\t" + String(char.unicodeScalars.first!.value, radix: 16) + "\n" }
-        try Data(roster.utf8).writeFile(out.appendingPathComponent("tables/roster.tsv"))
-        try Data(glyphs.utf8).writeFile(out.appendingPathComponent("tables/font.tsv"))
+        try write("tables/roster.tsv", Data(roster.utf8))
+        try write("tables/font.tsv", Data(glyphs.utf8))
     }
 
     func finish() throws -> String {
-        let doc: JSON = try ["format": .string("pjdios-device-layer/1"), "base": .string(base),
-                              "files": payloadFiles(out.path)]
+        let paths = try inventory(out.path)
+        if let path = Set(paths).symmetricDifference(records.keys).first {
+            throw ModKitError("文件回读不符 \(path)")
+        }
+        for path in paths {
+            let size = try out.appendingPathComponent(path).resourceValues(forKeys: [.fileSizeKey]).fileSize
+            try require(size == records[path]!["bytes"].integer, "文件回读不符 \(path)")
+        }
+        let doc: JSON = ["format": .string("pjdios-device-layer/1"), "base": .string(base), "files": payload]
         let path = out.appendingPathComponent("layer.json").path
         try doc.save(path)
         return try digest(path)

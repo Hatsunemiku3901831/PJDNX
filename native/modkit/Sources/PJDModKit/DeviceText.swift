@@ -117,7 +117,8 @@ public struct DeviceManagement {
         let error = try list["bootError"]
         bootError = try error.truth ? "上次开游戏没带 MOD：\(error.text)\n点“应用更改”重新生成。" : nil
         canApply = try list["pending"].boolean || error.truth
-        let rows = try list["packs"].items, covered = try coveredFiles(rows), pv = try list["pv"]
+        let rows = try list["packs"].items, covered = try coveredFiles(rows)
+        let pv = try Dictionary(uniqueKeysWithValues: list["pv"].pairs)
         let all = try rows.map { row in
             try DevicePack(row, covered: covered[row["id"].text] ?? [:], pv: pv)
         }
@@ -215,7 +216,7 @@ public struct DevicePack {
     public let passedSongs: [String]
     public let groups: [DeviceGroup]
 
-    init(_ pack: JSON, covered: [String: String], pv: JSON) throws {
+    init(_ pack: JSON, covered: [String: String], pv: [String:JSON]) throws {
         id = try pack["id"].text
         title = try displayName(pack)
         enabled = try pack["enabled"].boolean
@@ -268,7 +269,7 @@ public struct DevicePack {
         return try DeviceLine(title: row["title"].text, subtitle: subtitle)
     }
 
-    private static func song(_ row: JSON, backgrounds: JSON) throws -> DeviceLine {
+    private static func song(_ row: JSON, backgrounds: [String:JSON]) throws -> DeviceLine {
         let title = try row["title"].text, pv = try row["original"].integer
         if try row["status"].text == "rejected" {
             return try DeviceLine(title: title, subtitle: "PV\(pv) · 未通过：\(row["reason"].text)")
@@ -278,7 +279,7 @@ public struct DevicePack {
             return try level == "extreme" && chart["edition"].integer == 1 ? "EX EXTREME" : level.uppercased()
         }
         let ordered = ["EASY", "NORMAL", "HARD", "EXTREME", "EX EXTREME"].filter(levels.contains)
-        let names = ["3d": "3D", "movie": "影片", "cover": "封面"], background = try backgrounds.get(row["id"].text)
+        let names = ["3d": "3D", "movie": "影片", "cover": "封面"], background = try backgrounds[row["id"].text]
         let shown = try background.map { try names[$0["shown"].text]! } ?? "", notes = try background?.joinedNotes ?? ""
         let fields = try ["PV\(pv) → PV\(row["slot"].integer)", shown] + ordered + [notes]
         return DeviceLine(title: title, subtitle: fields.filter { !$0.isEmpty }.joined(separator: " · "))

@@ -100,6 +100,16 @@ extension Data {
     }
 }
 
+private let songSuffix = #/\.ogg/#
+private let alternateSong = #/another_song\.[1-9][0-9]*\.song_file_name/#
+private let alternateSuffix = #/_[a-z0-9_]+\.ogg/#
+private let movieSuffix = #/(?:_[0-9]+)?\.(?:usm|mp4)/#
+private let chartSuffix = #/_(?:easy|normal|hard|extreme)(?:_[a-z0-9]+)?\.dsc/#
+private let performerSize = #/performer\.[0-2]\.size/#
+private let motionKey = #/motion(?:[2-6]P)?\.[0-9]+/#
+private let costumeKey = #/performer\.[0-5]\.costume/#
+private let scriptFormat = #/0x[0-9a-fA-F]{8}/#
+private let alternateCount = #/[1-9][0-9]?/#
 private let script = #/difficulty\.(easy|normal|hard|extreme)\.(0|[1-9][0-9]*)\.script_file_name/#
 private let safeKeys = #/
     bpm|date|hidden_timing|high_speed_rate|sudden_timing|movie_surface|movie_pv_type
@@ -116,26 +126,26 @@ func resource(_ key: String, _ path: String, _ old: String, _ new: String, _ loc
     let folder: String, suffix: Regex<Substring>
     if key == "song_file_name" {
         folder = "sound/song"
-        suffix = #/\.ogg/#
-    } else if key.wholeMatch(of: #/another_song\.[1-9][0-9]*\.song_file_name/#) != nil {
+        suffix = songSuffix
+    } else if key.wholeMatch(of: alternateSong) != nil {
         folder = "sound/song"
-        suffix = #/_[a-z0-9_]+\.ogg/#
+        suffix = alternateSuffix
     } else if key == "movie_file_name" {
         folder = "movie"
-        suffix = #/(?:_[0-9]+)?\.(?:usm|mp4)/#
+        suffix = movieSuffix
     } else if let m = key.wholeMatch(of: script) {
         folder = "script"
-        suffix = #/_(?:easy|normal|hard|extreme)(?:_[a-z0-9]+)?\.dsc/#
+        suffix = chartSuffix
         guard path.hasPrefix("rom/script/\(old)_\(m.1)") else { throw ModKitError("\(location): unresolved \(key)=\(path)") }
     } else {
         if key == "pvbranch_success_se_name" && path == "pvchange04" { return nil }
-        if key.wholeMatch(of: #/performer\.[0-2]\.size/#) != nil && path == "PLAY_CHARA" { return nil }
-        if key.wholeMatch(of: #/motion(?:[2-6]P)?\.[0-9]+/#) != nil {
+        if key.wholeMatch(of: performerSize) != nil && path == "PLAY_CHARA" { return nil }
+        if key.wholeMatch(of: motionKey) != nil {
             guard path == "CMN_POSE_DEFAULT_T" || path == "CMN_MRA00_13_01" else {
                 throw ModKitError("\(location): unresolved motion \(path)")
             }
         } else if key == "difficulty.encore.length" && path == "0" { return nil }
-        else if key.wholeMatch(of: #/performer\.[0-5]\.costume/#) != nil { return nil }
+        else if key.wholeMatch(of: costumeKey) != nil { return nil }
         else if key == "mdata.flag" && (path == "0" || path == "1") { return nil }
         else if key == "pre_play_script" && path == "1" &&
             ((old == "pv_827" && ["pv_827", "pv_849"].contains(new)) || (old == "pv_849" && new == old)) { return nil }
@@ -194,7 +204,7 @@ private let costumes = Dictionary(uniqueKeysWithValues: try! tables["MAPPING"].p
 })
 
 package func validateSong(_ song: SongFields, _ location: String, bindings: [String: Int] = [:]) throws {
-    for (key, value) in song where key.wholeMatch(of: #/performer\.[0-5]\.costume/#) != nil {
+    for (key, value) in song where key.wholeMatch(of: costumeKey) != nil {
         let prefix = String(key.dropLast("costume".count))
         guard let chara = song[prefix + "chara"], costumes[chara] == value || bindings[key].map(String.init) == value,
               song[prefix + "pv_costume"] == value
@@ -226,7 +236,7 @@ package func validateSong(_ song: SongFields, _ location: String, bindings: [Str
         }
         if !indices.isEmpty {
             let version = song[prefix + "0.script_format"] ?? ""
-            guard version.wholeMatch(of: #/0x[0-9a-fA-F]{8}/#) != nil,
+            guard version.wholeMatch(of: scriptFormat) != nil,
                   Int(version.dropFirst(2), radix: 16)! <= 0x16030121 else {
                 throw ModKitError("\(location): invalid \(prefix)0.script_format")
             }
@@ -254,11 +264,11 @@ package func validateSong(_ song: SongFields, _ location: String, bindings: [Str
 
 private let chartPatterns: [(String, Regex<Substring>)] = [
     ("edition", #/[0-9]+/#), ("version", #/[0-9]+/#), ("level", #/PV_LV_(?:0[0-9]_[05]|10_0)/#),
-    ("script_format", #/0x[0-9a-fA-F]{8}/#), ("script_file_name", #/.+/#),
+    ("script_format", scriptFormat), ("script_file_name", #/.+/#),
 ]
 
 private func validateAlternates(_ song: SongFields, _ location: String) throws {
-    guard let length = song["another_song.length"], length.wholeMatch(of: #/[1-9][0-9]?/#) != nil else {
+    guard let length = song["another_song.length"], length.wholeMatch(of: alternateCount) != nil else {
         throw ModKitError("\(location): invalid alternate count")
     }
     let count = Int(length)!

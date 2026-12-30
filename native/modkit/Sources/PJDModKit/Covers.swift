@@ -32,11 +32,11 @@ package func jpAtlas(_ jp: URL) throws -> Data {
     try Data(contentsOf: jp.appendingPathComponent("spr_sel_pvtmb.bin"))
 }
 
-package func mergeArt(_ sprites: URL, _ art: [CoverInput], jp: URL,
+package func mergeArt(_ sprites: URL, _ art: [CoverInput], jp: URL, write: (String, Data) throws -> Void,
                       step: (String, Int, Int) throws -> Void = { _,_,_ in }) throws -> [(String, Data)] {
     let raw = try Data(contentsOf: sprites)
     let thumb = try jpAtlas(jp)
-    return try appendArt(SpriteDB(raw), thumb, art, step: step)
+    return try appendArt(SpriteDB(raw), thumb, art, write: write, step: step)
 }
 
 package func checkExtension(_ rom: URL, slots: [Int]) throws -> JSON {
@@ -68,7 +68,8 @@ package func checkExtension(_ rom: URL, slots: [Int]) throws -> JSON {
 }
 
 func appendArt(_ base: SpriteDB, _ thumb: Data, _ art: [CoverInput],
-               step: (String, Int, Int) throws -> Void = { _,_,_ in }) throws -> [(String, Data)] {
+               write: (String, Data) throws -> Void, step: (String, Int, Int) throws -> Void = { _,_,_ in })
+    throws -> [(String, Data)] {
     let shift = 15, capacity = wideCapacity
     let available = capacity - base.groups.count
     try require(!art.isEmpty, "未指定新增封面")
@@ -84,14 +85,15 @@ func appendArt(_ base: SpriteDB, _ thumb: Data, _ art: [CoverInput],
         rowID += 1
     }
 
-    var output = [(String, Data)](), seen = Set<Int>(), thumbs = [(Int,Int,String)](), shared = [String: Data]()
+    var groups = Set(db.groups.map(\.name)), filenames = Set(db.groups.map(\.file))
+    var seen = Set<Int>(), thumbs = [(Int,Int,String)](), shared = [String: Data]()
     for (offset, item) in art.enumerated() {
         try step(DeviceText.covers, offset + 1, art.count)
         let (source, target, archive, thumbnail) = item
         try require((0...maxSourcePV).contains(source) && (0...9999).contains(target) && seen.insert(target).inserted,
                     "invalid or duplicate PV")
         let code = label(target), src = label(source)
-        let (member, payload) = try farcUnpack(archive)
+        let cover = try Artwork(archive)
         let hash = sha256(thumbnail)
         if shared[hash] == nil {
             let (name, data) = try farcUnpack(thumbnail)
@@ -99,10 +101,10 @@ func appendArt(_ base: SpriteDB, _ thumb: Data, _ art: [CoverInput],
             shared[hash] = data
         }
         thumbs.append((source, target, hash))
-        try require(member == "spr_sel_pv\(src).bin", "source archive member mismatch")
-        let (textures, sprites) = try Artwork(archive).coverNames()
+        try require(cover.member == "spr_sel_pv\(src).bin", "source archive member mismatch")
+        let (textures, sprites) = try cover.coverNames()
         let group = "SPR_SEL_PV\(code)", filename = "spr_sel_pv\(code).bin"
-        try require(db.groups.allSatisfy { $0.name != group && $0.file != filename }, "target sprite set exists")
+        try require(groups.insert(group).inserted && filenames.insert(filename).inserted, "target sprite set exists")
         let index = db.groups.count
         db.groups.append(SpriteGroup(groupID,group,filename,index))
         groupID += 1
@@ -111,7 +113,7 @@ func appendArt(_ base: SpriteDB, _ thumb: Data, _ art: [CoverInput],
             let kind = name.dropFirst(5).prefix { !$0.isNumber }
             add("\(group)_SONG_\(kind)\(code)", index << shift | i)
         }
-        output.append((artRoot+"spr_sel_pv\(code).farc", try farcPack(filename, payload)))
+        try write(artRoot + "spr_sel_pv\(code).farc", farcRename(archive, to: filename))
     }
     let original = try Atlas(thumb)
     let atlas = try original.adding(thumbs, sources: shared, shape: jpShape)
@@ -120,12 +122,11 @@ func appendArt(_ base: SpriteDB, _ thumb: Data, _ art: [CoverInput],
         add("SPRTEX_SEL_PVTMB_MERGE_D5COMP_\(page)", textureFlag | sharedGroup << shift | page)
     }
     for (i, entry) in thumbs.enumerated() { add("SPR_SEL_PVTMB_\(label(entry.1))", sharedGroup << shift | (original.ns+i)) }
-    output.append((album, try farcPack("spr_sel_pvtmb.bin", atlas)))
+    let thumbnails = try farcPack("spr_sel_pvtmb.bin", atlas)
     let encoded = try db.serialized()
     let check = try SpriteDB(encoded, wide: true)
     try require(Set(check.rows.map(\.info)).count == db.rows.count, "扩展精灵和纹理索引重复")
     try require(check.groups.starts(with: base.groups) && check.rows.starts(with: oldRows), "original records changed")
     try require(check == db, "sprite DB roundtrip differs")
-    output.append((spriteFile, encoded))
-    return output
+    return [(album, thumbnails), (spriteFile, encoded)]
 }

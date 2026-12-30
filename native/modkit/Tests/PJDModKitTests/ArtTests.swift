@@ -125,6 +125,20 @@ struct ArtTests {
         #expect(throws: ModKitError.self) { try farcUnpack(Data("FArC".utf8)) }
     }
 
+    @Test func renameArchiveMember() throws {
+        let source = Data("test archive member".utf8)
+        let direct = try farcPack("longer.bin", source)
+        #expect(try farcRename(farcPack("a.bin", source), to: "longer.bin") == direct)
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: file) }
+        try writeArchive([("a.bin", [source])], to: file, compressed: true)
+        let original = try Data(contentsOf: file)
+        let renamed = try farcRename(original, to: "longer.bin")
+        let (name, raw) = try farcUnpack(renamed)
+        #expect(name == "longer.bin" && raw == source)
+        #expect(renamed.dropFirst(35) == original.dropFirst(30))
+    }
+
     @Test func mergePreservesAllAndRejectsDuplicate() throws {
         var groups = (0..<3916).map { SpriteGroup($0+1,"SPR_TEST_\($0)","s\($0).bin",$0) }
         groups[3915] = SpriteGroup(3916,"SPR_SEL_PVTMB","spr_sel_pvtmb.bin",3915)
@@ -138,14 +152,16 @@ struct ArtTests {
         let source = spriteData([("TEX",texture(132,68,9,Data(count:132*68)))],
                                 [("123",rectangle(0,2,2,128,64,132,68))])
         let item: CoverInput = (123,900,try farcPack("spr_sel_pv123.bin",fake),try farcPack("spr_sel_pvtmb.bin",source))
-        let out = try Dictionary(uniqueKeysWithValues: appendArt(db,base,[item]))
+        var covers = [(String,Data)]()
+        let tables = try appendArt(db, base, [item], write: { covers.append(($0, $1)) })
+        let out = Dictionary(uniqueKeysWithValues: tables + covers)
         let result = try SpriteDB(out["rom_switch/rom/2d/spr_db.bin"]!, wide: true)
         #expect(result.groups.starts(with: groups))
         #expect(try result.rows.starts(with: wideRows(rows)))
         #expect(result.rows[result.rows.count-3].name == "SPR_SEL_PV900_SONG_LOGO900")
         #expect(result.rows.last?.name == "SPR_SEL_PVTMB_900")
         #expect(try farcUnpack(out["rom_switch/rom/2d/spr_sel_pv900.farc"]!).1 == fake)
-        #expect(throws: ModKitError.self) { try appendArt(db,base,[item,item]) }
+        #expect(throws: ModKitError.self) { try appendArt(db, base, [item,item], write: { _,_ in }) }
     }
 
     @Test func bc3SheetBlockPosition() throws {
