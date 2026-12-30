@@ -129,7 +129,7 @@ extension DeviceLibrary {
                 written += try conversionBytes(song.id, work: work)
                 let revision = try entry["revision"].text
                 if let other = revisions[revision] { throw ModKitError("\(song.id) 与 \(other) 的谱面完全重复") }
-                revisions[revision] = "\(song.id)/pv-\(song.original)"
+                // A batch with duplicates fails the merge. Only a successful individual trial may claim a revision.
                 sources[song.id] = work
                 pack.rows.append(entry)
             } catch {
@@ -204,8 +204,11 @@ extension DeviceLibrary {
                 progress("试合并", index, songs.count, written)
                 try require(!cancelled(), "已取消")
                 do {
+                    let revision = try pack.rows[index]["revision"].text
+                    if let other = revisions[revision] { throw ModKitError("\(song.id) 与 \(other) 的谱面完全重复") }
                     let track = try dress([pack.rows[index]], owner: pack.id, wardrobe: wardrobe)
                     try trial(track, work: work, sources: [song.id: work], written: &written, cancelled: cancelled)
+                    revisions[revision] = "\(song.id)/pv-\(song.original)"
                 } catch let error as ModKitError where error.message == "已取消" {
                     throw error
                 } catch {

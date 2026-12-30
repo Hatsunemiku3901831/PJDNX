@@ -138,6 +138,38 @@ struct DeviceLibraryTests {
         #expect(try files == [songs[1]["id"].text])
     }
 
+    @Test(arguments: [
+        ([1, 1], true, ["rejected", "ok"]),
+        ([1, 1, 1], true, ["rejected", "ok", "rejected"]),
+        ([1, 1], false, ["ok", "rejected"]),
+    ])
+    func duplicateInPack(_ charts: [Int], _ badFirst: Bool, _ expected: [String]) throws {
+        let folder = try f.pack("trial", charts: charts)
+        if badFirst {
+            let db = folder.appendingPathComponent("rom/mod_pv_db.txt")
+            let bad = "pv_101.bpm\npv_101.performer.0.chara=XYZ\npv_101.performer.0.pv_costume=99\n"
+            try (Data(bad.utf8) + Data(contentsOf: db)).write(to: db)
+        }
+        let pack = try receive(folder)["packs"].items[0]
+        try #require(try pack["result"].text == "imported")
+        let songs = try pack["songs"].items
+        try #require(try songs.map { try $0["status"].text } == expected)
+        let accepted = badFirst ? 1 : 0
+        let id = try songs[accepted]["id"].text
+        if badFirst {
+            let first = try songs[0]["id"].text
+            let reason = "\(first) PV101 缺少角色衣装 XYZ COS 99，请核对 performer.0.pv_costume；歌曲表里有 1 行读不懂，已跳过（第 1 行）"
+            #expect(try songs[0]["reason"].text == reason)
+        }
+        if accepted + 1 < songs.count {
+            let duplicate = songs[accepted + 1]
+            let reason = try "\(duplicate["id"].text) 与 \(id)/pv-\(101 + accepted) 的谱面完全重复"
+            #expect(try duplicate["reason"].text == reason)
+        }
+        let files = try fm.contentsOfDirectory(atPath: f.mods.appendingPathComponent("ready/songs").path)
+        #expect(files == [id])
+    }
+
     @Test func importWithDamagedLibrarySong() throws {
         let id = try importSong("old", chart: 1)["id"].text
         let audio = f.mods.appendingPathComponent("ready/songs/\(id)/audio/song.ogg")
