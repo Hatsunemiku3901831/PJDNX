@@ -51,7 +51,7 @@ iOS 每版只构建设备端导入应用，歌曲包在设备上导入。`check`
 - [ ] Ghidra 导出、原始 `verification.json` 和完整元数据目录未随迁。缺失的独立核验不计入验收。
 - [ ] `test_real_inputs` 需原始 Module 对象，本机未启用。（M6）
 - [ ] [Windows 核验记录](../../private/nx/verified.json) 保留 5 个历史 NCA 签名异常；本轮只核对现成明文与既有摘要，来源风险未关闭，归 [host](host.md)。（跨里程碑）
-- [x] 开发签名、Mac 游戏隔离档测试、iPad 安装和实际启动都已验证，最近一次是 2026-12-29 覆盖安装“歌姬计划M”，内核和 Mac 版相同。[Apple](../../PROJECT/host/MAC_IOS.md)（M3）
+- [x] 开发签名、Mac 游戏隔离档测试、iPad 安装和实际启动都已验证，2026-12-29 覆盖安装“歌姬计划M”时复测了与 Mac 共用的内核。2026-12-30 加入组合键打断规则后再次原位盖装，键盘接入成功，两份存档和成绩库与装前一致。游戏内判定待核对，见[宿主卡](host.md)。[Apple](../../PROJECT/host/MAC_IOS.md)（M3）
 
 ## 归属
 

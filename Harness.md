@@ -35,7 +35,7 @@ python3.12 -m venv .venv
 
 iOS 每版各编一个应用。对应工作区的 `devmods/app/derived/Build/Products/Release-iphoneos/DmIOS.app` 为未签名应用，`devmods/app/public/PJDIOS-<版本>.ipa` 为未签名安装包。开发签名另见 [workspace](docs/cards/workspace.md)。
 
-Mac 版要求 Apple Silicon 和 macOS 26.6 或更高版本。1.0.9 的游戏和内置管理器在 `private/v589824/devmods/macapp/app/`，临时签名压缩包在同级 `public/PJDIOS-Mac-1.0.9.zip`。首次打开从“游戏内容”导入。1.0.8 只编译检查。
+Mac 版要求 Apple Silicon 和 macOS 26.6 或更高版本。1.0.9 的游戏和内置管理器在 `private/v589824/devmods/macapp/app/`，临时签名压缩包在同级 `public/PJDIOS-Mac-1.0.9.zip`。首次打开从“游戏内容”导入。以后按住 Option 打开应用可直达管理器。1.0.8 只编译检查。
 
 两版共用[仓内插件](features)，包括扩展成绩、四位源曲号、衣装映射、原生高刷、动作步长、长歌词、EX、达成率显示、简中、触控和键盘。
 
@@ -48,6 +48,13 @@ Mac 版要求 Apple Silicon 和 macOS 26.6 或更高版本。1.0.9 的游戏和�
 ```
 
 第一条检查文档骨架，改文档或增删源码文件后运行。第二条是全部回归，要先编过内核（`swift build --package-path native/modkit -c release`，编过应用的不用另编）。第三条是轻量回归，测宿主头文件和高刷改写，不读私有数据。内核自己的用例用 `swift test --package-path native/modkit`。
+
+修改[默认键位表](profiles/0100F3100DA46000/keyboard.tsv)后，重新生成 iPad 和 Mac 共用的 [Keys.swift](native/modkit/Sources/PJDManage/Keys.swift)，再跑键盘回归。两端的改键入口和生效时间见[宿主卡](docs/cards/host.md)。
+
+```sh
+.venv/bin/python -B -m pjdios.ios_keys > native/modkit/Sources/PJDManage/Keys.swift
+.venv/bin/python -B -m unittest tests.test_ios_keys
+```
 
 Mac 无窗口测试用 `.venv/bin/python -B -m pjdios.mac_run run --home <测试根目录> --seconds 120`。它运行刚编好的应用，默认从测试根目录下的 `Data/` 读数据。启动条件和日志见 [host](docs/cards/host.md#apple-构建与真机)。
 
