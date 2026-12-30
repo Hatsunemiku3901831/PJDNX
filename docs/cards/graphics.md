@@ -5,7 +5,7 @@
 ## 现状
 
 - 【静】原 `shader_probe` 中仍使用的输入校验和程序拆分已并入 [metal.py](../../pjdios/metal.py)。Metal 库和着色器表仍编进应用，无需在设备上重新生成。
-- **高刷新率** [108.5](../../PROJECT/host/MAC_IOS.md#edan-1085) 通过 NVN 和 CAMetalDisplayLink 限制原生渲染最高 120 FPS，禁止插帧。固定任务和动画使用[JP 计时对象](../../PROJECT/host/MAC_ARM.md#1085-原生渲染与逻辑时钟)。3D PV 的人物动作曾因此慢一半，2026-12-25 由 [motion-step](../../features/motion-step) 修正，见 [media](media.md)。
+- **高刷新率** [108.5](../../PROJECT/host/MAC_IOS.md#edan-1085) 通过 NVN 和 CAMetalDisplayLink 限制原生渲染最高 120 FPS，禁止插帧。固定任务和动画使用[JP 计时对象](../../PROJECT/host/MAC_ARM.md#1085-原生渲染与逻辑时钟)。3D PV 的人物动作曾因此慢一半，2026-12-25 由 [motion-step](../../features/motion-step) 修正，见 [media](media.md)。【静】音游和 3D PV 可以分开设置帧率，默认均为 120 Hz，重启游戏后生效。
 
 - **输入** 上游 shader_split 从 13,081 个资源拆出 404 对 BNSH。探针只用这批已固定摘要、无变换反馈的图形阶段，即 404 个顶点和 404 个像素阶段。级别：真实输入检查。[SHADERS](../../PROJECT/graphics/history/SHADERS.md) · [BASELINE](../../PROJECT/host/history/BASELINE.md)
 - **翻译探针** Windows 上 808 个阶段全部完成翻译、SPIR-V 校验、生成 MSL 和反射。40 个像素入口带提前深度测试属性，7607 个参数缓冲区成员全部识别，13 份无绑定，drv_unfillable 为 0。另有 6 个自制单测通过，属局部测试。级别：真实输入检查。[SHADERS](../../PROJECT/graphics/history/SHADERS.md) · [报告](../../private/shader-probe/result/report.json)
