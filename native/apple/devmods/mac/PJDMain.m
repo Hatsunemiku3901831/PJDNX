@@ -120,6 +120,10 @@ static BOOL validSettings(NSDictionary *settings) {
         id value = settings[name];
         if (value && CFGetTypeID((__bridge CFTypeRef)value) != CFBooleanGetTypeID()) return NO;
     }
+    for (NSString *name in @[@"gameHz", @"stageHz"]) {
+        id value = settings[name];
+        if (value && ![@[@60, @120] containsObject:value]) return NO;
+    }
     id folder = settings[@"screenshots"];
     return !folder || [folder isKindOfClass:NSString.class];
 }
@@ -160,6 +164,10 @@ static BOOL configure(NSString *place, NSString *documents, NSString *code, NSDi
     env[@"DM_PAUSE_ON_FOCUS_LOSS"] = @"1";
     if ([settings[@"metalfx"] boolValue]) env[@"DM_PRESENT_UPSCALE"] = @"metalfx";
     else unsetenv("DM_PRESENT_UPSCALE");
+    NSNumber *game = settings[@"gameHz"] ?: @120, *stage = settings[@"stageHz"] ?: @120;
+    env[@"DM_PRESENT_HZ"] = game.stringValue;
+    if (MIN(game.intValue, stage.intValue) == 60) env[@"PJD_STAGE_HZ"] = @"60";
+    else unsetenv("PJD_STAGE_HZ");
     if ([settings[@"display120"] boolValue]) unsetenv("DM_SCREEN_MATCH");
     else env[@"DM_SCREEN_MATCH"] = @"0";
     if (testing) {

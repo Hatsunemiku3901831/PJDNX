@@ -53,6 +53,15 @@ public enum DeviceText {
 
     public static let empty = "还没有导入 MOD。\n点右上角“导入”，选歌曲包、衣装包或者资源包，zip、7z、rar 和文件夹都可以；也可以把它们放进“导入”文件夹。"
 
+    public static let rates = "帧率"
+    public static let gameRate = "音游帧率"
+    public static let stageRate = "3D PV 帧率"
+    public static let rateNote = "重启游戏后生效。3D PV 选 60 更省电、少发热，音符和判定不受影响。音游选 60，画面和判定都变成每秒 60 次。屏幕只有 60 Hz，或者开着低电量模式时，两项都留在 120。"
+
+    public static func rateRow(_ game: Int, _ stage: Int) -> DeviceLine {
+        DeviceLine(title: rates, subtitle: "音游 \(game)，3D PV \(stage)")
+    }
+
     public static func pendingRow(_ item: DevicePending) -> DeviceLine {
         DeviceLine(title: item.name, subtitle: String(format: "%.1f MB", Double(item.bytes) / 1048576))
     }

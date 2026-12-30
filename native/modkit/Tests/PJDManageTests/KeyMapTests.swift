@@ -30,6 +30,13 @@ import Testing
     #expect(try Preferences(app: "测试", place: place) == preferences)
     preferences.metalfx = false
     try check(#"{"keys":{"Circle":["KeyZ","F12"]}}"#)
+    #expect(preferences.gameHz == 120)
+    #expect(preferences.stageHz == 120)
+    preferences.stageHz = 60
+    try check(#"{"keys":{"Circle":["KeyZ","F12"]},"stageHz":60}"#)
+    #expect(try Preferences(app: "测试", place: place) == preferences)
+    preferences.stageHz = 120
+    try check(#"{"keys":{"Circle":["KeyZ","F12"]}}"#)
     map.reset()
     #expect(map.bindings == ["L2": ["KeyZ"], "Circle": ["Semicolon"]])
     try check("{}")

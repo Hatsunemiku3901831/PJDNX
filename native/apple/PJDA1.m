@@ -16,8 +16,6 @@ bool pjd_boot(void) {
             unsetenv(k.UTF8String);
     }
     (void)PJD_SET_ENV;
-    fprintf(stderr, "PJDIOS: function mods %s, Metal link=%s renderCap=%s FIFO=%s framegen=" PJD_DM_FRAMEGEN "\n",
-            PJD_FUNCTION_MODS, PJD_DM_PRESENT_LINK, PJD_DM_PRESENT_HZ, PJD_DM_PRESENT_FIFO);
     setenv("DM_GAME_MENU_TEXT", "游戏设置\n手柄布局\n点按\n由 env.txt 设置\n截图\n触控设置", 1);
     setenv("DM_CTRL_PROMPT_TEXT", "需要 {min} 位玩家\n请按下每个手柄上的任意按键加入。\n玩家：{joined} / {min}\n完成\n取消", 1);
     setenv("DM_LAUNCHER", "0", 1);
@@ -32,5 +30,8 @@ bool pjd_boot(void) {
     setenv("PJD_PACKAGE", PJD_PACKAGE, 1);
     fprintf(stderr, "PJDIOS: modkit %s, JP " PJD_VERSION "\n", pjd_modkit_version().UTF8String);
     pjd_measure_ensemble();
-    return pjd_device_boot();
+    bool ready = pjd_device_boot();
+    fprintf(stderr, "PJDIOS: function mods %s, Metal link=%s renderCap=%s FIFO=%s framegen=" PJD_DM_FRAMEGEN "\n",
+            PJD_FUNCTION_MODS, getenv("DM_PRESENT_LINK"), getenv("DM_PRESENT_HZ"), PJD_DM_PRESENT_FIFO);
+    return ready;
 }

@@ -26,6 +26,22 @@ struct GeneralSettings: View {
                             Text(ManagerText.metalfx)
                             Text(ManagerText.keyNote)
                         }
+                        Section {
+                            Picker(DeviceText.gameRate, selection: $model.preferences.gameHz) {
+                                Text("120").tag(120)
+                                Text("60").tag(60)
+                            }
+                            Picker(DeviceText.stageRate, selection: Binding(
+                                get: { min(model.preferences.gameHz, model.preferences.stageHz) },
+                                set: { model.preferences.stageHz = $0 }
+                            )) {
+                                Text("120").tag(120)
+                                Text("60").tag(60)
+                            }
+                            .disabled(model.preferences.gameHz == 60)
+                        } footer: {
+                            Text(DeviceText.rateNote)
+                        }
                     }
                     .formStyle(.grouped)
                     .fileImporter(isPresented: $choosing, allowedContentTypes: [.folder]) { result in
@@ -44,7 +60,7 @@ struct GeneralSettings: View {
             }
         }
         .onChange(of: model.preferences) { model.save() }
-        .frame(width: 520, height: page == .keys ? 480 : 280)
+        .frame(width: 520, height: page == .general ? 430 : page == .keys ? 480 : 280)
     }
 }
 
