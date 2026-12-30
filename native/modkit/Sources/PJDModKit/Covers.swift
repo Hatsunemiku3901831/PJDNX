@@ -89,7 +89,7 @@ func appendArt(_ base: SpriteDB, _ thumb: Data, _ art: [CoverInput],
     }
 
     var groups = Set(db.groups.map(\.name)), filenames = Set(db.groups.map(\.file))
-    var seen = Set<Int>(), thumbs = [(Int,Int,String)](), shared = [String: Data]()
+    var seen = Set<Int>(), thumbs = [(Int,Int,Data)](), shared = [Data: Data]()
     for (offset, item) in art.enumerated() {
         try step(DeviceText.covers, offset + 1, art.count)
         let (source, target, archive, thumbnail) = item
@@ -97,13 +97,12 @@ func appendArt(_ base: SpriteDB, _ thumb: Data, _ art: [CoverInput],
                     "invalid or duplicate PV")
         let code = label(target), src = label(source)
         let cover = try Artwork(archive)
-        let hash = sha256(thumbnail)
-        if shared[hash] == nil {
+        if shared[thumbnail] == nil {
             let (name, data) = try farcUnpack(thumbnail)
             try require(name == "spr_sel_pvtmb.bin", "unexpected PC thumbnail member")
-            shared[hash] = data
+            shared[thumbnail] = data
         }
-        thumbs.append((source, target, hash))
+        thumbs.append((source, target, thumbnail))
         try require(cover.member == "spr_sel_pv\(src).bin", "source archive member mismatch")
         let (textures, sprites) = try cover.coverNames()
         let group = "SPR_SEL_PV\(code)", filename = "spr_sel_pv\(code).bin"

@@ -48,14 +48,14 @@ package struct Atlas {
         return ((blocks[tex], bounds), data.subdata(in: (mode+8*i)..<(mode+8*(i+1))))
     }
 
-    func adding(_ additions: [(Int, Int, String)], sources: [String: Data], shape: [Int]) throws -> Data {
+    func adding(_ additions: [(Int, Int, Data)], sources: [Data: Data], shape: [Int]) throws -> Data {
         try require([nt,ns] == shape && textures == (0..<nt).map { "MERGE_D5COMP_\($0)" },
                     "spr_sel_pvtmb.bin 母版图集不符，应为 \(shape[0]) 页、\(shape[1]) 张小图")
         var tiles = [Tile](), names = [String](), modes = Data()
-        var used = Set(sprites), cache = [String: Atlas]()
-        for (source, target, hash) in additions {
-            if cache[hash] == nil { cache[hash] = try Atlas(sources[hash]!) }
-            let atlas = cache[hash]!
+        var used = Set(sprites), cache = [Data: Atlas]()
+        for (source, target, thumbnail) in additions {
+            if cache[thumbnail] == nil { cache[thumbnail] = try Atlas(sources[thumbnail]!) }
+            let atlas = cache[thumbnail]!
             let label = String(format: "%03d", target)
             let (tile, attributes) = try atlas.tile(source)
             try require(used.insert(label).inserted, "target thumbnail exists")
