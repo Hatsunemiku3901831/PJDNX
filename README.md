@@ -6,7 +6,7 @@
 
 > PJDIOS is a personal, offline iOS port of the Japanese Nintendo Switch release of *Hatsune Miku: Project DIVA MEGA39's* (v1.0.9 with up to 27 DLC by default, or v1.0.8 with up to 20 DLC), built on the NXNative runtime. This repository holds build tools, host adapters and configuration only. No game files, keys or songs are included here or in the app. You import your own game, DLC and song packs on the device. Documentation is in Chinese.
 
-**下载最新版** [歌姬计划M（1.0.9）](https://github.com/Hatsunemiku3901831/PJDNX/releases/latest/download/PJDIOS-1.0.9.ipa) · [歌姬计划（1.0.8）](https://github.com/Hatsunemiku3901831/PJDNX/releases/latest/download/PJDIOS-1.0.8.ipa) · [发布说明](https://github.com/Hatsunemiku3901831/PJDNX/releases/latest)。IPA 没有签名，要自己重签才能装。
+**下载最新版** [歌姬计划M（1.0.9）](https://github.com/Hatsunemiku3901831/PJDNX/releases/latest/download/PJDIOS-1.0.9.ipa) · [歌姬计划（1.0.8）](https://github.com/Hatsunemiku3901831/PJDNX/releases/latest/download/PJDIOS-1.0.8.ipa) · [歌姬计划M Mac 版（1.0.9）](https://github.com/Hatsunemiku3901831/PJDNX/releases/latest/download/PJDIOS-Mac-1.0.9.dmg) · [发布说明](https://github.com/Hatsunemiku3901831/PJDNX/releases/latest)。IPA 没有签名，要自己重签才能装。Mac 版打开 DMG，把应用拖进“应用程序”。它没有公证，第一次打开要去“系统设置 → 隐私与安全性”点“仍要打开”。
 
 ## 功能
 
@@ -29,7 +29,7 @@
 “歌姬计划M”有 Mac 版了，双击就能打歌，MOD 管理器也在应用里。和 iPad 版是同一套代码，安装包一样不带游戏、歌和密钥，都要自己导入。
 
 - **要什么机器** Apple 芯片的 Mac，macOS 26.6 以上，Intel 的不支持。只做 1.0.9，没有 1.0.8。
-- **怎么装** 解开 `PJDIOS-Mac-1.0.9.zip`，把“歌姬计划M”拖进“应用程序”再双击。应用没有公证，第一次会被系统拦下，去“系统设置 → 隐私与安全性”点“仍要打开”。
+- **怎么装** 打开 `PJDIOS-Mac-1.0.9.dmg`，把“歌姬计划M”拖进“应用程序”再双击。应用没有公证，第一次会被系统拦下，去“系统设置 → 隐私与安全性”点“仍要打开”。
 - **怎么导** 第一次打开就是“游戏内容”页，把自己的 XCI 或 NSP 和 `prod.keys` 一起拖进窗口，点“开始导入”，导完点“开始游戏”。全套约 42 GB，M1 Pro 上实测 49 秒。
 - **留够空间** 除了放游戏的地方，每次开游戏启动盘还要空出 10.7 GB，不够会提示。
 - **管理 MOD** 歌曲包、衣装包和资源包拖进窗口，点“全部导入”，再点“应用更改”，下次开游戏生效。能搜索、筛选、写备注，开关、次序和备注可以按 ⌘Z 撤销。
