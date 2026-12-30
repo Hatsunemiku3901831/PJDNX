@@ -35,7 +35,7 @@ final class DeviceFixture {
                                   rules: packRules["RULES"].merging(["offlineTestOnly": .bool(true)]), songs: [])
         let romfs = try inventory(inputs.rom.path)
         let catalog = DeviceCatalog(inputs: inputs, mod: mod, manifest: manifest, product: product,
-                                    romfs: Set(romfs.map { Data($0.utf8) }), font: font, sprites: sprites)
+                                    romfs: Set(romfs.map { Data($0.utf8) }), font: try font.plan(), sprites: sprites)
         library = DeviceLibrary(root: mods, base: base, catalog: catalog)
     }
 

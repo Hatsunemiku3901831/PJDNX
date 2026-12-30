@@ -188,9 +188,8 @@ final class SessionTests {
         let product = try Product(rom: base.inputs.rom,
                                   doc: JSON.read(mod.appendingPathComponent("manifest.json").path),
                                   rules: [:], songs: [])
-        let font = try ChineseFont(Data.words([0x33484d46, 0, 0, 16]))
         let catalog = DeviceCatalog(inputs: base.inputs, mod: mod, manifest: manifest, product: product,
-                                    romfs: [], font: font, sprites: .jp)
+                                    romfs: [], font: .empty, sprites: .jp)
         return ModModel(intake: intake, library: DeviceLibrary(root: home.mods, base: base, catalog: catalog))
     }
 

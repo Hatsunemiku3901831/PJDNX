@@ -7,7 +7,7 @@ struct DeviceCatalog {
     let manifest: String
     let product: Product
     let romfs: Set<Data>
-    let font: ChineseFont
+    let font: FontPlan
     let sprites: SharedSprites
 }
 
@@ -19,13 +19,13 @@ extension DeviceCatalog {
                                  rules: packRules["RULES"].merging(["offlineTestOnly": .bool(true)]), songs: [])
         let paths = try JSON.read(base.files.appendingPathComponent("romfs.json").path).strings
         try self.init(inputs: inputs, mod: mod, manifest: sha256(data), product: parent,
-                      romfs: Set(paths.map { Data($0.utf8) }), font: inputs.chineseFont(), sprites: .jp)
+                      romfs: Set(paths.map { Data($0.utf8) }), font: inputs.chineseFont().plan(), sprites: .jp)
     }
 
     func compose(_ root: URL, out: URL, choices: [JSON], bindings: JSON, labels: [String:String],
                  core: EdenCore? = nil, sources: [String:URL] = [:],
                  progress: (String, Int, Int) -> Void = { _,_,_ in }, cancelled: () -> Bool = { false },
-                 missing: ([Unicode.Scalar]) -> Void = { _ in }) throws -> String {
+                 missing: (([Unicode.Scalar]) -> Void)? = nil) throws -> String {
         func check() throws { try require(!cancelled(), "已取消") }
         func step(_ stage: String, _ index: Int, _ total: Int) throws {
             progress(stage, index, total)
@@ -41,7 +41,7 @@ extension DeviceCatalog {
             let db = try Data(contentsOf: product.rom.appendingPathComponent(databasePath))
             try layer.write([databasePath: core.addVoices(to: db)], media: audio, romfs: romfs, check: check)
             try check()
-            try layer.tables([], rows: [], font: FontPlan(raw: nil, cells: [], extra: []))
+            try layer.tables([], rows: [], font: .empty)
             try check()
             return try layer.finish()
         }
@@ -51,27 +51,23 @@ extension DeviceCatalog {
                                            sources: sources, step: step)
         try check()
         let lyrics = try core?.addLyrics(to: &additions)
-        let chart: (String) -> URL = { path in
-            let name = "romfs/" + path
-            return (layer.original[Data(name.utf8)] == nil ? out : mod).appendingPathComponent(name)
-        }
         var patch = try inputs.mergedTables(merged, additions, step: step)
         try step(DeviceText.writing, 0, 0)
-        if let lyrics { patch.merge(lyrics.charts) { _, chart in chart } }
+        if let lyrics { patch.merge(lyrics) { _, chart in chart } }
         if let core, !voices.isEmpty {
             patch[databasePath] = try core.addVoices(to: patch[databasePath]!)
             additions.media.merge(audio) { _, voice in voice }
         }
         try layer.write(patch, media: additions.media, romfs: romfs, check: check)
         try check()
-        let plan = try font.plan(out, catalog: merged.songs, chartURL: chart, lenient: true, later: lyrics?.slots ?? [])
-        try check()
-        try layer.localize(self, product: merged, choices: sorted, font: plan, voices: voices.map(\.file))
+        try layer.localize(self, product: merged, choices: sorted, voices: voices.map(\.file))
         try check()
         _ = try checkExtension(out.appendingPathComponent("romfs"), slots: additions.identities.map(\.slot))
-        missing(plan.missing)
+        if let missing {
+            missing(try font.missing(out, songs: merged.songs, imported: Set(sources.keys)))
+        }
         try check()
-        try layer.tables(additions.identities, rows: merged.songs, font: plan)
+        try layer.tables(additions.identities, rows: merged.songs, font: font)
         try check()
         return try layer.finish()
     }
@@ -110,13 +106,13 @@ struct DeviceLayer {
         }
     }
 
-    func localize(_ base: DeviceCatalog, product: Product, choices: [JSON], font: FontPlan, voices: [String]) throws {
+    func localize(_ base: DeviceCatalog, product: Product, choices: [JSON], voices: [String]) throws {
         let inputs = base.inputs, romfs = base.romfs
         let parent = try product.doc["files"]
         let catalog = try JSON.array(product.songs).stored.fileRecord
         let merged = try parent.merging(payloadFiles(out.path)).merging(["catalog/songs.json": catalog])
         let source = try product.doc.merging(["files": merged, "packs": .array(product.doc["packs"].items + choices)])
-        let files = try font.files()
+        let files = base.font.files
         let overlay = try localized("ensemble", source: source, active: product.rules, parent: sha256(source.stored), font: files)
         _ = try base.sprites.apply(out, rom: inputs.rom, jp: inputs.jp, sprites: inputs.sprites) { archive in
             let path = "romfs/" + switchRoot + "2d/" + archive

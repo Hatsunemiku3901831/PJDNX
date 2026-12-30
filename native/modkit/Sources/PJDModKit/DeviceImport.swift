@@ -168,13 +168,13 @@ extension DeviceLibrary {
             let tracks = try dressedSongs(others, wardrobe: wardrobe)
                 + dress(pack.rows, owner: pack.id, wardrobe: wardrobe)
             let done = written
+            var missing = [Unicode.Scalar]()
             try trial(tracks, work: work, sources: sources, written: &written,
-                      progress: { progress($0, $1, $2, done) }, cancelled: cancelled) { missing in
-                if !missing.isEmpty {
-                    let chars = String(String.UnicodeScalarView(missing.prefix(30)))
-                    let more = missing.count > 30 ? "…等 \(missing.count) 个" : ""
-                    pack.notes.append(.string("这些字字库里没有或者放不下，会显示成方框：\(chars)\(more)"))
-                }
+                      progress: { progress($0, $1, $2, done) }, cancelled: cancelled) { missing = $0 }
+            if !missing.isEmpty {
+                let chars = String(String.UnicodeScalarView(missing.prefix(30)))
+                let more = missing.count > 30 ? "…等 \(missing.count) 个" : ""
+                pack.notes.append(.string("这些字字库里没有，会显示成方框：\(chars)\(more)"))
             }
         }
         try require(!cancelled(), "已取消")
@@ -322,7 +322,7 @@ extension DeviceLibrary {
 
     private func trial(_ songs: [JSON], work: URL, sources: [String:URL], written: inout Int,
                        progress: (String, Int, Int) -> Void = { _,_,_ in }, cancelled: () -> Bool = { false },
-                       missing: ([Unicode.Scalar]) -> Void = { _ in }) throws {
+                       missing: (([Unicode.Scalar]) -> Void)? = nil) throws {
         let output = work.appendingPathComponent("trial")
         defer { try? FileManager.default.removeItem(at: output) }
         try autoreleasepool {
