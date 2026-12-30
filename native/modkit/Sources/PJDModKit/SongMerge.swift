@@ -89,12 +89,16 @@ extension MergeInputs {
             for (name, data) in images { patch[name] = data }
         }
         let db = additions.parts.isEmpty ? current : try extendPV(current, additions.parts)
-        let list = fields.isEmpty ? gm : try appendList(gm, fields)
-        let (matched, _) = try checkMenu(gm, list, additions: Set(fields.keys))
         if !fields.isEmpty { try verifyPV(current, db, fields) }
-        for song in product.songs.suffix(additions.identities.count) {
-            let slot = try song["slot"].integer
-            try checkChartRows(fields[slot]!, matched[slot]!, song)
+        let listed = fields.filter { listedSlots.contains($0.key) }
+        var list = gm
+        if !listed.isEmpty {
+            list = try appendList(gm, listed)
+            let (matched, _) = try checkMenu(gm, list, additions: Set(listed.keys))
+            for song in product.songs.suffix(additions.identities.count) {
+                let slot = try song["slot"].integer
+                if let row = listed[slot] { try checkChartRows(row, matched[slot]!, song) }
+            }
         }
         patch[databasePath] = db
         patch[listPath] = list

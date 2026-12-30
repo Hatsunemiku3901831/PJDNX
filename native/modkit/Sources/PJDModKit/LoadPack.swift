@@ -16,7 +16,7 @@ package func loadPack(_ root: URL, choice: JSON, bindings: [String:Int] = [:], c
     var blobs = [String: URL]()
     for (ref, name) in resources { blobs[ref] = folder.appendingPathComponent(name) }
     let pv = try item["original"].integer, requested = try choice["slot"]
-    guard case .int(let slot) = requested, (1...999).contains(slot) else {
+    guard case .int(let slot) = requested, songSlots.contains(slot) else {
         throw ModKitError("\(pid): experimental JP slot \(requested.pythonString)")
     }
     guard let database = blobs["db"] else { throw ModKitError("\(pid): missing database") }

@@ -46,7 +46,7 @@ struct DeviceBaseTests {
         defer { try? FileManager.default.removeItem(at: root) }
         let old: JSON = ["id": .string("old"), "slot": .int(986)]
         let absent: JSON = ["id": .string("absent"), "slot": .int(984)]
-        let occupied = Set(1...999).subtracting(983...986)
+        let occupied = Set(1...4095).subtracting(983...986)
         try DeviceBase.write(root, files: [], occupied: occupied, ledger: [old, absent],
                              mounts: ["romfs"], manifest: "fixture", costumes: [:])
         let base = try DeviceBase(root), ledger = try base.doc["ledger"].items
@@ -63,5 +63,35 @@ struct DeviceBaseTests {
         } catch let error as ModKitError {
             #expect(error.message == "本批有 4 首，仅余 3 个可分配的位置，已停止整批导入")
         }
+    }
+
+    @Test func fourDigitSlots() throws {
+        let f = try DeviceFixture(), pack = try f.pack("range", charts: [1, 2, 3])
+        let report = try f.library.importSource(pack, available: .max, media: f.media, imported: "2026-12-31T00:00:00Z")
+        let songs = try report["packs"].items[0]["songs"].items
+        let choices: [JSON] = try zip(songs, [999, 1000, 4095]).map { song, slot in
+            try ["id": song["id"], "lock": song["lock"], "slot": .int(slot)]
+        }
+        let out = f.root.appendingPathComponent("layer"), rom = out.appendingPathComponent("romfs")
+        _ = try f.library.catalog.compose(f.mods, out: out, choices: choices, bindings: [:], labels: [:])
+        let db = try parsePV(Data(contentsOf: rom.appendingPathComponent(databasePath)), "range")
+        let roster = try String(contentsOf: out.appendingPathComponent("tables/roster.tsv"), encoding: .utf8)
+        let menu = try unpackList(Data(contentsOf: rom.appendingPathComponent(listPath)))
+        #expect(Set(db.songs.keys) == [500, 999, 1000, 4095])
+        #expect(roster.split(separator: "\n").map { $0.prefix { $0 != "\t" } } == ["999", "1000", "4095"])
+        #expect(try listIDs(menu) == [500, 999])
+
+        let bad = try choices[0].merging(["slot": .int(4096)]), id = try bad["id"].text
+        let allocation = #expect(throws: ModKitError.self) {
+            try allocate([id: songs[0]], previous: [bad], occupied: [], artSpace: 1)
+        }
+        #expect(allocation?.message == "已分配的 PV 号冲突：\(id) → 4096")
+        let reading = #expect(throws: ModKitError.self) { try loadPack(f.mods, choice: bad) }
+        #expect(reading?.message == "\(id): experimental JP slot 4096")
+    }
+
+    @Test func firstFourDigitSlot() throws {
+        let (songs, _, _) = try allocate(["new": [:]], previous: [], occupied: Set(1...999), artSpace: 1)
+        #expect(try songs[0]["slot"].integer == 1000)
     }
 }
