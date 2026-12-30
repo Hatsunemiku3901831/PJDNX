@@ -1,12 +1,15 @@
 import Foundation
 
 package typealias CoverInput = (source: Int, target: Int, archive: Data, thumbnail: Data)
+package typealias CoverWriter = (Int, String, () throws -> Data) throws -> Void
 private let sharedGroup = try! tables["thumbnail_group"].integer
 private let artRoot = "rom_switch/rom/2d/"
 private let spriteFile = artRoot + "spr_db.bin"
 private let album = artRoot + "spr_sel_pvtmb.farc"
 
 private func label(_ n: Int) -> String { String(format: "%03d", n) }
+
+func coverPath(_ slot: Int) -> String { artRoot + "spr_sel_pv\(label(slot)).farc" }
 
 extension Artwork {
     func coverNames() throws -> ([String], [String]) {
@@ -32,7 +35,7 @@ package func jpAtlas(_ jp: URL) throws -> Data {
     try Data(contentsOf: jp.appendingPathComponent("spr_sel_pvtmb.bin"))
 }
 
-package func mergeArt(_ sprites: URL, _ art: [CoverInput], jp: URL, write: (String, Data) throws -> Void,
+package func mergeArt(_ sprites: URL, _ art: [CoverInput], jp: URL, write: CoverWriter,
                       step: (String, Int, Int) throws -> Void = { _,_,_ in }) throws -> [(String, Data)] {
     let raw = try Data(contentsOf: sprites)
     let thumb = try jpAtlas(jp)
@@ -68,7 +71,7 @@ package func checkExtension(_ rom: URL, slots: [Int]) throws -> JSON {
 }
 
 func appendArt(_ base: SpriteDB, _ thumb: Data, _ art: [CoverInput],
-               write: (String, Data) throws -> Void, step: (String, Int, Int) throws -> Void = { _,_,_ in })
+               write: CoverWriter, step: (String, Int, Int) throws -> Void = { _,_,_ in })
     throws -> [(String, Data)] {
     let shift = 15, capacity = wideCapacity
     let available = capacity - base.groups.count
@@ -113,7 +116,7 @@ func appendArt(_ base: SpriteDB, _ thumb: Data, _ art: [CoverInput],
             let kind = name.dropFirst(5).prefix { !$0.isNumber }
             add("\(group)_SONG_\(kind)\(code)", index << shift | i)
         }
-        try write(artRoot + "spr_sel_pv\(code).farc", farcRename(archive, to: filename))
+        try write(target, coverPath(target)) { try farcRename(archive, to: filename) }
     }
     let original = try Atlas(thumb)
     let atlas = try original.adding(thumbs, sources: shared, shape: jpShape)

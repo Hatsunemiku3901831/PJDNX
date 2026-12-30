@@ -487,6 +487,109 @@ struct DeviceLibraryTests {
         }
     }
 
+    @discardableResult
+    private func compareFresh() throws -> URL {
+        let current = f.mods.appendingPathComponent("current"), layers = f.mods.appendingPathComponent("Layers")
+        let prior = try JSON.read(current.path)["layer"].text
+        try f.library.apply(mounted: [])
+        let next = try JSON.read(current.path)["layer"].text
+        try #require(prior != next)
+        let incremental = layers.appendingPathComponent(next)
+        try fm.removeItem(at: current)
+        try f.library.apply(mounted: [next])
+        let fresh = try layers.appendingPathComponent(JSON.read(current.path)["layer"].text)
+        let names = try inventory(incremental.path)
+        try #require(try inventory(fresh.path) == names)
+        for name in names {
+            let data = try Data(contentsOf: incremental.appendingPathComponent(name))
+            #expect(try data == Data(contentsOf: fresh.appendingPathComponent(name)), "\(name)")
+        }
+        return fresh
+    }
+
+    @Test func reuseSongCovers() throws {
+        // Reuse the finished pack so the movie encoder cannot change its lock on reimport.
+        let source = try DeviceFixture()
+        func ready(_ chart: Int) throws -> URL {
+            let pack = try source.pack("first", charts: [chart])
+            let report = try source.library.importSource(pack, available: .max, media: source.media, imported: imported)
+            let id = try report["packs"].items[0]["songs"].items[0]["id"].text
+            let folder = f.root.appendingPathComponent("ready-\(chart)")
+            try fm.copyItem(at: source.mods.appendingPathComponent("ready/songs/" + id), to: folder)
+            return folder
+        }
+        let original = try ready(1)
+        let first = try receive(original)["packs"].items[0]["songs"].items[0]
+        try f.library.apply(mounted: [])
+        _ = try importSong("second", chart: 2)
+        try compareFresh()
+        let second = identityPrefix("second")
+        try f.library.setEnabled(second, enabled: false)
+        try compareFresh()
+        let same = try receive(original)["packs"].items[0]["songs"].items[0]
+        #expect(try first["lock"].text == same["lock"].text)
+        try f.library.setEnabled(second, enabled: true)
+        try compareFresh()
+        let changed = try receive(ready(3))["packs"].items[0]["songs"].items[0]
+        #expect(try first["lock"].text != changed["lock"].text)
+        try compareFresh()
+        try f.library.delete(second)
+        try compareFresh()
+    }
+
+    @Test func reuseSongWithCore() throws {
+        let folder = try f.pack("music", charts: [1]), rom = folder.appendingPathComponent("rom")
+        let db = rom.appendingPathComponent("mod_pv_db.txt")
+        let text = try String(contentsOf: db, encoding: .utf8).replacingOccurrences(of: "easy", with: "extreme")
+        try Data(text.utf8).write(to: db)
+        try fm.moveItem(at: rom.appendingPathComponent("script/pv_101_easy.dsc"),
+                        to: rom.appendingPathComponent("script/pv_101_extreme.dsc"))
+        let song = try receive(folder)["packs"].items[0]["songs"].items[0]
+        let slot = try song["slot"].integer
+        let core = try f.folder("core")
+        try Data("name = \"Eden Project - Core\"\n".utf8).write(to: core.appendingPathComponent("config.toml"))
+        let lyrics = #"lyrics = [{time = 00:00:00.2, text = "乙"}]"#
+        try Data(lyrics.utf8).writeFile(core.appendingPathComponent("lyrics_eden/101_cn.toml"))
+        let id = try receive(core)["packs"].items[0]["id"].text
+        try f.library.apply(mounted: [])
+        for enabled in [false, true] {
+            try f.library.setEnabled(id, enabled: enabled)
+            let file = try compareFresh().appendingPathComponent("romfs/" + databasePath)
+            let songs = try parsePV(Data(contentsOf: file), "fixture").songs
+            #expect(songs[slot]?["lyric.001"] == (enabled ? "乙" : nil))
+        }
+    }
+
+    @Test(arguments: ["manifest", "cover", "short"])
+    func damagedSongLayer(_ issue: String) throws {
+        let first = try importSong("first", chart: 1)
+        try f.library.apply(mounted: [])
+        _ = try importSong("second", chart: 2)
+        let layers = f.mods.appendingPathComponent("Layers"), old = layers.appendingPathComponent("1")
+        if issue == "short" {
+            let current = f.mods.appendingPathComponent("current")
+            let before = try Data(contentsOf: current), files = try payloadFiles(layers.path)
+            let id = try first["id"].text
+            let audio = f.mods.appendingPathComponent("ready/songs/\(id)/audio/song.ogg")
+            let data = try Data(contentsOf: audio)
+            try data.dropLast().write(to: audio)
+            let error = #expect(throws: ModKitError.self) { try f.library.apply(mounted: []) }
+            #expect(error?.message.contains("\(id): bad file audio/song.ogg") == true)
+            #expect(try Data(contentsOf: current) == before)
+            #expect(try payloadFiles(layers.path).matches(files))
+            return
+        }
+        if issue == "manifest" {
+            let file = old.appendingPathComponent("layer.json")
+            var data = try Data(contentsOf: file)
+            data[0] ^= 1
+            try data.write(to: file)
+        } else {
+            try fm.removeItem(at: old.appendingPathComponent("romfs/rom_switch/rom/2d/spr_sel_pv983.farc"))
+        }
+        try compareFresh()
+    }
+
     @Test func failedComposeKeepsLayer() throws {
         let song = try importSong("broken", chart: 1)
         try f.library.apply(mounted: [])

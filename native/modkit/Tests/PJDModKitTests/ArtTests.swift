@@ -153,7 +153,7 @@ struct ArtTests {
                                 [("123",rectangle(0,2,2,128,64,132,68))])
         let item: CoverInput = (123,900,try farcPack("spr_sel_pv123.bin",fake),try farcPack("spr_sel_pvtmb.bin",source))
         var covers = [(String,Data)]()
-        let tables = try appendArt(db, base, [item], write: { covers.append(($0, $1)) })
+        let tables = try appendArt(db, base, [item], write: { _, path, make in covers.append((path, try make())) })
         let out = Dictionary(uniqueKeysWithValues: tables + covers)
         let result = try SpriteDB(out["rom_switch/rom/2d/spr_db.bin"]!, wide: true)
         #expect(result.groups.starts(with: groups))
@@ -161,7 +161,7 @@ struct ArtTests {
         #expect(result.rows[result.rows.count-3].name == "SPR_SEL_PV900_SONG_LOGO900")
         #expect(result.rows.last?.name == "SPR_SEL_PVTMB_900")
         #expect(try farcUnpack(out["rom_switch/rom/2d/spr_sel_pv900.farc"]!).1 == fake)
-        #expect(throws: ModKitError.self) { try appendArt(db, base, [item,item], write: { _,_ in }) }
+        #expect(throws: ModKitError.self) { try appendArt(db, base, [item,item], write: { _,_,_ in }) }
     }
 
     @Test func bc3SheetBlockPosition() throws {

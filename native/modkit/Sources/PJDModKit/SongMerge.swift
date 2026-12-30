@@ -23,7 +23,7 @@ struct Additions {
 
 extension MergeInputs {
     func collect(_ root: URL, product: inout Product, choices: [JSON], bindings: [String:JSON], labels: [String:String],
-                 sources: [String:URL] = [:],
+                 sources: [String:URL], unchanged: Set<Int>,
                  step: (String, Int, Int) throws -> Void = { _,_,_ in }) throws -> Additions {
         var known = [String:String](), additions = Additions()
         for row in product.songs {
@@ -37,9 +37,9 @@ extension MergeInputs {
             let loaded: LoadedPack
             do {
                 // verifyMedia's AVFoundation objects are autoreleased and keep the movie open; drain them per song.
-                // Songs already in the library had their media verified on import; declarations still hashes every file.
                 loaded = try autoreleasepool {
-                    try loadPack(sources[pid] ?? root, choice: choice, bindings: refs?.costumes ?? [:], checkMedia: sources[pid] != nil)
+                    try loadPack(sources[pid] ?? root, choice: choice, bindings: refs?.costumes ?? [:],
+                                 checkMedia: sources[pid] != nil, unchanged: unchanged.contains(choice["slot"].integer))
                 }
             } catch {
                 let reason = (error as? ModKitError)?.message ?? error.localizedDescription
@@ -75,7 +75,7 @@ extension MergeInputs {
         return additions
     }
 
-    func mergedTables(_ product: Product, _ additions: Additions, write: (String, Data) throws -> Void,
+    func mergedTables(_ product: Product, _ additions: Additions, write: CoverWriter,
                       step: (String, Int, Int) throws -> Void = { _,_,_ in }) throws -> [String:Data] {
         let rom = product.rom, fields = additions.fields
         let current = try Data(contentsOf: rom.appendingPathComponent(databasePath))

@@ -188,7 +188,9 @@ extension CatalogTests {
         let db = SpriteDB(groups, [SpriteRow(42, "SPR_TEST_1_A", 1 << 16)])
         let atlas = spriteData((0..<4).map { ("MERGE_D5COMP_\($0)",tex) }, (0..<258).map { ("old\($0)",rect) })
         var covers = [(String,Data)]()
-        let tables = try appendArt(db, atlas, loaded.map(\.art), write: { covers.append(($0, $1)) })
+        let tables = try appendArt(db, atlas, loaded.map(\.art), write: { _, path, make in
+            covers.append((path, try make()))
+        })
         let files = Dictionary(uniqueKeysWithValues: tables + covers)
         let sprites = try SpriteDB(files["rom_switch/rom/2d/spr_db.bin"]!, wide: true)
         for (i, source) in ids.enumerated() {

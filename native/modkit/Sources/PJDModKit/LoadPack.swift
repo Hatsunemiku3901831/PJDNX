@@ -7,12 +7,13 @@ package struct LoadedPack {
     package let art: CoverInput
 }
 
-package func loadPack(_ root: URL, choice: JSON, bindings: [String:Int] = [:], checkMedia: Bool = true) throws -> LoadedPack {
+package func loadPack(_ root: URL, choice: JSON, bindings: [String:Int] = [:],
+                      checkMedia: Bool = true, unchanged: Bool = false) throws -> LoadedPack {
     let pid = try choice["id"].text
     try require(pid.wholeMatch(of: #/[a-z][a-z0-9_-]{0,62}/#) != nil && Set(choice.pairs.map(\.0)) == ["id","slot","lock"],
                 "invalid selection \(pid)")
     let folder = root.appendingPathComponent("ready/songs/\(pid)")
-    let (pack, item, files, resources) = try declarations(root, folder, pid, choice["lock"].text)
+    let (pack, item, files, resources) = try declarations(root, folder, pid, choice["lock"].text, unchanged: unchanged)
     var blobs = [String: URL]()
     for (ref, name) in resources { blobs[ref] = folder.appendingPathComponent(name) }
     let pv = try item["original"].integer, requested = try choice["slot"]
@@ -47,15 +48,17 @@ package func loadPack(_ root: URL, choice: JSON, bindings: [String:Int] = [:], c
         try require(safeFile(.string(name)) == (roles[ref] ?? "charts"), "\(pid): file role conflict")
     }
     let alternates = item.get("alternates") ?? [:]
-    try require(alternates.canonical() == audioInfo(song,files:blobs).canonical(), "\(pid): alternate fingerprint")
-    let ordered = uniqueKeys(parsed.rows).map { ($0,song[$0]!) }
-    let charts = try analyzeCharts(ordered, files: blobs, name: pid, longLyrics: wide, relaxed: relaxed)
     let declared = try item["charts"]
-    let plain = try JSON.object(declared.pairs.map { ($0.0, .object(try $0.1.pairs.filter { $0.0 != "source" })) })
-    try require(charts.canonical() == plain.canonical() &&
-                item["title"].text.utf8.elementsEqual(song["song_name"]!.utf8), "\(pid): chart metadata")
+    if !unchanged {
+        try require(alternates.canonical() == audioInfo(song,files:blobs).canonical(), "\(pid): alternate fingerprint")
+        let ordered = uniqueKeys(parsed.rows).map { ($0,song[$0]!) }
+        let charts = try analyzeCharts(ordered, files: blobs, name: pid, longLyrics: wide, relaxed: relaxed)
+        let plain = try JSON.object(declared.pairs.map { ($0.0, .object(try $0.1.pairs.filter { $0.0 != "source" })) })
+        try require(charts.canonical() == plain.canonical(), "\(pid): chart metadata")
+    }
+    try require(item["title"].text.utf8.elementsEqual(song["song_name"]!.utf8), "\(pid): chart metadata")
     if checkMedia && !extra.contains(sourceMovie) {
-        let report = try verifyMedia(blobs[movie]!,blobs[audio]!,chartEnd(charts))
+        let report = try verifyMedia(blobs[movie]!,blobs[audio]!,chartEnd(declared))
         try require(item["media"].canonical() == report.canonical(), "\(pid): media fingerprint changed")
     }
     let logical = refs.mapValues { "rom_switch/" + $0 }
@@ -75,7 +78,8 @@ package func loadPack(_ root: URL, choice: JSON, bindings: [String:Int] = [:], c
     return LoadedPack(part:part,catalog:.object(catalog),resources:mapped,art:art)
 }
 
-private func declarations(_ root: URL, _ path: URL, _ pid: String, _ lock: String) throws -> (JSON, JSON, [String:JSON], Properties) {
+private func declarations(_ root: URL, _ path: URL, _ pid: String, _ lock: String, unchanged: Bool)
+    throws -> (JSON, JSON, [String:JSON], Properties) {
     for dir in [root, root.appendingPathComponent("ready"), root.appendingPathComponent("ready/songs")] {
         try checkPlain(dir.path)
     }
@@ -102,7 +106,8 @@ private func declarations(_ root: URL, _ path: URL, _ pid: String, _ lock: Strin
     for (name, declaration) in files {
         let role = try safeFile(.string(name)), bytes = try size(name)
         guard (1...allowedFiles[role]!.limit).contains(bytes) else { throw ModKitError("\(pid): bad file \(name)") }
-        let expected = try JSON.object([("role",.string(role))] + record(path.appendingPathComponent(name).path).pairs)
+        let sum = try unchanged ? declaration["sha256"].text : digest(path.appendingPathComponent(name).path)
+        let expected: JSON = ["role": .string(role), "bytes": .int(bytes), "sha256": .string(sum)]
         try require(declaration.canonical() == expected.canonical(), "\(pid): bad file \(name)")
     }
     return (pack,item,Dictionary(uniqueKeysWithValues:files),resources)

@@ -10,7 +10,7 @@ struct DeviceLayerTests {
         let base: JSON = ["romfs/same": same.fileRecord, "romfs/change": old.fileRecord]
         let layer = try DeviceLayer(root, base: "fixture", files: base)
         try layer.write(["same": same, "change": new, "add": new], media: [:], romfs: [])
-        _ = try layer.finish()
+        _ = try layer.finish(songs: [])
         let files = try JSON.read(root.appendingPathComponent("layer.json").path)["files"]
         #expect(try inventory(root.path) == ["layer.json", "romfs/add", "romfs/change"])
         #expect(try files.matches(["romfs/change": new.fileRecord, "romfs/add": new.fileRecord]))
@@ -26,7 +26,7 @@ struct DeviceLayerTests {
         try layer.write(["table": Data("table".utf8)], media: ["song": (source, sha256(audio))], romfs: [])
         try layer.tables([], rows: [], font: .empty)
         let reference = try payloadFiles(out.path)
-        _ = try layer.finish()
+        _ = try layer.finish(songs: [])
         let files = try JSON.read(out.appendingPathComponent("layer.json").path)["files"]
         #expect(try files.matches(reference))
     }
@@ -38,7 +38,7 @@ struct DeviceLayerTests {
         let layer = try DeviceLayer(root, base: "fixture", files: [:])
         try layer.write(["short": Data("table".utf8)], media: [:], romfs: [])
         try Data([0]).write(to: root.appendingPathComponent("romfs/" + change))
-        let error = #expect(throws: ModKitError.self) { try layer.finish() }
+        let error = #expect(throws: ModKitError.self) { try layer.finish(songs: []) }
         #expect(error?.message == "文件回读不符 romfs/\(change)")
     }
 

@@ -1,5 +1,10 @@
 import Foundation
 
+struct PreviousCover {
+    let file: URL
+    let record: JSON
+}
+
 // A whole import uses the same signed catalog for every trial.
 struct DeviceCatalog {
     let inputs: MergeInputs
@@ -23,7 +28,7 @@ extension DeviceCatalog {
     }
 
     func compose(_ root: URL, out: URL, choices: [JSON], bindings: [String:JSON], labels: [String:String],
-                 core: EdenCore? = nil, sources: [String:URL] = [:],
+                 previous: [Int:PreviousCover] = [:], core: EdenCore? = nil, sources: [String:URL] = [:],
                  progress: (String, Int, Int) -> Void = { _,_,_ in }, cancelled: () -> Bool = { false },
                  missing: (([Unicode.Scalar]) -> Void)? = nil) throws -> String {
         func check() throws { try require(!cancelled(), "已取消") }
@@ -44,15 +49,21 @@ extension DeviceCatalog {
             try check()
             try layer.tables([], rows: [], font: .empty)
             try check()
-            return try layer.finish()
+            return try layer.finish(songs: [])
         }
         var merged = product
         let sorted = try choices.sorted { try $0["slot"].integer < $1["slot"].integer }
         var additions = try inputs.collect(root, product: &merged, choices: sorted, bindings: bindings, labels: labels,
-                                           sources: sources, step: step)
+                                           sources: sources, unchanged: Set(previous.keys), step: step)
         try check()
         let lyrics = try core?.addLyrics(to: &additions)
-        var patch = try inputs.mergedTables(merged, additions, write: layer.writePatch, step: step)
+        var patch = try inputs.mergedTables(merged, additions, write: { slot, path, make in
+            if let cover = previous[slot] {
+                try layer.copyCover(cover, to: path)
+            } else {
+                try layer.writePatch(path, make())
+            }
+        }, step: step)
         try step(DeviceText.writing, 0, 0)
         if let lyrics { patch.merge(lyrics) { _, chart in chart } }
         if let core, !voices.isEmpty {
@@ -70,7 +81,7 @@ extension DeviceCatalog {
         try check()
         try layer.tables(additions.identities, rows: merged.songs, font: font)
         try check()
-        return try layer.finish()
+        return try layer.finish(songs: sorted)
     }
 }
 
@@ -92,6 +103,14 @@ final class DeviceLayer {
         if try original[Data(name.utf8)]?.matches(entry) == true { return }
         try data.writeFile(out.appendingPathComponent(name))
         records[name] = entry
+    }
+
+    func copyCover(_ cover: PreviousCover, to path: String) throws {
+        let name = "romfs/" + path, target = out.appendingPathComponent(name)
+        let fm = FileManager.default
+        try fm.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try fm.copyItem(at: cover.file, to: target)
+        records[name] = cover.record
     }
 
     func writePatch(_ path: String, _ data: Data) throws {
@@ -161,7 +180,7 @@ final class DeviceLayer {
         try write("tables/font.tsv", Data(glyphs.utf8))
     }
 
-    func finish() throws -> String {
+    func finish(songs: [JSON]) throws -> String {
         let paths = try inventory(out.path)
         if let path = Set(paths).symmetricDifference(records.keys).first {
             throw ModKitError("文件回读不符 \(path)")
@@ -170,7 +189,8 @@ final class DeviceLayer {
             let size = try out.appendingPathComponent(path).resourceValues(forKeys: [.fileSizeKey]).fileSize
             try require(size == records[path]!["bytes"].integer, "文件回读不符 \(path)")
         }
-        let doc: JSON = ["format": .string("pjdios-device-layer/1"), "base": .string(base), "files": payload]
+        let doc: JSON = ["format": .string("pjdios-device-layer/1"), "base": .string(base),
+                         "files": payload, "songs": .array(songs)]
         let path = out.appendingPathComponent("layer.json").path
         try doc.save(path)
         return try digest(path)

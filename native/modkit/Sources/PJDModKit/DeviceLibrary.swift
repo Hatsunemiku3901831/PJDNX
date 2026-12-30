@@ -131,8 +131,10 @@ extension DeviceLibrary {
                     let hash: String
                     if key == "songs" {
                         let core = try selected.core.map { try EdenCore($0.folder, songs: Set($0.songs)) }
-                        hash = try catalog.compose(root, out: output, choices: selected.songs.choices,
-                                                   bindings: selected.songs.bindings, labels: selected.songs.labels,
+                        let songs = selected.songs
+                        let covers = (try? previousCovers(previous[0][0], songs.choices)) ?? [:]
+                        hash = try catalog.compose(root, out: output, choices: songs.choices,
+                                                   bindings: songs.bindings, labels: songs.labels, previous: covers,
                                                    core: core, progress: progress, cancelled: cancelled)
                         composedSongs = true
                     } else if key == "scenes" {
@@ -163,6 +165,33 @@ extension DeviceLibrary {
             try update.remove("boot-error.txt")
             try check()
         }
+    }
+
+    // A base change invalidates the whole layer, but not the song's own cover.
+    private func previousCovers(_ record: JSON?, _ choices: [JSON]) throws -> [Int:PreviousCover] {
+        guard let record else { return [:] }
+        let layer = try root.appendingPathComponent("Layers/" + record["layer"].text)
+        let data = try Data(contentsOf: layer.appendingPathComponent("layer.json"))
+        guard try sha256(data) == record["manifest"].text else { return [:] }
+        let doc = try JSON.parse(data, name: "layer.json")
+        guard try doc["format"].text == "pjdios-device-layer/1", let songs = doc.get("songs") else { return [:] }
+        let files = try Dictionary(uniqueKeysWithValues: doc["files"].pairs)
+        for (path, file) in files {
+            var info = stat()
+            guard lstat(layer.appendingPathComponent(path).path, &info) == 0, info.st_mode & S_IFMT == S_IFREG,
+                  try Int(info.st_size) == file["bytes"].integer else { return [:] }
+        }
+        let old = try Dictionary(uniqueKeysWithValues: songs.items.map { (try $0["slot"].integer, $0) })
+        var covers = [Int:PreviousCover]()
+        for song in choices {
+            let slot = try song["slot"].integer
+            guard let row = old[slot], try row["id"].text == song["id"].text,
+                  try row["lock"].text == song["lock"].text else { continue }
+            let path = "romfs/" + coverPath(slot)
+            guard let file = files[path] else { return [:] }
+            covers[slot] = PreviousCover(file: layer.appendingPathComponent(path), record: file)
+        }
+        return covers
     }
 
     /// A layer fits only the overlay it was made for, so a new base makes every layer stale.
