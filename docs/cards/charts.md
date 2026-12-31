@@ -1,15 +1,17 @@
 # 谱面兼容（charts）
 
-**范围** 普通模式谱面在 JP 1.0.8 上的兼容性：谱面槽与格式声明、DSC 指令参数、TARGET 几何、模式与时间、空 TIME 回退。DSC 的读取实现在 [catalog](catalog.md) 归属的 `pjdios/songs/dsc.py`。
+**范围** 普通模式谱面在 JP 1.0.8 上的兼容性：谱面槽与格式声明、DSC 指令参数、TARGET 几何、模式与时间、空 TIME 回退。DSC 的读取在内核的 [DSC.swift](../../native/modkit/Sources/PJDModKit/DSC.swift)，设备端导入的改写在 [DeviceCharts.swift](../../native/modkit/Sources/PJDModKit/DeviceCharts.swift)，都归 [catalog](catalog.md)。
 
 ## 现状
+
+本卡引用的 Python 审核工具（`dsc.py`、`control_probe`、`rewind_review` 等）2026-12-28 起已从仓库删除，写成 `git show 63077bc:…` 的都要从历史里取。设备端现在怎么收谱，看“设备端导入”那一条。
 
 - **MODS 两个实包** 159 张普通谱面按原始哈希和逐指令核对。PV3322 保留原始出画尾点。仅 PV3358 两谱按授权清理曲终后孤立指令，合计保留 141,994 个目标。详见[处理记录](../../PROJECT/catalog/BUILD_EDAN.md#两个追加包)和[逐谱证据](../../private/mac/sprite-capacity/charts/README.md)。
 - **原生路径与实物已静态核对（Windows）。** 用 JP 1.0.8 `main` 原字节和旧反编译核对了槽位预检查、DSC 读取、`TIME`、`MODE_SELECT`、`TARGET` 预计算与运动，基线为 771 份 JP 普通谱面。Eden 10 首 33 张做了模式与时间分类，26 个活跃槽做了几何定案。未运行游戏、DLL 或包内程序。证据：[controls/report.json](../../private/controls/report.json) · [rewind-review/evidence.json](../../private/rewind-review/evidence.json) · [eden/geometry.json](../../private/eden/geometry.json) · [eden/dsc_compat.json](../../private/eden/dsc_compat.json) · [eden/compat.json](../../private/eden/compat.json)。级别：真实输入检查。
 - **按已核对的完整 SHA-256 放行，进入 144 首离线组合。** 几何 13 首 23 张（864–876，`git show 63077bc:profiles/0100F3100DA46000/geometry.tsv`）；模式 1159、1174、1193 和声明等于上界的 1172（891–894）；空段回退 1219、1125（838–839）。后两组登记在 `git show 63077bc:profiles/0100F3100DA46000/reviewed.tsv`，组合见 [catalog](catalog.md)。级别：离线改写。
 - **继续阻断。** 1194（`PV_END` 后有目标）、1007（负时间）、1312、1289、1144（回退段有玩法命令）列在 `git show 63077bc:profiles/0100F3100DA46000/held-songs.tsv` 的 38 首待处理中。该表另有 Edit 包的时间与结尾异常（如 1224、1122、1375），由 [media](media.md) 的 Edit 审查记录。级别：真实输入检查。
 - **本机只复验了夹具。** macOS 上 `git show 63077bc:tests/test_control_probe.py` 的 5 项自制测试通过（[tests.log](../../private/migration/tests.log)）。级别：局部测试。
-- **卡点。** Steam 原包和旧反编译导出未随迁（[MACOS](../../PROJECT/workspace/MACOS.md)）。`PJD_MODS` 默认的 `private/inputs/mods` 不存在，`pjdios.control_probe`、`pjdios.rewind_review` 不能在本机完整复跑；`private.eden.probe_compat`、`probe_dsc_compat`、`probe_geometry` 还因 `pjdios.eden` 没有 `DEFAULT_MODS` 而导入失败。原文的“旧 pseudocode.c 第 N 行”只剩文字证据。级别：止于离线改写，Apple 编译签名、真机启动、游戏内生效均无结论。
+- **卡点。** Steam 原包和旧反编译导出未随迁（[MACOS](../../PROJECT/workspace/MACOS.md)）。分类和几何探针要读原包，删除以前就不能在本机完整复跑，现在代码也只在历史里。原文的“旧 pseudocode.c 第 N 行”只剩文字证据。级别：止于离线改写，Apple 编译签名、真机启动、游戏内生效均无结论。
 
 ## 已定结论与规则
 

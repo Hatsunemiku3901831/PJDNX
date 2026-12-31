@@ -1,10 +1,10 @@
 # PJDIOS
 
-把 Nintendo Switch 日版《初音ミク Project DIVA MEGA39's》（`0100F3100DA46000`）和它的 DLC 移植到 iOS 的离线自用工程。安装包里没有游戏文件、歌曲和密钥，游戏、DLC 和 MOD 都用自己的文件在设备上导入。
+把 Nintendo Switch 日版《初音ミク Project DIVA MEGA39's》（`0100F3100DA46000`）和它的 DLC 移植到 iOS 和 Apple 芯片 Mac 的离线自用工程。安装包里没有游戏文件、歌曲和密钥，游戏、DLC 和 MOD 都用自己的文件在设备上导入。
 
-同一套代码做两个应用，可以同时装，互不影响。“歌姬计划M”跑 1.0.9，最多 27 份 DLC，默认做的就是它。“歌姬计划”跑 1.0.8，最多 20 份 DLC。运行层基于仓内的 [NXNative](https://github.com/seedds/nxnative)：在 Mac 上离线改写游戏的 ARM64 代码、转制着色器，编进应用，由宿主实现 Horizon 系统服务，并把 NVN 图形转到 Metal。选曲、判定和结算都由原游戏完成。
+同一套代码做两个应用，可以同时装，互不影响。“歌姬计划M”跑 1.0.9，最多 27 份 DLC，默认做的就是它，有 iPad / iPhone 版和 Mac 版。“歌姬计划”跑 1.0.8，最多 20 份 DLC，只有 iPad / iPhone 版。运行层基于仓内的 [NXNative](https://github.com/seedds/nxnative)：在 Mac 上离线改写游戏的 ARM64 代码、转制着色器，编进应用，由宿主实现 Horizon 系统服务，并把 NVN 图形转到 Metal。选曲、判定和结算都由原游戏完成。
 
-> PJDIOS is a personal, offline iOS port of the Japanese Nintendo Switch release of *Hatsune Miku: Project DIVA MEGA39's* (v1.0.9 with up to 27 DLC by default, or v1.0.8 with up to 20 DLC), built on the NXNative runtime. This repository holds build tools, host adapters and configuration only. No game files, keys or songs are included here or in the app. You import your own game, DLC and song packs on the device. Documentation is in Chinese.
+> PJDIOS is a personal, offline port of the Japanese Nintendo Switch release of *Hatsune Miku: Project DIVA MEGA39's* to iOS and Apple silicon Macs (v1.0.9 with up to 27 DLC by default, or v1.0.8 with up to 20 DLC on iOS only), built on the NXNative runtime. This repository holds build tools, host adapters and configuration only. No game files, keys or songs are included here or in the app. You import your own game, DLC and song packs on the device. Documentation is in Chinese.
 
 **下载最新版** [歌姬计划M（1.0.9）](https://github.com/Hatsunemiku3901831/PJDNX/releases/latest/download/PJDIOS-1.0.9.ipa) · [歌姬计划（1.0.8）](https://github.com/Hatsunemiku3901831/PJDNX/releases/latest/download/PJDIOS-1.0.8.ipa) · [歌姬计划M Mac 版（1.0.9）](https://github.com/Hatsunemiku3901831/PJDNX/releases/latest/download/PJDIOS-Mac-1.0.9.dmg) · [发布说明](https://github.com/Hatsunemiku3901831/PJDNX/releases/latest)。IPA 没有签名，要自己重签才能装。Mac 版打开 DMG，把应用拖进“应用程序”。它没有公证，第一次打开要去“系统设置 → 隐私与安全性”点“仍要打开”。
 
@@ -12,14 +12,15 @@
 
 - **原版玩法** 由原游戏选曲、判定、演奏和结算。保留原选曲顺序和 Mix Mode，使用标准判定。
 - **在设备上导入游戏** 选自己的 XCI、NSP、NCA 或者解开的文件夹，应用自己整理成镜像，每一份核过整份 SHA-256 才算装好。DLC 可以不全，以后随时补。见[导入游戏](#导入游戏)。
-- **在设备上管理 MOD** 导入 DivaModLoader（DML）格式的歌曲包、衣装包、资源包和公共素材包，可以启用、停用和删除，换歌不用回到 Mac 重新构建。见[歌曲包](#歌曲包)。
+- **在设备上管理 MOD** 导入 DivaModLoader（DML）格式的歌曲包、衣装包、资源包和公共素材包，可以启用、停用和删除，换歌不用回到 Mac 重新构建。PC 上整个 `mods` 文件夹也能直接搬过来。见[歌曲包](#歌曲包)。
+- **Mac 版** 双击就能玩，应用里带着管理器。文件拖进窗口就能导入，MOD 能搜索、筛选、写备注，开关和次序能撤销，也能存成几套配置，数据可以挪到别的 APFS 盘。
 - **影片和 3D PV** 导入的歌带影片就放影片，带 3D PV 就放 3D，人物、舞台和镜头都有。影片不转码。缺关键素材的退回影片或封面，并写明缺什么。
 - **Eden** 官方 V5.6 的原始包当普通歌曲包导入，那 144 首保留固定的曲号。
 - **更多歌曲与扩展成绩** 原生 300 个成绩槽保持原样。新增歌曲的成绩写入独立的 SQLite 扩展库，按稳定的歌曲身份、谱面修订、规则指纹和模式分开记录。
 - **长歌词** C 适配器接管超过原生 75 字节缓冲的歌词行，不截断文本。
 - **难度开放** 参照 ExPatch 2.2 的非永久配置，开放已有的 Extreme 与 Extra Extreme 谱面。不写通关记录，不伪造成绩。
 - **简体中文** 游戏语言、系统语言参数、NXNative 游戏内菜单和宿主提示均为简体中文。导入的歌缺字时现补字形，补不上的显示成方框。
-- **触控与外设** 可编辑的 PS 式对称触控按键，可调整位置、大小和透明度。双摇杆不显示，在左半屏或右半屏按键以外的任意位置按下滑动，即以落点为中心驱动对应摇杆。外接手柄经 GameController 接入。iPad 外接键盘即插即用，键位在构建时从 [keyboard.tsv](profiles/0100F3100DA46000/keyboard.tsv) 编入宿主。
+- **触控与外设** 可编辑的 PS 式对称触控按键，可调整位置、大小和透明度。双摇杆不显示，在左半屏或右半屏按键以外的任意位置按下滑动，即以落点为中心驱动对应摇杆。外接手柄经 GameController 接入。iPad 外接键盘即插即用，默认键位见 [keyboard.tsv](profiles/0100F3100DA46000/keyboard.tsv)。iPad 在齿轮菜单的“键盘键位”里改，马上生效。Mac 在管理器的“设置 → 键位”里改，下次开游戏生效。
 - **原生 120 帧** 原作以 60 帧运行，本工程在 120 Hz 屏幕上最高支持 120 帧，60 Hz 的屏幕按 60 帧。每一帧均由游戏原生渲染，不使用插帧。音符移动、判定和输入读取按 120 Hz 执行，歌曲速度和判定窗口与原作一致。人物动作保持每秒 60 次更新，播放速度与原作相同。
 
 ## 更新内容
@@ -119,30 +120,35 @@
 
 ## 项目状态
 
-开发中。主要功能在 iPad 上已经跑通，iPhone 和几种导入方式还没上真机。各级验收分开记录，前一级通过不能代替后一级。
+开发中。1.0.9 的主要功能在 iPad 和 Mac 上已经跑通，iPhone 和几种导入方式还没上真机。各级验收分开记录，前一级通过不能代替后一级。
 
 | 级别 | 现状 |
 | --- | --- |
-| 构建 | 两个版本的新安装包都编译过，逐个核对过包里的文件，也都出过没签名的 IPA。开发签名只做过 1.0.9，没签名的 IPA 还没有重签、安装过 |
-| Mac 运行 | 用自备的包试过正式的导入代码，两个版本的本体和全部 DLC 摘要都对。1.0.9 换着几种 DLC 组合启动，看过选曲、歌词、另唱、影片、3D PV 和导入的衣装。1.0.8 换成现在的安装包以后没有实跑 |
-| iPad 真机 | 2026-12-27，iPad Pro 11 英寸（第四代），1.0.9。盖着旧版安装，存档和成绩都在。从 XCI 导入本体和 27 份 DLC，共 41.94 GB，写入 96 秒，整理 32 秒。挂着 125 首导入的歌打了两首 EX，看完一首 PV，画面约 120 FPS，游戏进程内存最高 1338 MiB。MOD 的影片、3D PV 和衣装是 2026-12-25 用旧的大安装包在同一台 iPad 上核对的 |
-| 真机还没试 | 换成现在的安装包以后，iPhone、1.0.8、NSP、外接盘、增删 DLC、导到一半接着导和 Eden 都没在真机上试过。2026-12-28 的几处修补只在 Mac 和模拟器上核对过 |
-| 还没核对 | 外接手柄、断网启动、触控到判定的延迟。外接键盘只试过方向键 |
+| 构建 | 两个版本的 IPA 和 1.0.9 的 Mac 应用都编译过，逐个核对过包里的文件。开发签名只做过 1.0.9，没签名的 IPA 还没有重签、安装过 |
+| 无窗口测试 | 在 Mac 上用自备的包试过正式的导入代码，两个版本的本体和全部 DLC 摘要都对。1.0.9 换着几种 DLC 组合启动，看过选曲、歌词、另唱、影片、3D PV 和导入的衣装。1.0.8 换成现在的安装包以后没有实跑 |
+| Mac 版 | 2026-12-29，M1 Pro、macOS 26.7.4，1.0.9。从拖进“应用程序”、放行、导入到打完一首歌走过一遍，28 份镜像导入共 49 秒。歌曲包、衣装包、资源包、PC 的 `mods` 文件夹、多套配置、改键位和换数据位置都试过，换回来以后成绩还在。外接盘是用磁盘映像顶替的 |
+| iPad 真机 | 2026-12-27，iPad Pro 11 英寸（第四代），1.0.9。盖着旧版安装，存档和成绩都在。从 XCI 导入本体和 27 份 DLC，共 41.94 GB，写入 96 秒，整理 32 秒。挂着 125 首导入的歌打了两首 EX，看完一首 PV，画面约 120 FPS，游戏进程内存最高 1338 MiB。MOD 的影片、3D PV 和衣装是 2026-12-25 用旧的大安装包在同一台 iPad 上核对的。2026-12-29 换上和 Mac 版共用的新内核，停用启用、分享导入、PC 的 `mods` 文件夹、删一份 DLC 再从解开的文件夹补回、触控打导入的 3D 歌都正常。2026-12-30 试了外接键盘和改键位，也正常 |
+| 真机还没试 | iPhone、1.0.8、从 NSP 导入、从 XCI 补一份 DLC、外接盘、导到一半接着导和 Eden 的原包 |
+| Mac 版还没试 | 从下载的 DMG 装一遍再放行、把整套数据搬到真的外接盘、把 iPad 的整份数据接过来用、歌中合盖和换耳机 |
+| 还没核对 | iPad 上的外接手柄、断网启动、触控到判定的延迟，Mac 版窗口和全屏的帧率 |
 | 单仓库 | 构建只用仓内的运行层，不需要外部 NXNative 检出。用全新克隆加私有输入从零构建还没有验收 |
+| 还没发布 | 源码里比 0.3.6 多出四样，自己构建才有。3D PV 可以单独降到 60 帧，音符和判定仍是 120，iPad 在“MOD 管理 → 帧率”里选，Mac 在管理器的“设置 → 通用”里选，重启游戏生效，iPad 上看过。Mac 版左上角可以显示帧数、内存、CPU 和 GPU。曲号从 999 扩到 4095，Mac 上试过导入 3001 首。简体字一次补齐，封面收得更宽。后三样只在 Mac 上核对过 |
 
 已知限制：
 
 - DLC 14、15、33–37 一份都没装时，用到官方特效的 3D PV 一进歌会闪退，目前碰上的只有《La Gata Bajo La Lluvia》加它要的动作包。这是上游就有的限制，1.0.9 装上其中任意一份就好。1.0.8 没有这几份 DLC，照代码看同样会闪退。
 - 120 Hz 下粒子特效的速度只有原作的一半，还没修。
 - 机身热起来以后，3D PV 会掉帧，官方曲也一样。
+- 游戏最后停在一首导入的歌上，后来把那个包删了或停用了，下次进选曲会闪退，还没修。把包装回来并应用，应当就能进。
+- Mac 版挪过数据以后，如果默认位置里没装过游戏、但那边的“导入”文件夹还放着游戏包，点“放回默认的位置”会把那些包一起删掉，不提示。先把包拿出来再点，还没修。
 
 逐项现状见各[领域入口卡](#文档)。
 
 ## 环境要求
 
-- Apple Silicon Mac，安装 Xcode（含 iPhoneOS SDK、Metal Toolchain 和 Swift）、[XcodeGen](https://github.com/yonaskolb/XcodeGen) 和 Python 3.12。Metal Toolchain 最低 32023.920。已验证的组合为 macOS 26.7.4、Xcode 27.3、iPhoneOS SDK 27.3、Metal 32023.928、XcodeGen 2.49.1 和 Python 3.12.0。FFmpeg 只有内容对照工具用，构建和回归都不需要。
-- 自己的 Apple 开发团队，以及包含目标设备的开发描述文件。免费的个人团队也行，描述文件 7 天到期。
-- 目标设备是 M1 以上的 iPad，或者 A17 Pro 以上的 iPhone（15 Pro 起），系统 iOS / iPadOS 26 以上。更早的芯片不支持游戏用的 BC 贴图，打不开。
+- Apple Silicon Mac，安装 Xcode（含 iPhoneOS SDK、Metal Toolchain 和 Swift）、[XcodeGen](https://github.com/yonaskolb/XcodeGen) 和 Python 3.12。Metal Toolchain 最低 32023.920。已验证的组合为 macOS 26.7.4、Xcode 27.3、iPhoneOS SDK 27.3、Metal 32023.928、XcodeGen 2.49.1 和 Python 3.12.0。不需要 FFmpeg。
+- 自己的 Apple 开发团队，以及包含目标设备的开发描述文件。免费的个人团队也行，描述文件 7 天到期。只编 Mac 版不需要。
+- 目标设备是 M1 以上的 iPad，或者 A17 Pro 以上的 iPhone（15 Pro 起），系统 iOS / iPadOS 26 以上。更早的芯片不支持游戏用的 BC 贴图，打不开。Mac 版要 Apple 芯片和 macOS 26.6 以上，Intel 的不支持。
 - 足够的磁盘空间。Mac 上要放得下游戏明文，1.0.9 约 42 GB，1.0.8 约 21 GB，构建只读不复制，中间文件另要几 GB。设备上要多少见[导入游戏](#导入游戏)。
 - 着色器译器 `dmsh_xlate` 和 `spirv-cross` 已作为 macOS 可执行文件随运行层提供，无需另装。
 
@@ -159,8 +165,8 @@ python3.12 -m venv .venv
 
 | 输入 | 内容 |
 | --- | --- |
-| JP 明文，整套 1.0.9 或整套 1.0.8 | 已合并更新的 RomFS、更新版 ExeFS、全部 DLC 的 RomFS（1.0.9 是 27 个，1.0.8 是 20 个）、解码后的图集和更新包 control 区，位置不限，导入时只读。各目录的要求见[输入准备](docs/cards/workspace.md#输入准备) |
-| `private/v589824/jp109/`，1.0.8 是 `private/jp108/` | 导入生成的内容索引 `pjd-content.index.json`、定位文件和三份自备件，不用手动准备。明文挪了地方要重新导入 |
+| JP 明文，整套 1.0.9 或整套 1.0.8 | 已合并更新的 RomFS、更新版 ExeFS、全部 DLC 的 RomFS（1.0.9 是 27 个，1.0.8 是 20 个），位置不限，导入时只读。各目录的要求见[输入准备](docs/cards/workspace.md#输入准备) |
+| `private/v589824/jp109/`，1.0.8 是 `private/jp108/` | 导入时生成的内容索引 `pjd-content.index.json` 和记着各目录位置的 `inputs.json`，不用手动准备。明文挪了地方要重新导入 |
 
 内容索引按这一版的 `content-lock.json`（在 `profiles/v589824/` 或 `profiles/v524288/` 下）里固定的 SHA-256 校验，标题、版本和 DLC 清单也逐项核对。然后编译和签名：
 
@@ -189,26 +195,28 @@ xcrun devicectl device install app --device <设备名> private/v589824/devmods/
 | `--rebuild` | 重新生成 ARM64 对象和 Metal 库，首次构建要加。`check` 没有这一项 |
 | `--team <ID>` | 只有 `sign` 有。指定开发团队，也可设置环境变量 `PJD_TEAM`，都没给就沿用上次签好的应用里的 |
 | `--provision` | 只有 `sign` 有。允许 Xcode 更新开发描述文件，默认只用本机已有材料 |
-| `--bundle-prefix <前缀>` | 改应用标识的前缀，也可设置环境变量 `PJD_BUNDLE_PREFIX`，后面自动加 `.diva`。两个版本要设得不同，不然后装的会盖掉先装的 |
+| `--bundle-prefix <前缀>` | 改应用标识的前缀，也可设置环境变量 `PJD_BUNDLE_PREFIX`，后面自动加 `.diva`，Mac 版只认环境变量，加的是 `.mac`。两个版本要设得不同，不然后装的会盖掉先装的 |
 
 选游戏版本用环境变量 `PJD_PACKAGE`，写在每条命令最前面：`v589824` 是 1.0.9，不写就是它，产物在 `private/v589824/` 下；`v524288` 是 1.0.8，产物在 `private/` 下。两个版本的应用标识不同，数据容器和存档互不影响。参数以 `--help` 为准。
 
-旧入口 `tools/build_edan.py` 和 `jp`、`eden144`、`diva` 三种预设已经编不出应用了，更新内容里 0.2 的那两条命令不要再用。
+上面都是 [build_app.py](tools/build_app.py) 的，做 iPad 和 iPhone 版。Mac 版用 [build_mac.py](tools/build_mac.py)，先跑过一次 `build_app.py compile --rebuild`，再用 `compile` 编译、`check` 核对、`zip` 打包，产物在 `private/v589824/devmods/macapp/` 下。1.0.8 的 Mac 版只能编译检查。各子命令见[输入准备](docs/cards/workspace.md#输入准备)。
+
+旧入口 `tools/build_edan.py` 和 `jp`、`eden144`、`diva` 三种预设已经删掉，更新内容里 0.2 的那两条命令不要再用。
 
 ## 导入游戏
 
-第一次打开应用就是“游戏内容”页，以后从游戏内的齿轮菜单进“MOD 管理”，第一行就是它。选上自己的游戏包和密钥，点“开始导入”，导完退出再打开就能玩。
+第一次打开应用就是“游戏内容”页，以后从游戏内的齿轮菜单进“MOD 管理”，第一行就是它。选上自己的游戏包和密钥，点“开始导入”，导完退出再打开就能玩。Mac 版把文件拖进窗口就行，导完点“开始游戏”。以后要回到管理器，在游戏菜单里点“MOD 管理”，或者按住 Option 打开应用，等管理器出来再松手。
 
 - **认什么** XCI、NSP（单个文件，或者拆成 `00`、`01` 的文件夹）、散的 NCA 和票据，以及解开的文件夹。NSZ、XCZ 要先还原，装在 zip、7z、rar 里的先在电脑上解开。
 - **选哪几样** 本体和对应版本的更新，DLC 有几份选几份。加密的包还要从自己主机导出的 `prod.keys`，它只留在这台设备上，不进备份，随时能删。别的地区和别的版本不收。
-- **要多大** 1.0.9 全套写出来 41.94 GB，1.0.8 是 20.56 GB，另外要给游戏留 2.15 GB。
+- **要多大** 1.0.9 全套写出来 41.94 GB，1.0.8 是 20.56 GB，另外要给游戏留 2.15 GB。Mac 上每次开游戏，启动盘还要空出 10.7 GB。
 - **怎么放进去** 在应用里直接选，外接盘上的就地读，不会先拷一份。也可以用“文件”App 放进应用的“导入”文件夹，这样能一边导一边删掉原文件，电脑上记得留一份。
 - **DLC** 随时能补、能删。要玩 MOD 的建议装齐，很多 MOD 要用 DLC 里的动作、舞台和特效，PC 上也一样。
 - **核对** 每次启动只核镜像的大小和索引，要整个查一遍就点“检查全部文件”。有坏的就不开游戏，把标着“坏了”的重新导入一次。
 
 ## 歌曲包
 
-在“MOD 管理”右上角点“导入”去选，从“文件”App 分享给应用，或者放进应用的“导入”文件夹，都可以。ZIP、7z、RAR 和解开的文件夹都收，加密或分卷的压缩包不收。导完点“应用更改”，退出游戏再打开才生效。典型的 DML 歌曲包如下，歌号和文件名取自包自身的声明。
+在“MOD 管理”右上角点“导入”去选，从“文件”App 分享给应用，或者放进应用的“导入”文件夹，都可以。Mac 版直接拖进管理器窗口。ZIP、7z、RAR 和解开的文件夹都收，加密或分卷的压缩包不收。PC 上的整个 `mods` 文件夹也能一次给，连旁边的 `config.toml` 一起给，就沿用 PC 上的开关和次序。导完点“应用更改”，退出游戏再打开才生效。典型的 DML 歌曲包如下，歌号和文件名取自包自身的声明。
 
 ```text
 曲包甲/
@@ -242,21 +250,21 @@ swift test --package-path native/modkit
 .venv/bin/python -B tools/check_index.py
 ```
 
-第一条是轻量回归，测宿主头文件和高刷改写，不读取任何私有数据。第二条是全部 Python 回归，要先编过 Swift 内核（`swift build --package-path native/modkit -c release`，编过应用的不用另编），要用本机私有输入的用例默认跳过。第三条是 Swift 内核自己的用例，只用自制的包。第四条检查文档骨架、本地链接、代码归属和文档行数，修改文档或增删源码文件后运行。
+第一条是轻量回归，测宿主头文件和高刷改写，不读取任何私有数据。第二条是全部 Python 回归，要先编过 Swift 内核（`swift build --package-path native/modkit -c release`，编过应用的不用另编），都只用自制数据。第三条是 Swift 内核自己的用例，只用自制的包。第四条检查文档骨架、本地链接、代码归属和文档行数，修改文档或增删源码文件后运行。
 
 ## 目录结构
 
 | 路径 | 内容 |
 | --- | --- |
 | [native/runtime](native/runtime) | 内置的 NXNative 运行层：装载器与 Horizon 服务、NVN 到 Metal 的图形层、iOS 工程模板、着色器工具和第三方库。来源提交、原始摘要和本地改动记录在 [ORIGIN.json](native/runtime/ORIGIN.json) |
-| [native](native) 其余目录 | 编进宿主的适配器 `apple`（启动，“游戏内容”和“MOD 管理”两页，以及能留在后台的导入）和 `eden`（接上成绩与歌词的固定会话）。`modkit` 是 Swift 内核 PJDModKit，读游戏包、写镜像，检查、转制和合并导入的 MOD，设备和 Mac 上的检查工具共用 |
-| [features](features) | 内置功能插件：扩展成绩、四位源曲号、衣装映射、原生高刷、动作步长、长歌词、难度开放、达成率显示、简中、触控、键盘、扩展精灵表、导入衣装的名称、缺 DLC 时的补丁查找和移植动作的定格 |
-| [pjdios](pjdios) | 主机端 Python 工具：输入校验、ARM64 改写、着色器转制、iOS 工程生成与回读，以及 Mac 上的测试宿主。[common.py](pjdios/common.py) 统一解析路径与版本 |
-| [tools](tools) | 构建入口 [build_app.py](tools/build_app.py)、明文导入 [import_inputs.py](tools/import_inputs.py)、文档检查 [check_index.py](tools/check_index.py)、Python 依赖清单和排查用的小工具 |
+| [native](native) 其余目录 | `apple` 是两端的入口和界面：iPad 的“游戏内容”和“MOD 管理”两页、能留在后台的导入，Mac 的启动、菜单和 SwiftUI 管理器。`eden` 是接上成绩与歌词的固定会话。`modkit` 是 Swift 内核：PJDModKit 读游戏包、写镜像，检查、转制和合并导入的 MOD，PJDManage 是两端共用的管理逻辑，`pjdmod` 是 Mac 上用的命令行工具 |
+| [features](features) | 内置功能插件：扩展成绩、四位源曲号、衣装映射、原生高刷、动作步长、长歌词、难度开放、达成率显示、简中、触控、键盘、扩展精灵表、曲号范围、3D PV 帧率、导入衣装的名称、缺 DLC 时的补丁查找和移植动作的定格 |
+| [pjdios](pjdios) | 主机端 Python 工具：输入校验、ARM64 改写、着色器转制、iOS 工程生成与回读、Mac 应用的打包和无窗口测试。[common.py](pjdios/common.py) 统一解析路径与版本 |
+| [tools](tools) | 构建入口 [build_app.py](tools/build_app.py) 和 [build_mac.py](tools/build_mac.py)、明文导入 [import_inputs.py](tools/import_inputs.py)、文档检查 [check_index.py](tools/check_index.py)、生成内核常量表的 [dump_tables.py](tools/dump_tables.py) 和 Python 依赖清单 |
 | [profiles/0100F3100DA46000](profiles/0100F3100DA46000) | 两版共用的功能清单、键位表、认 Eden 歌和另唱的表，以及已复核的逐曲表。游戏配置、镜像登记表、改写点地址和输入摘要每版一份，在旁边的 `v589824/`、`v524288/` |
 | [tests](tests) | Python 回归和 C 夹具，公开测试只用自制数据 |
 | [docs/cards](docs/cards) | 十张领域入口卡 |
-| `MODS/`、`PROJECT/`、`private/` | 本机的测试用歌曲包、专题、私有输入、证据和产物，不入库 |
+| `MODS/`、`PROJECT/`、`local/`、`private/` | 本机的测试用歌曲包、专题、计划和验收报告、私有输入、证据和产物，不入库 |
 
 ## 文档
 
@@ -264,7 +272,7 @@ swift test --package-path native/modkit
 - [AGENTS.md](AGENTS.md)：协作规则与编码规范。
 - 领域入口卡：[host](docs/cards/host.md) · [graphics](docs/cards/graphics.md) · [catalog](docs/cards/catalog.md) · [charts](docs/cards/charts.md) · [media](docs/cards/media.md) · [audio](docs/cards/audio.md) · [lyrics](docs/cards/lyrics.md) · [modules](docs/cards/modules.md) · [scores](docs/cards/scores.md) · [workspace](docs/cards/workspace.md)。每张卡写明该领域的现状、已定结论、未决项和代码归属。
 
-入口卡里指向 `PROJECT/` 和 `private/` 的链接只在本机可用，在公开仓库中打不开。
+入口卡里指向 `PROJECT/` 和 `private/` 的链接，以及写成“本机 `local/memory/…`”的出处，只在本机可用，在公开仓库中打不开。
 
 ## 致谢与许可
 

@@ -4,8 +4,6 @@
 
 ## 现状
 
-- 【静】Eden 的 `lyrics_eden/` 在导入 Core 时读取，应用更改时为同作者且有谱面缺歌词的歌补整首。中文文件优先，读不了再试日文。超过 255 字节的句子或超过 149 句不同歌词时跳过该文件，详情见 [catalog](catalog.md)。
-
 - **真实输入检查** 14 个 Eden 曲包的 182 个包内 PV 已逐包、逐活动谱面核对内联与外置歌词。131 曲满足内联 JP 字段静态条件，45 曲需复核，6 曲在已解析谱面没有非零歌词事件，这些都不等于可播放。[LYRIC_SOURCES](../../PROJECT/lyrics/history/LYRIC_SOURCES.md)
 - **真实输入检查** 缺日文键的六首 1208、1212、1222、1220、1298、1215 已逐事件定位缺号，仍在`git show 63077bc:profiles/0100F3100DA46000/held-songs.tsv`。144 首组合里有 20 首另带同号外置行，当前沿用 JP 内嵌日文路径，两源身份与已引用差异记在[逐曲对照](../../private/probe/source-parity.json)。[LYRIC_GAPS](../../PROJECT/lyrics/history/LYRIC_GAPS.md) · [LYRIC_SOURCES](../../PROJECT/lyrics/history/LYRIC_SOURCES.md)
 - **改写与接入** OBS 17 的 7 个事件门以 main 的 SHA-256、build ID 和每处的原指令为依据，地址写在每版的 `hooks.tsv`，下面列的是 1.0.8 的。整合版 22 个观察点已装入 Mac 运行宿主并链接到 iOS。原版和双曲保留原路径。[接入](../../PROJECT/scores/MAC_SESSION.md)
@@ -13,7 +11,7 @@
 - **真实输入检查** 用真实歌词和谱面做模拟回放。文本拷贝模型逐字节回放 555 条原始发现，其中 439 条超过 75 字节，最长 138 字节。七门回放 14 首、33 张谱共 1747 个 LYRIC 事件，含 75 个长行和 157 个 0 号清空。最终组合 332 张谱共 20,089 次日文路径歌词事件，224 次长行，最长 122 字节，3,141 次清空，见 [product.json](../../private/lyric-runtime/product.json)。注册器是模拟的，指针都是测试程序内存，不按刻度等待。[LYRIC_RUNTIME](../../PROJECT/lyrics/history/LYRIC_RUNTIME.md)
 - **Mac 游戏内** PV850、PV888 实跑分别捕获 77、97 字节中文长行，绘制回调和画面均已核对。Mac 联合回放覆盖 332 张谱及 224 次长行。尚无真机画面。[简中证据](../../PROJECT/media/MAC_CN.md) · [回放](../../PROJECT/scores/MAC_BINDING.md)
 - **设备端补字** 【实，仅 Mac、仅无窗口】一次补齐简体字库独有的 3618 个字，另由系统画 7 个字。除此之外，只有两套字库都没有的字才显示方框，歌曲照收，导入只列本包缺字。见本机 `local/memory/songcap/cards/S2.md`。
-- **Core 歌词** 从 Eden Project - Core 的 `lyrics_eden/` 读取，优先中文，缺少或读不了时用日文。点“应用更改”时，同作者的歌只要有一张谱面缺歌词，就给整首歌补上，停用或删除 Core 后再应用就还原。补词前已用原谱面登记的修订号确定成绩身份，已有成绩不受影响。仅 Mac。
+- **Core 歌词** 导入 Eden Project - Core 时读它的 `lyrics_eden/`，优先中文，缺少或读不了时用日文。有超过 255 字节的句子，或者不同的句子超过 149 句，就跳过那个文件，写进说明。代码在 [EdenLyrics.swift](../../native/modkit/Sources/PJDModKit/EdenLyrics.swift) 和 [EdenCore.swift](../../native/modkit/Sources/PJDModKit/EdenCore.swift)。点“应用更改”时，同作者的歌只要有一张谱面缺歌词，就给整首歌补上，停用或删除 Core 后再应用就还原。补词前已用原谱面登记的修订号确定成绩身份，已有成绩不受影响。仅 Mac。
 
 ## 已定结论与规则
 
@@ -42,7 +40,7 @@
 - 按包和原号分别计数，同号跨包不合并，缺本包谱面就记缺项，不改用其他包或原版脚本。每个逻辑脚本保留原刻度，不按标题合并，不由别的难度推算时间。[LYRICS](../../PROJECT/lyrics/history/LYRICS.md) · [LYRIC_HOOKS](../../PROJECT/lyrics/history/LYRIC_HOOKS.md)
 - 字节原样比较，不解反斜杠转义，不做 Unicode 归一化，空号 0 与非零缺失分开记，报告不写歌词原文。日文路径取未限定 `lyric` 字段只是分析模型，不等于已验证的 JP 实际语言选择（推测）。[LYRIC_SOURCES](../../PROJECT/lyrics/history/LYRIC_SOURCES.md)
 - 外置 `rom/lyrics.txt` 全是未限定 `lyric` 字段，不能当作只影响非日文。组合不用外置内容覆盖内嵌表，也不主张与 PC 外部覆盖等价。[LYRIC_SOURCES](../../PROJECT/lyrics/history/LYRIC_SOURCES.md) · [EXPERIMENTS](../../PROJECT/catalog/history/EXPERIMENTS.md)
-- `convert_lyrics` 只在所有语言每行不超过 75 字节、活跃脚本齐全且无已知问题时出结果：原 000 不动，其余放进 001–149，超号时只有语言集合与每个原值字节都相同的编号能共享目标。`simulate_lyrics` 换回原号后整份 DSC 须逐字节一致。[LYRICS](../../PROJECT/lyrics/history/LYRICS.md)
+- 旧组合的改号规则：原 000 不动，其余放进 001–149，超号时只有语言集合与每个原值字节都相同的编号能共享目标，换回原号后整份 DSC 须逐字节一致。做这件事的 Python 函数已删，设备端导入沿用“相同句子合用一个号”，见 [charts](charts.md) 的“设备端导入”。[LYRICS](../../PROJECT/lyrics/history/LYRICS.md)
 - PV1286 在组合中把 312 个非零编号归并为 81 组（号 879），恢复旧编号后 DSC 原字节相同，最长 122 字节。144 首中 24 首测试曲合计 80 行日文路径长行，逐曲号段见 [EXPERIMENTS](../../PROJECT/catalog/history/EXPERIMENTS.md)。
 - 双曲对照的 PV1272（901）日文全部在界内，只有英文 016 为 78 字节，全语言判定与只选日文的判定要分开。[LYRICS](../../PROJECT/lyrics/history/LYRICS.md) · [A1](../../PROJECT/IOS_A1_INTEGRATION.md)
 - 组合回放把两次负索引按清空处理，两次带实际文本的编号 000 按文本处理。[LYRIC_RUNTIME](../../PROJECT/lyrics/history/LYRIC_RUNTIME.md)
@@ -75,7 +73,7 @@
 
 | 需要什么 | 读哪篇 |
 | --- | --- |
-| 改 75 字节或 149 号上限的判定、`analyze/convert/simulate_lyrics` 接口，或要查原 76 字节缓冲的地址来历时 | [history/LYRICS.md](../../PROJECT/lyrics/history/LYRICS.md) |
+| 改 75 字节或 149 号上限的判定，或要查原 76 字节缓冲的地址来历时。文中的 Python 接口已删 | [history/LYRICS.md](../../PROJECT/lyrics/history/LYRICS.md) |
 | 处理六首缺键歌曲，要逐首缺号刻度或 JP 原谱显式空字段对照时 | [history/LYRIC_GAPS.md](../../PROJECT/lyrics/history/LYRIC_GAPS.md) |
 | 改观察点、寄存器约定或 7 个事件地址，复验离线改写，挑长行验证样本时 | [history/LYRIC_HOOKS.md](../../PROJECT/lyrics/history/LYRIC_HOOKS.md) |
 | 改 C 适配器接口，复现夹具、DSC 和最终组合回放时 | [history/LYRIC_RUNTIME.md](../../PROJECT/lyrics/history/LYRIC_RUNTIME.md) |

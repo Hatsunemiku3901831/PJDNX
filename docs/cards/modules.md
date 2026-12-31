@@ -6,7 +6,7 @@
 
 - 【静】安装包不内置衣装。按角色和 COS 查找已装模型，找不到时先穿该角色的默认衣装。补装对应的衣装包或 DLC 后再应用更改。
 
-- **设备端导入** “歌姬计划”能在设备上导入社区的衣装包和资源包，衣装和资源各成一层，衣装登记在 `end_` 开头的表里，这个前缀游戏会找，官方没用过，原版的表不动，标价一律写 0，导入以后直接能穿，DLC 不全也一样（仅 Mac）。两版的上限都是衣装 393 套、发型和配饰 690 件。底由内核从装着的镜像现做，里面没有 Eden，2026-12-27 在 iPad 上做过，28 份镜像用了 31.6 秒。三个样本包共 7 套衣装、7 个发型，加两个资源包，Mac 和 iPad 上都核对过（2026-12-23，“歌姬计划”，那时的前缀是 `dlc19_`）。2026-12-24 在 iPad 上核对“歌姬计划M”，已读取 `end_spr_db.bin`，七套衣装的名称、缩略图和解锁状态正常，Retry Now Miku 实演时衣装和头发正常。规格和任务卡见专题导读。2026-12-25 在 Mac 和 iPad 的 1.0.9 上核对了导入衣装与 3D PV 同挂。真机上《私の恋はヘルファイア》和《ワールズエンド・ダンスホール -DTEX Live-》里的人物穿着导入的衣装，《パズル -DTEX Live-》打到结算，吉他和话筒架显示正常。列清单和应用时，歌里指定的衣装先找已装好模型的官方衣装，再找本包，最后按包身份的字节序找其他已启用的包。找不到时先穿该角色的 1 号衣装，补装衣装包或 DLC 后自动换回。这两句仅 Mac。
+- **设备端导入** 两个应用和 Mac 版都能导入社区的衣装包和资源包，衣装和资源各成一层，衣装登记在 `end_` 开头的表里，这个前缀游戏会找，官方没用过，原版的表不动，标价一律写 0，导入以后直接能穿，DLC 不全也一样（仅 Mac）。两版的上限都是衣装 393 套、发型和配饰 690 件。底由内核从装着的镜像现做，里面没有 Eden，2026-12-27 在 iPad 上做过，28 份镜像用了 31.6 秒。三个样本包共 7 套衣装、7 个发型，加两个资源包，Mac 和 iPad 上都核对过（2026-12-23，“歌姬计划”，那时的前缀是 `dlc19_`）。2026-12-24 在 iPad 上核对“歌姬计划M”，已读取 `end_spr_db.bin`，七套衣装的名称、缩略图和解锁状态正常，Retry Now Miku 实演时衣装和头发正常。规格和任务卡见专题导读。2026-12-25 在 Mac 和 iPad 的 1.0.9 上核对了导入衣装与 3D PV 同挂。真机上《私の恋はヘルファイア》和《ワールズエンド・ダンスホール -DTEX Live-》里的人物穿着导入的衣装，《パズル -DTEX Live-》打到结算，吉他和话筒架显示正常。列清单和应用时，歌里指定的衣装先找已装好模型的官方衣装，再找本包，最后按包身份的字节序找其他已启用的包。找不到时先穿该角色的 1 号衣装，补装衣装包或 DLC 后自动换回。这两句仅 Mac。
 
 ## 已定结论与规则
 
@@ -74,5 +74,5 @@
 | 改对象与纹理表合并，或查对象档的目录层问题时；统计只含最初两套 | [history/MODULE_OBJECTS.md](../../PROJECT/modules/history/MODULE_OBJECTS.md) |
 | 要三套合并约定、第三套与电影曲 `pv_costume` 处理、资产包和证据位置时 | [history/MODULE_PILOT.md](../../PROJECT/modules/history/MODULE_PILOT.md) |
 | 分配新的模块、COS 或定制号，改名称表，或查 118 套清点与共享依赖时 | [history/MODULE_SLOTS.md](../../PROJECT/modules/history/MODULE_SLOTS.md) |
-| 做“衣装和资源包”（设备端 MOD 第二期）的任何一张卡以前。次序和打钩在本机根目录的 PLAN.md | [devmods2/SPEC.md](../../PROJECT/modules/devmods2/SPEC.md) · [devmods2/RULES.md](../../PROJECT/modules/devmods2/RULES.md) · [devmods2/REVIEW.md](../../PROJECT/modules/devmods2/REVIEW.md) |
+| 改衣装和资源包的导入规则以前。这是设备端 MOD 第二期的规格，已经做完，当时的计划和打钩归档在本机 `local/memory/devmods2/PLAN.md` | [devmods2/SPEC.md](../../PROJECT/modules/devmods2/SPEC.md) · [devmods2/RULES.md](../../PROJECT/modules/devmods2/RULES.md) · [devmods2/REVIEW.md](../../PROJECT/modules/devmods2/REVIEW.md) |
 | 第二期的任务卡 | [K0](../../PROJECT/modules/devmods2/K0.md) · [K1](../../PROJECT/modules/devmods2/K1.md) · [K2](../../PROJECT/modules/devmods2/K2.md) · [K4](../../PROJECT/modules/devmods2/K4.md) · [K5](../../PROJECT/modules/devmods2/K5.md) · [K6](../../PROJECT/modules/devmods2/K6.md) · [K7](../../PROJECT/modules/devmods2/K7.md) · [K8](../../PROJECT/modules/devmods2/K8.md) · [K9](../../PROJECT/modules/devmods2/K9.md) · [K10](../../PROJECT/modules/devmods2/K10.md) · [K11](../../PROJECT/modules/devmods2/K11.md) · [K12](../../PROJECT/modules/devmods2/K12.md) · [K13](../../PROJECT/modules/devmods2/K13.md) · [K14](../../PROJECT/modules/devmods2/K14.md) · [K15](../../PROJECT/modules/devmods2/K15.md) · [T1](../../PROJECT/modules/devmods2/T1.md) · [KA](../../PROJECT/modules/devmods2/KA.md) |

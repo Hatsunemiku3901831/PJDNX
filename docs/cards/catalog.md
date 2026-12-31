@@ -8,7 +8,8 @@
 - 【静】应用和 Mac 宿主共用 Swift 内核 PJDModKit。内核给出启动计划，宿主按计划挂载。
 - 【实】设备可导入歌曲、衣装、资源、影片、3D 场景与公共素材。3D 缺件时回退到影片或封面，详情见 [media](media.md)。建议装齐 27 份 DLC，很多 MOD 依赖官方素材。
 - 【实，仅 Mac】Eden 规则表给两套来源的 144 首歌保留 837–982 范围内的曲号。官方 V5.6 谱面已核，模拟包验过 144 首。用户自备的另一套原包仍待整套对照。
-- 【实】1.0.9 早期小包在 iPad 上完成导入、启动、四层挂载和存档核对。本次清理仅 Mac 验证，1.0.8 未上真机。
+- 【实】1.0.9 小包 2026-12-27 在 iPad 上完成导入、启动、四层挂载和存档核对。清掉旧大包流程后的内核 2026-12-29 也装上了 iPad，停用启用、应用更改、分享收件、PC 的 mods 目录、删一份 DLC 再从解开的文件夹补回都对。1.0.8 未上真机。
+- 【实，仅 Mac】大曲库：1501、3001 首都能开、翻、打、存，重开后成绩还在，到选曲只比 126 首多 1.2 和 2.2 秒。3001 首全量应用 216 秒、内核峰值 368 MiB，1501 首 108 秒、198 MiB。3000 首的库里再加一首约 47 秒，这个数是小图压缩以前量的。真窗口里 3001 首翻页和排序只有 71–78 fps，没有同条件的小库对照，原因没查，无窗口时最低 117.2。没上过 iPad。见本机 `local/memory/songcap/reports/S6.md`。
 
 ## 已定结论与规则
 
@@ -26,6 +27,7 @@
 - 【静】歌曲包从 `config.toml` 或成品 `pack.json` 识别。一个包没有有效曲目、包含路径错误或曲号重叠时会拒收。歌曲表坏行跳过，重复字段取后值，原因记到歌曲或包。缺歌词的句子留空。应用更改后才挂载，停用仍占用身份。同名同作者按更新处理。没写名字的包用文件夹名。导入只试合这一包，失败才逐首排查，余下的再合一次。途中可取消。
 - 【实，仅 Mac】歌曲层 `layer.json` 新增 `songs`。身份、运行号和锁（`id`、`slot`、`lock`）没变的歌只核清单和文件大小，沿用谱面分析、另唱时长和上一层的封面。旧层没有这项就从头做。小图册每次重做，新加的小图全压成 BC3，每 225 首约 2 MiB，先到顶的是曲号。见本机 `local/memory/songcap/cards/S4.md`、`S5.md`、`local/memory/thumbs/SPEC.md`。
 - 【静】设备收到 PC 的 MOD 目录时，按一起收到的 `config.toml` 的 `mods` 找包。单选 `mods` 只看里面的包。非空的 `priority` 决定启用名单和次序，缺省或空时按文件夹名排序。包自己写了 `enabled = false` 仍会导入，但保持停用。这批新资源包按次序接在已有资源之后，收件箱记住每个包的开关和名次。同一包重导留在原位。普通新资源包仍插在最前，未带总配置、只套了一层 `mods/` 的单包压缩档也一样。
+- 【静】编过内核后可以在 Mac 上用 `native/modkit/.build/release/pjdmod <命令>` 扫描、导入、合成和核对，请求从标准输入给 JSON，Python 里用 [modkit.py](../../pjdios/modkit.py) 的 `call`。`game-*` 管游戏内容，`device-*` 管 MOD 库，字段见 [DEVICE_IMPORT](../../PROJECT/catalog/DEVICE_IMPORT.md)。
 - 【静】压缩包按 MOD 逐个解开，留出所需文件总量加最大一包的空间。文件夹只算保留量。勾“不要影片”不影响带完整清单的成品单曲包。
 
 ### Eden
@@ -48,9 +50,10 @@
 
 ## 未决项
 
-- [ ] NSZ 和 XCZ 暂不支持。待验证用户原包、iPhone 启动和大曲库应用更改时的内存占用。
+- [ ] NSZ 和 XCZ 暂不支持。待验证 Eden 的用户原包、iPhone 启动，以及 iPad 上大曲库的启动、翻页和应用更改的时间与内存。
+- [ ] Mac 真窗口里 3001 首翻页掉到 71–78 fps，先用同样条件跑一遍小库，再判断是不是曲库大造成的。要不要查等用户定。
 - [ ] `.ignore` 的语义、真实活动日期区间，以及版次与版本对可见性的作用。[CAPACITY](../../PROJECT/catalog/history/CAPACITY.md)（M4）
-- [ ] 用完全自制的 299/300/301 曲夹具分别测菜单与成绩；144 首的真实菜单可见性、Extra Extreme 可选条件和重试。[CAPACITY](../../PROJECT/catalog/history/CAPACITY.md) · [CORE_REQUIREMENTS](../../PROJECT/catalog/history/CORE_REQUIREMENTS.md)（M5）
+- [ ] 超过 300 首的菜单和成绩已在 Mac 上用 1501、3001 首的库核过。144 首 Eden 的真实菜单可见性、Extra Extreme 可选条件和重试仍待用原包核对。[CAPACITY](../../PROJECT/catalog/history/CAPACITY.md) · [CORE_REQUIREMENTS](../../PROJECT/catalog/history/CORE_REQUIREMENTS.md)（M5）
 - [ ] 1575 缺 `movie_pv_type`、827 的预播放字段、28 首带 `mdata.flag` 是否属 PC 专属需求未证实；PV1003 Easy 两次长度声明的 PC 优先关系待验。[CORE_REQUIREMENTS](../../PROJECT/catalog/history/CORE_REQUIREMENTS.md) · [EXPERIMENTS](../../PROJECT/catalog/history/EXPERIMENTS.md)（M5）
 - [ ] 长行跨缓冲显示和超原生容量的成绩保存依赖两个宿主适配器，纯数据不能代替，见 [lyrics](lyrics.md)、[scores](scores.md)。[CORE_REQUIREMENTS](../../PROJECT/catalog/history/CORE_REQUIREMENTS.md)（M5）
 
@@ -78,9 +81,9 @@
 | 查旧整合包构建历史 | [BUILD_EDAN.md](../../PROJECT/catalog/BUILD_EDAN.md) |
 | 要区分 GM 条数和实际各难度菜单数、查双曲排序或 DLC 的范围 | [MAC_COUNTS.md](../../PROJECT/catalog/MAC_COUNTS.md) |
 | 改编号分配、GM 列表或排查可见性时，查原版上限和四位号验证 | [history/CAPACITY.md](../../PROJECT/catalog/history/CAPACITY.md) · 本机 `local/memory/songcap/PLANS.md`、`local/memory/songcap/reports/R1-ids.md` |
-| 处理 Core/Module 同号字段、JP 同号 179 条，或调用 `merge_record`、`compare_fields` 时 | [history/CORE.md](../../PROJECT/catalog/history/CORE.md) |
-| 判断 144 首对 Core 的实际依赖（音效、试听、动作、衣装缺件），或复跑 `Sources` 时 | [history/CORE_REQUIREMENTS.md](../../PROJECT/catalog/history/CORE_REQUIREMENTS.md) |
+| 处理 Core/Module 同号字段、JP 同号 179 条时。文中的 `merge_record`、`compare_fields` 已随旧流程删除 | [history/CORE.md](../../PROJECT/catalog/history/CORE.md) |
+| 判断 144 首对 Core 的实际依赖（音效、试听、动作、衣装缺件）时 | [history/CORE_REQUIREMENTS.md](../../PROJECT/catalog/history/CORE_REQUIREMENTS.md) |
 | 重新清点 16 个目录，核对上游版本与许可、PV 冲突来源或图集结构时。“首轮普通模式样本”一节是早期候选，现行双曲为 1369 → 900、1272 → 901 | [history/EDEN.md](../../PROJECT/catalog/history/EDEN.md) |
 | 解读原始审计的各类计数、`.length=0` 处理，或查 PV1299、PV1194 时 | [history/ELIGIBILITY.md](../../PROJECT/catalog/history/ELIGIBILITY.md) |
 | 查各组合计数、号段与逐曲变换理由、14 个曲包的测试与待处理数，或源件比对结果时 | [history/EXPERIMENTS.md](../../PROJECT/catalog/history/EXPERIMENTS.md) |
-| 改 `extract_song`、`merge_catalog`、GM 列表合并接口时 | [history/SONGS.md](../../PROJECT/catalog/history/SONGS.md) |
+| 改歌曲表或 GM 列表合并时。文中的 Python 接口已删，现行实现在 [Catalog.swift](../../native/modkit/Sources/PJDModKit/Catalog.swift)、[CatalogMerge.swift](../../native/modkit/Sources/PJDModKit/CatalogMerge.swift) 和 [PVList.swift](../../native/modkit/Sources/PJDModKit/PVList.swift) | [history/SONGS.md](../../PROJECT/catalog/history/SONGS.md) |

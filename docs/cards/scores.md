@@ -4,12 +4,12 @@
 
 ## 现状
 
-- **SongLimitPatch 1.1 与 SongIDPatch 1.0** [整合版](../../PROJECT/host/MAC_IOS.md#edan-1084)共用现有扩展库。四位源号进入稳定身份，三位运行号用于游戏索引。更改高刷设置不改变成绩规则指纹。
+- **SongLimitPatch 1.1 与 SongIDPatch 1.0** [整合版](../../PROJECT/host/MAC_IOS.md#edan-1084)共用现有扩展库。四位源号进入稳定身份，游戏索引用运行号，范围 1–4095，见 [catalog](catalog.md)。更改高刷设置不改变成绩规则指纹。
 
 - 【静】命中 Eden 规则的歌用登记身份和对应谱面修订，其余歌曲按来源包和原曲号确定身份。换运行号不换身份，见 [catalog](catalog.md)。
-- **全曲解锁** Apple ensemble 的事件 16 改用实际 EX 与 Extra Extreme 谱面生成的两张表，原生槽和扩展槽均按版次读取，不写通关。已核对原件、版次与 DSC。[ExPatch](../../PROJECT/scores/MAC_SESSION.md#全曲解锁)
+- **全曲解锁** [chart-unlock](../../features/chart-unlock) 的事件 16 改用实际 EX 与 Extra Extreme 谱面生成的两张表，原生槽和扩展槽均按版次读取，不写通关。已核对原件、版次与 DSC。[ExPatch](../../PROJECT/scores/MAC_SESSION.md#全曲解锁)
 - **原生链** JP 1.0.8 main 的 SHA-256、完整 build ID 和观察点原字节已核对。主结构按原样读写，Mac 实跑已看到 181 个初始化槽和独立的 144 条标准记录。[实测](../../PROJECT/scores/MAC_SESSION.md)
-- **改写与链接** 原版和双曲不带观察点。Mac 仅成绩版 15 个，联合版另加 7 个歌词观察点。Apple 整合版另有一个难度可见性读取点，共 23 个，同时修正小于 1% 的选曲数字。[对象](../../PROJECT/host/MAC_ARM.md)
+- **改写与链接** 原版和双曲不带观察点。Mac 仅成绩版 15 个，联合版另加 7 个歌词观察点。旧的 Apple 整合版另有一个难度可见性读取点，共 23 个，同时修正小于 1% 的选曲数字。现行构建再加导入衣装的名称 2 个和 3D 帧率 4 个，两版都是 29 个，登记在各自的 `hooks.tsv`。[对象](../../PROJECT/host/MAC_ARM.md)
 - **局部测试** Windows 本机 WSL 的 C 夹具：通用成绩库与扩展记录两套组件用 350 个自制身份等用例通过 ASan/UBSan。144 首阶段在真实曲库身份（221 个原曲号）上做合成成绩跨进程回读，223、299/300/301、304、360、365 条均通过；EXTENSION 和[旧计划](../../PROJECT/workspace/history/PLAN-WINDOWS.md) P6a 另写 351 条，SCORE_CATALOG 的表中没有这一行。[SCORES](../../PROJECT/scores/history/SCORES.md) · [SCORE_CATALOG](../../PROJECT/scores/history/SCORE_CATALOG.md)
 - **局部测试** 联合回放在隔离 ARM64 模拟器里跑 22 个观察点、75,432 次分派和 332 份谱面的 20,089 次歌词（224 次长行），独立进程 221 + 144 回读通过。合成库 130 → 137、130 → 144 往返后旧 130 条负载不变，备份工具对 83、130、144 条合成库的检查、备份、恢复均通过。[JOINT](../../PROJECT/scores/history/JOINT.md) · [UPGRADE](../../PROJECT/scores/history/UPGRADE.md) · [EXTENSION_BACKUP](../../PROJECT/scores/history/EXTENSION_BACKUP.md) · [rebuild-144.log](../../private/probe/rebuild-144.log) · [latest.json](../../private/upgrade/latest.json)
 - **Mac 本机回归** 已重算标准成绩规则、独立 C 曲目表和 22 项观察数据。Mac 原生扩展夹具、Unicorn 与合成库的写入、独立进程复读通过。[联合复验](../../PROJECT/scores/MAC_BINDING.md)
@@ -49,7 +49,8 @@
 ## 未决项
 
 - [ ] 跟踪原版曲从选曲、演奏、结算到 Commit 的成绩链，确认哪个调用读成绩、哪个只做初始化、哪个阶段提交最佳分；`0x0C96B0`、`0x0C9950` 的前置检查与写入状态需真机回归。（M3）
-- [ ] 真实游戏中保存第 299、300、301 个不同内容键，并检查重启、旧档、扩展失败和标准、练习、自动演奏互不串分。（M5）
+- [ ] 停在一首导入的歌上退出，那首歌后来没了（包被删、被停用，或者那次层没挂上），一进选曲就闪退。存档记着上次停在哪首，游戏去取它的成绩记录，取到空的，读 `main+0xc8250` 就崩。同一份存档只把 720 改成 48 就不崩【实，仅 Mac、仅无窗口，1.0.9】。原版只有官方歌，记录总是在的，是加歌带出来的【静】。把包装回来就能进【推】。没修，改法要动 `hooks.tsv`，等用户定。见本机 `local/memory/songcap/reports/R3-scores.md`。（M5）
+- [ ] 真实游戏中保存超过 300 个不同内容键后的旧档、扩展失败，以及标准、练习、自动演奏互不串分。1501、3001 首的库在 Mac 上存过也重开过，每次只改自己那一条【实，仅 Mac】。（M5）
 - [ ] 实际成绩显示、原版游戏重启、失败恢复与多线程时序；游戏在回调之外写记录时是否跨线程并发，`0x0C7F60` 的指针生命周期与并发索引访问的次序。（M5）
 - [ ] 游戏内模式切换未检测，一首歌内部各难度的原始得分语义未独立解析。（M5）
 - [ ] 镜像外指针的所有用途和每个负载字段的可迁移性未核实，不能承诺所有数据跨换号复用。（M5）
@@ -81,6 +82,6 @@
 | 要在 Mac 复验 22 个观察点、合成扩展库和长歌词联合回放时 | [MAC_BINDING.md](../../PROJECT/scores/MAC_BINDING.md) |
 | 追溯原生成绩链的地址、300 槽与保存结构，或对照 MikuMikuSwitchPlugin 等外部实现 | [history/GAMEPLAY.md](../../PROJECT/scores/history/GAMEPLAY.md) |
 | 接入固定会话、核对三项版本值，或复跑成绩与歌词联合回放 | [history/JOINT.md](../../PROJECT/scores/history/JOINT.md) |
-| 使用通用成绩组件接口（`pjd_open`、`pjd_put` 等）或重建 SQLite 3.55.0 依赖 | [history/SCORES.md](../../PROJECT/scores/history/SCORES.md) |
+| 查早期通用成绩组件的设计和它的合成测试。那套接口（`pjd_open`、`pjd_put` 等）已不在仓库，现行只有 [extension.h](../../features/song-limit/native/extension.h) | [history/SCORES.md](../../PROJECT/scores/history/SCORES.md) |
 | 查 299/300/301 等记录边界的合成回归输入、各组合计数和结论边界 | [history/SCORE_CATALOG.md](../../PROJECT/scores/history/SCORE_CATALOG.md) |
 | 换组合后核对旧成绩是否保留，复跑 130 → 144 往返升级 | [history/UPGRADE.md](../../PROJECT/scores/history/UPGRADE.md) |

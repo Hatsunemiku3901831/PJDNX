@@ -28,7 +28,7 @@
 - 〔规则〕JP 已有的另唱逐字段保留：PV621、PV637 的原槽 1 不纳入新资源覆盖，也不因 Core 缺这两个文件而删掉，追加 Core 槽 2 须单独审核。[VOICE](../../PROJECT/audio/history/VOICE.md)
 - 〔规则〕曲包原有另唱作为原始资源保留，与从 Core 加到原版歌曲的另唱分开筛查。[MEDIA](../../PROJECT/media/history/MEDIA.md)
 - 〔规则〕设备端只收 [core-voices.tsv](../../profiles/0100F3100DA46000/core-voices.tsv) 登记的 7 首原版歌的 10 条 Core 另唱。按曲号和文件名在 Core 歌曲表里查找，音频的 SHA-256 与登记值一致才收，应用时按登记顺序编号。其他另唱没有核对过节奏，可能影响判定，因此不收。仅 Mac。
-- 〔规则〕Core 另唱按 [core-voices.tsv](../../profiles/0100F3100DA46000/core-voices.tsv) 钉住文件与 SHA-256，保持源顺序：065 ハジメテノオト 1 条、219 深海少女 1 条（Nobunaga）、221 ネコミミアーカイブ 1 条、257 shake it！ 3 条、265 ヒビカセ 1 条、268 Catch the Wave 1 条（Old ver.）、724 エンヴィキャットウォーク 2 条。`ensemble` 用全部 7 组，`eden` 和 `integrated` 只保留初筛的 219、268。[CORE_AUDIO](../../PROJECT/audio/history/CORE_AUDIO.md)
+- 〔规则〕Core 另唱按 [core-voices.tsv](../../profiles/0100F3100DA46000/core-voices.tsv) 钉住文件与 SHA-256，保持源顺序：065 ハジメテノオト 1 条、219 深海少女 1 条（Nobunaga）、221 ネコミミアーカイブ 1 条、257 shake it！ 3 条、265 ヒビカセ 1 条、268 Catch the Wave 1 条（Old ver.）、724 エンヴィキャットウォーク 2 条。设备端用全部 7 组。旧的固定组合里，`ensemble` 用全部 7 组，`eden` 和 `integrated` 只保留初筛的 219、268，这些组合都已不再构建。[CORE_AUDIO](../../PROJECT/audio/history/CORE_AUDIO.md)
 - 〔规则〕PV265 英文显示 Resonate、原题 Hibikase，只对这份钉住表及该日文名接受该对应。新增字段不覆盖原题名、音频、其他语言的主表字段、PV 号或谱面。[CORE_AUDIO](../../PROJECT/audio/history/CORE_AUDIO.md)
 - 〔静态观察〕普查：本体同号范围内 71 个 Core 曲目声明另唱，62 曲的 121 个引用在 Core 中找到 Vorbis 头，Core 槽 0 都没有另唱文件，与原有另唱及本体/DLC 同路径无碰撞；按本体与本地 DLC 的 ID 并集为 103 条声明、92 曲 164 轨齐全。两组都只是覆盖和文件静态检查。[VOICE](../../PROJECT/audio/history/VOICE.md)
 
@@ -54,7 +54,7 @@
 ## 未决项
 
 - [ ] 宿主音频的实际渲染回调、音量和音画同步，尤其以输出采样计数匹配真实时长；原版 PV700、PV608 两个异常格式可作对照。（M3）
-- [ ] 双曲对照 PV 900/901 的独立原 OGG 在 iOS 的实际播放与判定同步。（M4）
+- 作废：双曲对照 PV 900/901 的独立原 OGG 在 iOS 的实际播放与判定同步。这个组合不再构建，没有验收记录。
 - [ ] 另唱界面、逐槽切换、切换后的预览、实际播放、音量与回到选曲，Core 另唱和新曲另唱都要验。（M5）
 - [ ] 98 条新曲另唱中未达初筛条件的条目需人工试听或进一步核对。（M5）
 - [ ] 未入选的 Core 另唱组（阈值未通过不等于不能用），以及 PV621、PV637 追加 Core 槽 2 的单独审核。（M6）
@@ -77,6 +77,6 @@
 
 | 需要什么 | 读哪篇 |
 | --- | --- |
-| 改 Core 另唱选组、筛选阈值或尾音判定，或核对 `eden`、`ensemble` 的另唱增量时 | [history/CORE_AUDIO.md](../../PROJECT/audio/history/CORE_AUDIO.md) |
+| 改 Core 另唱选组、筛选阈值或尾音判定，或查旧组合的另唱增量时 | [history/CORE_AUDIO.md](../../PROJECT/audio/history/CORE_AUDIO.md) |
 | 处理 PV1500 槽 4 的别名候选，或参考中间/侧信号多窗诊断方法时 | [history/ECHO_ALIGNMENT.md](../../PROJECT/audio/history/ECHO_ALIGNMENT.md) |
 | 需要原生另唱槽位、角色映射、预览与 OGG 播放路径的地址证据，或评估新的同号另唱增量时 | [history/VOICE.md](../../PROJECT/audio/history/VOICE.md) |
