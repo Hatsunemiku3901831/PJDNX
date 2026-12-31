@@ -6,7 +6,7 @@
 
 > PJDIOS is a personal, offline port of the Japanese Nintendo Switch release of *Hatsune Miku: Project DIVA MEGA39's* to iOS and Apple silicon Macs (v1.0.9 with up to 27 DLC by default, or v1.0.8 with up to 20 DLC on iOS only), built on the NXNative runtime. This repository holds build tools, host adapters and configuration only. No game files, keys or songs are included here or in the app. You import your own game, DLC and song packs on the device. Documentation is in Chinese.
 
-**下载最新版** [歌姬计划M（1.0.9）](https://github.com/Hatsunemiku3901831/PJDNX/releases/latest/download/PJDIOS-1.0.9.ipa) · [歌姬计划（1.0.8）](https://github.com/Hatsunemiku3901831/PJDNX/releases/latest/download/PJDIOS-1.0.8.ipa) · [歌姬计划M Mac 版（1.0.9）](https://github.com/Hatsunemiku3901831/PJDNX/releases/latest/download/PJDIOS-Mac-1.0.9.dmg) · [发布说明](https://github.com/Hatsunemiku3901831/PJDNX/releases/latest)。IPA 没有签名，要自己重签才能装。Mac 版打开 DMG，把应用拖进“应用程序”。它没有公证，第一次打开要去“系统设置 → 隐私与安全性”点“仍要打开”。
+**下载最新版 0.3.7** [歌姬计划M（1.0.9）](https://github.com/Hatsunemiku3901831/PJDNX/releases/latest/download/PJDIOS-1.0.9.ipa) · [歌姬计划（1.0.8）](https://github.com/Hatsunemiku3901831/PJDNX/releases/latest/download/PJDIOS-1.0.8.ipa) · [歌姬计划M Mac 版（1.0.9）](https://github.com/Hatsunemiku3901831/PJDNX/releases/latest/download/PJDIOS-Mac-1.0.9.dmg) · [发布说明](https://github.com/Hatsunemiku3901831/PJDNX/releases/latest)。这版可以只把 3D PV 降到 60 帧，音符照样跑 120，[怎么调看这里](#037-把-3d-pv-的帧率和-120-帧分开)。装过 0.3.5 或 0.3.6 的直接盖着装，第一次装的先看[导入游戏](#导入游戏)。IPA 没有签名，要自己重签才能装。Mac 版打开 DMG，把应用拖进“应用程序”。它没有公证，第一次打开要去“系统设置 → 隐私与安全性”点“仍要打开”。
 
 ## 功能
 
@@ -29,6 +29,7 @@
 
 以前要 120 帧，3D PV 也得跟着跑 120，碰上吃性能的歌，机身一热就掉帧，音符跟着一起卡。现在两边分开了，可以只把 3D PV 降到 60，音符和判定照样跑 120。
 
+- **下载** iPad 和 iPhone 装 [1.0.9 的 IPA](https://github.com/Hatsunemiku3901831/PJDNX/releases/download/v0.3.7/PJDIOS-1.0.9.ipa)（推荐）或 [1.0.8 的 IPA](https://github.com/Hatsunemiku3901831/PJDNX/releases/download/v0.3.7/PJDIOS-1.0.8.ipa)，Mac 装 [DMG](https://github.com/Hatsunemiku3901831/PJDNX/releases/download/v0.3.7/PJDIOS-Mac-1.0.9.dmg)，都在[发布页](https://github.com/Hatsunemiku3901831/PJDNX/releases/tag/v0.3.7)。IPA 要自己重签，Mac 版第一次打开怎么放行，看 [0.3.6](#036-加入-mac-版) 的“怎么装”。
 - **怎么调** iPad 点齿轮，进“MOD 管理 → 帧率”，Mac 去管理器的“设置 → 通用”，把“3D PV 帧率”选成 60，重启游戏生效。默认两项都是 120，不想动就不用管。
 - **只动 3D** 打歌、PV 鉴赏和选衣装里的 3D 变成每秒 60 张，音符、血条和歌词还是 120。想全都 60，把“音游帧率”选成 60 就行，3D 会跟着走，判定也变成每秒 60 次。
 - **省多少** Mac 上拿同一段 3D PV 比过，GPU 每帧的耗时少了一半。iPad 上试了三首，音游部分120帧稳如老狗，妈妈再也不用担心设备发热打歌掉帧了
@@ -53,7 +54,6 @@
 - **数据放哪** 默认在启动盘，可以在“设置”的“数据”里挪到别的 APFS 盘，exFAT 的盘不行。
 - **构建** 先跑 `tools/build_app.py compile --rebuild`，再用 `tools/build_mac.py`，步骤看 [Harness.md](Harness.md#首次构建)。
 
-
 ### 0.3.5 支持游戏在设备上自己导入
 
 以前要在 Mac 上把四十多 GB 的游戏打进应用，再整个装到 iPad 上。这次安装包只剩主程序，IPA 约 36 MB，装好 100 MB 左右，不带游戏、歌和密钥。游戏、DLC 和歌曲包都在设备上自己选进去。
@@ -70,7 +70,6 @@
 - **构建** 换成了 `tools/build_app.py`，步骤看 [Harness.md](Harness.md#首次构建)，也能出没签名的 IPA。以前的 `jp`、`eden144`、`diva` 三种大包不再出了。
 - **试到哪一步** 在 iPad 上用 XCI 导过 1.0.9 全套，打歌、看 PV、旧存档都正常。iPhone、1.0.8、NSP、外接盘和增删 DLC 还没上真机试，Eden 只在 Mac 上用拼出来的包试过。
 
-
 ### 0.3.1 加入对MOD歌曲的3DPV和公共素材包的支持
 
 以前在设备上导入的歌，背景只有一张封面图。现在包里带影片就放影片，带 3D PV 就放 3D，人物、舞台、镜头都有。
@@ -82,7 +81,6 @@
 - **动作变慢** 以前 120 Hz 下人物跳舞只有一半速度，官方曲也一样，这次修好了。
 - **以前导入的歌** 成绩都在，把包重新导入一次就有 PV。
 - **已知问题** MP4 的声音如果是 MP3 格式，进歌会闪退，先去掉声音再导入。有些移植包的歌会少一档难度，暂时没有提示。
-
 
 ### 0.3 加入对1.0.9的支持
 
@@ -144,7 +142,7 @@
 | Mac 版还没试 | 从下载的 DMG 装一遍再放行、把整套数据搬到真的外接盘、把 iPad 的整份数据接过来用、歌中合盖和换耳机 |
 | 还没核对 | iPad 上的外接手柄、断网启动、触控到判定的延迟，Mac 版窗口和全屏的帧率 |
 | 单仓库 | 构建只用仓内的运行层，不需要外部 NXNative 检出。用全新克隆加私有输入从零构建还没有验收 |
-| 还没发布 | 源码里比 0.3.6 多出四样，自己构建才有。3D PV 可以单独降到 60 帧，音符和判定仍是 120，iPad 在“MOD 管理 → 帧率”里选，Mac 在管理器的“设置 → 通用”里选，重启游戏生效，iPad 上看过。Mac 版左上角可以显示帧数、内存、CPU 和 GPU。曲号从 999 扩到 4095，Mac 上试过导入 3001 首。简体字一次补齐，封面收得更宽。后三样只在 Mac 上核对过 |
+| 0.3.7 新加的 | 3D PV 单独降到 60 帧，iPad 上看过。Mac 版左上角的性能数据、封面收得更宽|
 
 已知限制：
 
