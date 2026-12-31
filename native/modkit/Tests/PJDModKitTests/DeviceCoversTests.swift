@@ -17,15 +17,20 @@ struct DeviceCoversTests {
             .writeFile(root.appendingPathComponent(name))
     }
 
-    private func cover(_ textures: Int = 2) throws {
-        let jacket = texture(8, 8, 2, halves(8, 8)), other = texture(4, 4, 9, Data(count: 16))
+    private func cover(_ textures: Int = 2, extra: String? = nil, logo: Data? = nil,
+                       jacketRect: Data? = nil, clear: Bool = false) throws {
+        let jacket = texture(8, 8, 2, clear ? Data(count: 256) : halves(8, 8))
+        let other = texture(4, 4, 9, Data(count: 16))
         let images = [("PV007_SH TEXTURE #0", jacket), ("PV007_SH TEXTURE #1", other)]
         let side = textures * 4
-        try put("rom/2d/spr_sel_pv007.farc", spriteData(images.suffix(textures), [
-            ("SONG_LOGO12", rectangle(textures - 1, 0, 0, 4, 4, 4, 4)),
-            ("SONG_BG007", rectangle(textures - 1, 0, 0, 4, 4, 4, 4)),
-            ("SONG_JK007", rectangle(0, 0, 0, side, side, side, side, bad: true)),
-        ]))
+        let background = rectangle(textures - 1, 0, 0, 4, 4, 4, 4)
+        var sprites = [
+            ("SONG_LOGO12", logo ?? background),
+            ("SONG_BG007", background),
+            ("SONG_JK007", jacketRect ?? rectangle(0, 0, 0, side, side, side, side, bad: true)),
+        ]
+        if let extra { sprites.insert((extra, background), at: 0) }
+        try put("rom/2d/spr_sel_pv007.farc", spriteData(images.suffix(textures), sprites))
     }
 
     private func pixel(_ image: Data, _ x: Int, _ y: Int) throws -> [UInt8] {
@@ -41,6 +46,61 @@ struct DeviceCoversTests {
         let upper = Data(Array(repeating: red, count: 32).joined())
         let lower = Data(Array(repeating: blue, count: 32).joined())
         #expect(try art.decode("SONG_JK007").2 == upper + lower)
+    }
+
+    @Test func ignoresOnlyImage() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        try cover()
+        let original = try deviceArt([root], pv: 7).cover
+        try cover(extra: "IMAGE")
+        #expect(try deviceArt([root], pv: 7).cover == original)
+        try cover(extra: "SONG_EXTRA007")
+        #expect(throws: ModKitError.self) { try deviceArt([root], pv: 7) }
+    }
+
+    @Test func repairsOnlyWholeLogos() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        try cover()
+        let original = try deviceArt([root], pv: 7).cover
+        for logo in [rectangle(1, 0, 0, 0, 0, 4, 4), rectangle(1, 2, 2, 4, 4, 1024, 512, bad: true)] {
+            try cover(logo: logo)
+            let art = try deviceArt([root], pv: 7)
+            #expect(art.note.isEmpty)
+            #expect(art.cover == original)
+            let bounds = try Artwork(art.cover).sprites[2].bounds
+            #expect([bounds.x, bounds.y, bounds.width, bounds.height] == [0, 0, 4, 4])
+            #expect(bounds.uv == [0, 0, 1, 1])
+        }
+        try cover(logo: rectangle(1, 2, 2, 3, 4, 4, 4))
+        #expect(throws: ModKitError.self) { try deviceArt([root], pv: 7) }
+        try cover(jacketRect: rectangle(0, 2, 2, 8, 8, 8, 8))
+        #expect(throws: ModKitError.self) { try deviceArt([root], pv: 7) }
+    }
+
+    @Test func replacesClearJacketOnlyWithEmptyLogoAndPackedTile() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        try cover(logo: rectangle(1, 0, 0, 0, 0, 4, 4), clear: true)
+        let error = #expect(throws: ModKitError.self) { try deviceArt([root], pv: 7) }
+        #expect(error?.message == "封面图的格式不认识")
+
+        var pixels = Data(count: 128 * 64 * 4)
+        pixels.put((59 * 128 + 49) * 4, [0xff0000ff])
+        pixels.put((4 * 128 + 104) * 4, [0xffff0000])
+        let tiles = spriteData([("A", texture(128, 64, 2, pixels))], [("007", rectangle(0, 0, 0, 128, 64, 128, 64))])
+        try put("rom/2d/spr_sel_pvtmb.farc", tiles)
+        let art = try deviceArt([root], pv: 7)
+        #expect(art.note == "封面是空的，用包里的小图放大补上了")
+        let (w, h, image) = try Artwork(art.cover).decode("SONG_JK007")
+        #expect(w == 502 && h == 502)
+        #expect(Array(image.prefix(4)) == red)
+        #expect(Array(image.suffix(4)) == blue)
+
+        try cover(clear: true)
+        let kept = try deviceArt([root], pv: 7)
+        #expect(kept.note.isEmpty)
+        #expect(kept.thumbs == art.thumbs)
+        let (width, height, jacket) = try Artwork(kept.cover).decode("SONG_JK007")
+        #expect(width == 8 && height == 8 && jacket == Data(count: 256))
     }
 
     @Test func takesPackedThumbnail() throws {

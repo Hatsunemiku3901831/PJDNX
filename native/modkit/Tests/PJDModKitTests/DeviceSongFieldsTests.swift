@@ -47,6 +47,28 @@ struct DeviceSongFieldsTests {
         #expect(fields["difficulty.easy.1.script_file_name"] == nil)
     }
 
+    @Test func emptyCoverNoteFollowsChartNotes() throws {
+        let folder = try fixture.pack("clear", charts: [1], fields: [
+            "difficulty.normal.length=1", "difficulty.normal.0.edition=0",
+            "difficulty.normal.0.script_file_name=rom/script/pv_101_normal.dsc",
+        ])
+        let rom = folder.appendingPathComponent("rom")
+        let chart = Data.words([0x14050921, 1, 0, 25, 1, 100000, 32, 0])
+        try chart.write(to: rom.appendingPathComponent("script/pv_101_normal.dsc"))
+        let clear = texture(4, 4, 2, Data(count: 64))
+        let raw = spriteData([("A", clear), ("B", clear)], [
+            ("SONG_BG101", rectangle(1, 0, 0, 4, 4, 4, 4)),
+            ("SONG_JK101", rectangle(0, 0, 0, 4, 4, 4, 4)),
+            ("SONG_LOGO101", rectangle(1, 0, 0, 0, 0, 4, 4)),
+        ])
+        try farcPack("spr_sel_pv101.bin", raw).write(to: rom.appendingPathComponent("2d/spr_sel_pv101.farc"))
+        let tile = texture(128, 64, 2, Data(repeating: 255, count: 128 * 64 * 4))
+        let tiles = spriteData([("TEX", tile)], [("101", rectangle(0, 0, 0, 128, 64, 128, 64))])
+        try farcPack("spr_sel_pvtmb.bin", tiles).write(to: rom.appendingPathComponent("2d/spr_sel_pvtmb.farc"))
+        let (song, _) = try imported(folder)
+        #expect(try song["pv"]["charts"].strings == ["normal：谱面里没有音符", "封面是空的，用包里的小图放大补上了"])
+    }
+
     @Test func rejectsSongWithoutPlayableCharts() throws {
         let folder = try fixture.pack("empty", charts: [1])
         let chart = Data.words([0x14050921, 1, 0, 25, 1, 100000, 32, 0])
