@@ -63,7 +63,7 @@ struct SharedSprites {
         let base = try Atlas(raw), atlas = try Atlas(merged)
         let extra = max(0, atlas.ns - jpShape[1])
         let pages = jpShape[0] + (extra + tilesPerPage - 1) / tilesPerPage
-        try require(pages <= atlas.nt && atlas.nt <= pages + (extra > 0 ? 1 : 0)
+        try require(atlas.nt == pages
                     && (atlas.ns > jpShape[1] || merged == raw)
                     && atlas.blocks.prefix(jpShape[0]).elementsEqual(base.blocks)
                     && atlas.textures.prefix(jpShape[0]).elementsEqual(base.textures)

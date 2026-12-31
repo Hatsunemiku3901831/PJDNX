@@ -66,6 +66,26 @@ struct DeviceCoversTests {
         }
     }
 
+    @Test func importsBC3Thumbnails() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        try cover()
+        let blocks = (0..<(34 * 17)).map { Data.words([65535, 0, $0 + 1, 0]) }
+        let tex = texture(136, 68, 9, Data(blocks.joined()))
+        for (x, format) in [(6, 9), (4, 2)] {
+            let source = spriteData([("A", tex)], [("007", rectangle(0, x, 2, 128, 64, 136, 68))])
+            try put("rom/2d/spr_sel_pvtmb.farc", source)
+            let art = try Artwork(deviceArt([root], pv: 7).thumbs)
+            let mip = art.textures[0].levels[0]
+            #expect(mip.width == 132 && mip.height == 68 && mip.format == format)
+            if x == 6 {
+                let kept = blocks.indices.filter { $0 % 34 != 0 }.map { blocks[$0] }
+                #expect(try art.data.part(mip.offset, mip.size) == Data(kept.joined()))
+            }
+            let original = try Artwork(farcPack("tile.bin", source)).decode("007").2
+            #expect(try art.decode("007").2 == original)
+        }
+    }
+
     @Test func drawsMissingThumbnail() throws {
         defer { try? FileManager.default.removeItem(at: root) }
         try cover()

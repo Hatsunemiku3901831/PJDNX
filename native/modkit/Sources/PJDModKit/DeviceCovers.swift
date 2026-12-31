@@ -7,7 +7,7 @@ func deviceArt(_ roots: [URL], pv: Int) throws -> (cover: Data, thumbs: Data) {
     let file = try resolve(roots, "rom/2d/spr_sel_pv\(code).farc")
     guard let cover = try? normalCover(file, code) else { throw ModKitError("封面图的格式不认识") }
     // Losing the tile is no reason to lose the song.
-    let tile = try (try? packedThumbnail(roots, code)) ?? drawnThumbnail(Jacket(cover))
+    let tile = try (try? packedThumbnail(roots, code)) ?? paddedThumbnail(drawnThumbnail(Jacket(cover)))
     return (cover, try thumbnailArchive(tile, code))
 }
 
@@ -39,7 +39,7 @@ private func squared(_ row: Data, _ images: DeviceTextures) throws -> Data {
     return row
 }
 
-private func packedThumbnail(_ roots: [URL], _ code: String) throws -> Data? {
+private func packedThumbnail(_ roots: [URL], _ code: String) throws -> DeviceMip? {
     for root in roots {
         for name in try inventory(root.path) {
             let key = name.lowercased()
@@ -47,10 +47,17 @@ private func packedThumbnail(_ roots: [URL], _ code: String) throws -> Data? {
             let set = try spriteSet(root.appendingPathComponent(name))
             guard set.names.contains(code) else { continue }
             let one = try set.arranged([code])
-            let fixed = try DeviceSprites(textures: one.textures, names: one.names, images: one.images,
-                                          rows: [squared(one.rows[0], one.images)], modes: one.modes)
-            let (w, h, pixels) = try Artwork(farcPack("tile.bin", Data(fixed.parts.joined()))).decode(code)
-            return w == 128 && h == 64 ? pixels : nil
+            let row = try squared(one.rows[0], one.images), bounds = try SpriteBounds(row)
+            guard bounds.width == 128 && bounds.height == 64 else { return nil }
+            if one.images.items[0].mips[0].format == 9,
+               let tile = try? cropTile(Data(one.images.parts.dropFirst().joined()), row),
+               try tile.block.words(20, 2) == [132, 68] {
+                return DeviceMip(width: 132, height: 68, format: 9, pixels: Data(tile.block.dropFirst(40)))
+            }
+            let fixed = DeviceSprites(textures: one.textures, names: one.names, images: one.images,
+                                      rows: [row], modes: one.modes)
+            let art = try Artwork(farcPack("tile.bin", Data(fixed.parts.joined())))
+            return try paddedThumbnail(art.decode(code).2)
         }
     }
     return nil
@@ -82,13 +89,16 @@ private func drawnThumbnail(_ jacket: Jacket) throws -> Data {
 }
 
 // One sprite with two clear pixels around it, the shape cropTile and sheet expect. Texture rows run bottom up.
-private func thumbnailArchive(_ tile: Data, _ code: String) throws -> Data {
+private func paddedThumbnail(_ tile: Data) throws -> DeviceMip {
     var page = Data(count: 132 * 68 * 4)
     for y in 0..<64 {
         let start = ((65 - y) * 132 + 2) * 4
         page.replaceSubrange(start..<(start + 512), with: try tile.part(512 * y, 512))
     }
-    let mip = DeviceMip(width: 132, height: 68, format: 2, pixels: page)
+    return DeviceMip(width: 132, height: 68, format: 2, pixels: page)
+}
+
+private func thumbnailArchive(_ mip: DeviceMip, _ code: String) throws -> Data {
     let texture = DeviceTexture(version: 4, levels: 1, faces: 1, flags: 0x0101, mips: [mip])
     let images = DeviceTextures(tail: 0x01010101, items: [texture])
     let bounds = [0, 0, 0, 0, 2, 2, 128, 64].map { Int(Float($0).bitPattern) }
