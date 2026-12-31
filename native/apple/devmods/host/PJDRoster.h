@@ -56,7 +56,7 @@ static int pjd_read_roster(const char *layer, const pjd_ext_song *songs,
 static int pjd_roster_row(char *row, pjd_ext_song *song, uint8_t *mask) {
     char *tab;
     long slot = strtol(row, &tab, 10);
-    if (*row < '0' || *row > '9' || slot < 1 || slot > 999 || *tab != '\t') return 0;
+    if (*row < '0' || *row > '9' || slot < 1 || slot > 4095 || *tab != '\t') return 0;
     char *key = tab + 1;
     char *pv = key + strspn(key, "abcdefghijklmnopqrstuvwxyz0123456789_-");
     if (pv == key || strncmp(pv, "/pv-", 4)) return 0;

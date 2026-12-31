@@ -1,3 +1,4 @@
+import PJDManage
 import PJDModKit
 import SwiftUI
 
@@ -26,6 +27,37 @@ struct GeneralSettings: View {
                             Text(ManagerText.metalfx)
                             Text(ManagerText.keyNote)
                         }
+                        Section {
+                            Picker(DeviceText.gameRate, selection: $model.preferences.gameHz) {
+                                Text("120").tag(120)
+                                Text("60").tag(60)
+                            }
+                            Picker(DeviceText.stageRate, selection: Binding(
+                                get: { min(model.preferences.gameHz, model.preferences.stageHz) },
+                                set: { model.preferences.stageHz = $0 }
+                            )) {
+                                Text("120").tag(120)
+                                Text("60").tag(60)
+                            }
+                            .disabled(model.preferences.gameHz == 60)
+                        } footer: {
+                            Text(DeviceText.rateNote)
+                        }
+                        Section {
+                            Toggle(ManagerText.overlay, isOn: $model.preferences.overlay)
+                            LabeledContent(ManagerText.overlayItems) {
+                                ForEach(OverlayItem.allCases, id: \.self) { item in
+                                    Toggle(ManagerText.title(item), isOn: Binding(
+                                        get: { model.preferences.overlayItems.contains(item) },
+                                        set: { _ in model.preferences.overlayItems.formSymmetricDifference([item]) }
+                                    ))
+                                    .toggleStyle(.checkbox)
+                                }
+                            }
+                            .disabled(!model.preferences.overlay)
+                        } footer: {
+                            Text(ManagerText.overlayNote)
+                        }
                     }
                     .formStyle(.grouped)
                     .fileImporter(isPresented: $choosing, allowedContentTypes: [.folder]) { result in
@@ -44,7 +76,7 @@ struct GeneralSettings: View {
             }
         }
         .onChange(of: model.preferences) { model.save() }
-        .frame(width: 520, height: page == .keys ? 480 : 280)
+        .frame(width: 520, height: page == .general ? 520 : page == .keys ? 480 : 280)
     }
 }
 

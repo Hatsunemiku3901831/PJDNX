@@ -118,11 +118,80 @@ struct ArtTests {
         #expect([b.x,b.y,b.width,b.height] == [2,2,8,8])
     }
 
+    @Test func thumbnailHashes() throws {
+        let hashes = [
+            "37beaabf761bac065e589ac7c71a00fc933fa605120d7580743bc7e87a0c7d89",
+            "2b7546ead414f28410d604383faa9f76f9dbcb962de4644b2faf10ac1675958b",
+        ]
+        let rect = rectangle(0, 2, 2, 128, 64, 132, 68)
+        for (i, hash) in hashes.enumerated() {
+            var rgba = [UInt8]()
+            for y in 0..<68 {
+                for x in 0..<132 {
+                    let edge = x < 2 || x >= 130 || y < 2 || y >= 66
+                    let blue = i == 0 ? (x+y)*255/198 : 128
+                    let alpha = i == 0 ? 255 : (edge ? 0 : x*8%256)
+                    rgba += [UInt8(x*255/131), UInt8(y*255/67), UInt8(blue), UInt8(alpha)]
+                }
+            }
+            let (page, rects) = try sheet([(texture(132, 68, 2, Data(rgba)), rect)], 0)
+            let blocks = try cropTile(page, rects[0]).block.dropFirst(40)
+            #expect(blocks.count == 8976)
+            #expect(sha256(blocks) == hash)
+        }
+    }
+
+    @Test func mixedThumbnails() throws {
+        let old = texture(4, 4, 9, Data(count: 16))
+        let base = try Atlas(spriteData([("MERGE_D5COMP_0", old)], [("001", rectangle(0, 0, 0, 4, 4, 4, 4))]))
+        let rect = rectangle(0, 2, 2, 128, 64, 132, 68)
+        let colors: [[UInt8]] = [[255, 0, 0, 255], [0, 255, 0, 255]]
+        let rgba = colors.map { texture(132, 68, 2, pixels($0, 132*68)) }
+        let visible = colors.map { pixels($0, 128*64) }
+        var sources = [Data: Data](), additions = [(Int, Int, Data)]()
+        for i in 0..<230 {
+            let key = Data([UInt8(i)])
+            let tex = i % 2 == 0 ? rgba[i/2 % 2] : texture(132, 68, 9, Data(repeating: UInt8(i), count: 8976))
+            sources[key] = spriteData([("TEX", tex)], [("123", rect)])
+            additions.append((123, 900+i, key))
+        }
+        let raw = try base.adding(additions, sources: sources, shape: [1, 1])
+        #expect(try base.adding(additions, sources: sources, shape: [1, 1]) == raw)
+        let atlas = try Atlas(raw)
+        #expect(try atlas.blocks.dropFirst().map { try $0.words(20, 3) } == [[2048, 1024, 9], [512, 256, 9]])
+        #expect(atlas.sprites == ["001"] + (900..<1130).map { String($0) })
+        let art = try Artwork(farcPack("spr_sel_pvtmb.bin", raw))
+        for i in 0..<230 {
+            let (tile, _) = try atlas.tile(900+i)
+            #expect(try tile.rect.word(0) == (i < 225 ? 1 : 2))
+            if i % 2 == 0 {
+                #expect(try art.decode(String(900+i)).2 == visible[i/2 % 2])
+            } else {
+                let copied = try cropTile(tile.block, tile.rect)
+                #expect(copied.block.dropFirst(40) == Data(repeating: UInt8(i), count: 8976))
+            }
+        }
+    }
+
     @Test func archiveRoundtrip() throws {
         let data = pixels(Array("synthetic asset".utf8),100)
         let (name, member) = try farcUnpack(farcPack("spr_sel_pv123.bin",data))
         #expect(name == "spr_sel_pv123.bin" && member == data)
         #expect(throws: ModKitError.self) { try farcUnpack(Data("FArC".utf8)) }
+    }
+
+    @Test func renameArchiveMember() throws {
+        let source = Data("test archive member".utf8)
+        let direct = try farcPack("longer.bin", source)
+        #expect(try farcRename(farcPack("a.bin", source), to: "longer.bin") == direct)
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: file) }
+        try writeArchive([("a.bin", [source])], to: file, compressed: true)
+        let original = try Data(contentsOf: file)
+        let renamed = try farcRename(original, to: "longer.bin")
+        let (name, raw) = try farcUnpack(renamed)
+        #expect(name == "longer.bin" && raw == source)
+        #expect(renamed.dropFirst(35) == original.dropFirst(30))
     }
 
     @Test func mergePreservesAllAndRejectsDuplicate() throws {
@@ -138,14 +207,16 @@ struct ArtTests {
         let source = spriteData([("TEX",texture(132,68,9,Data(count:132*68)))],
                                 [("123",rectangle(0,2,2,128,64,132,68))])
         let item: CoverInput = (123,900,try farcPack("spr_sel_pv123.bin",fake),try farcPack("spr_sel_pvtmb.bin",source))
-        let out = try Dictionary(uniqueKeysWithValues: appendArt(db,base,[item]))
+        var covers = [(String,Data)]()
+        let tables = try appendArt(db, base, [item], write: { _, path, make in covers.append((path, try make())) })
+        let out = Dictionary(uniqueKeysWithValues: tables + covers)
         let result = try SpriteDB(out["rom_switch/rom/2d/spr_db.bin"]!, wide: true)
         #expect(result.groups.starts(with: groups))
         #expect(try result.rows.starts(with: wideRows(rows)))
         #expect(result.rows[result.rows.count-3].name == "SPR_SEL_PV900_SONG_LOGO900")
         #expect(result.rows.last?.name == "SPR_SEL_PVTMB_900")
         #expect(try farcUnpack(out["rom_switch/rom/2d/spr_sel_pv900.farc"]!).1 == fake)
-        #expect(throws: ModKitError.self) { try appendArt(db,base,[item,item]) }
+        #expect(throws: ModKitError.self) { try appendArt(db, base, [item,item], write: { _,_,_ in }) }
     }
 
     @Test func bc3SheetBlockPosition() throws {

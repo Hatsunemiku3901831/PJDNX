@@ -1,3 +1,4 @@
+import CThumbnail
 import Foundation
 
 package struct Atlas {
@@ -48,36 +49,27 @@ package struct Atlas {
         return ((blocks[tex], bounds), data.subdata(in: (mode+8*i)..<(mode+8*(i+1))))
     }
 
-    func adding(_ additions: [(Int, Int, String)], sources: [String: Data], shape: [Int]) throws -> Data {
+    func adding(_ additions: [(Int, Int, Data)], sources: [Data: Data], shape: [Int]) throws -> Data {
         try require([nt,ns] == shape && textures == (0..<nt).map { "MERGE_D5COMP_\($0)" },
                     "spr_sel_pvtmb.bin 母版图集不符，应为 \(shape[0]) 页、\(shape[1]) 张小图")
-        var tiles = [Tile](), names = [String](), modes = Data()
-        var cache = [String: Atlas]()
-        for (source, target, hash) in additions {
-            if cache[hash] == nil { cache[hash] = try Atlas(sources[hash]!) }
-            let atlas = cache[hash]!
-            let label = String(format: "%03d", target)
-            let (tile, attributes) = try atlas.tile(source)
-            try require(!sprites.contains(label) && !names.contains(label), "target thumbnail exists")
-            tiles.append(try cropTile(tile.block, tile.rect))
-            modes.append(attributes)
-            names.append(label)
-        }
-        var formats = [Int](), groups = [Int: [Int]]()
-        for (i, tile) in tiles.enumerated() {
-            let format = try tile.block.word(28)
-            if groups[format] == nil { formats.append(format) }
-            groups[format, default: []].append(i)
-        }
-        var pages = blocks, rectangles = [Data](repeating: Data(), count: tiles.count)
-        for fmt in formats {
-            let indices = groups[fmt]!
-            for start in stride(from: 0, to: indices.count, by: tilesPerPage) {
-                let ids = indices[start...].prefix(tilesPerPage)
-                let (page, rects) = try sheet(ids.map { tiles[$0] }, pages.count)
-                pages.append(page)
-                for (index, r) in zip(ids, rects) { rectangles[index] = r }
+        var names = [String](), modes = Data()
+        var used = Set(sprites), cache = [Data: Atlas]()
+        var pages = blocks, rectangles = [Data]()
+        for start in stride(from: 0, to: additions.count, by: tilesPerPage) {
+            var tiles = [Tile]()
+            for (source, target, thumbnail) in additions[start...].prefix(tilesPerPage) {
+                if cache[thumbnail] == nil { cache[thumbnail] = try Atlas(sources[thumbnail]!) }
+                let atlas = cache[thumbnail]!
+                let label = String(format: "%03d", target)
+                let (tile, attributes) = try atlas.tile(source)
+                try require(used.insert(label).inserted, "target thumbnail exists")
+                tiles.append(try cropTile(tile.block, tile.rect))
+                modes.append(attributes)
+                names.append(label)
             }
+            let (page, rects) = try sheet(tiles, pages.count)
+            pages.append(page)
+            rectangles.append(contentsOf: rects)
         }
         return try rebuild(pages, rectangles, names, modes)
     }
@@ -151,20 +143,25 @@ package func sheet(_ tiles: [Tile], _ texture: Int) throws -> (Data, [Data]) {
     try require((1...tilesPerPage).contains(tiles.count), "shared atlas capacity")
     let sizes = [(512,128), (512,256), (512,512), (2048,1024)]
     let (width,height) = sizes.first { ($0.0/132)*($0.1/68) >= tiles.count }!
-    let format = try tiles[0].block.word(28), step = format == 9 ? 4 : 1
-    var pixels = Data(count: width*height*4/step), rectangles = [Data]()
+    var pixels = Data(count: width*height), rectangles = [Data]()
     for (i,tile) in tiles.enumerated() {
         let b = try SpriteBounds(tile.rect)
-        let tw = try tile.block.word(20), th = try tile.block.word(24)
+        let tw = try tile.block.word(20), th = try tile.block.word(24), format = try tile.block.word(28)
         try require(tw == 132 && th == 68 && b.x == 2 && b.y == 2 && b.width == 128 && b.height == 64 &&
-                    tile.block.count == 40+tw*th*4/step, "unexpected thumbnail size or padding")
+                    tile.block.count == 40 + tw*th*(format == 9 ? 1 : 4), "unexpected thumbnail size or padding")
+        var blocks = tile.block.dropFirst(40)
+        if format == 2 {
+            var encoded = [UInt8](repeating: 0, count: tw*th)
+            blocks.withUnsafeBytes { pjd_thumbnail_bc3($0.bindMemory(to: UInt8.self).baseAddress!, &encoded) }
+            blocks = Data(encoded)
+        }
         let left = i % (width/tw)*tw, top = i / (width/tw)*th
-        for j in 0..<(th/step) {
-            let dest = ((height-top-th)/step+j)*width*4 + left*4
-            let start = 40+j*tw*4
-            pixels.replaceSubrange(dest..<(dest+tw*4), with: tile.block[start..<(start+tw*4)])
+        for j in 0..<(th/4) {
+            let dest = ((height-top-th)/4+j)*width*4 + left*4
+            let start = blocks.startIndex + j*tw*4
+            pixels.replaceSubrange(dest..<(dest+tw*4), with: blocks[start..<(start+tw*4)])
         }
         rectangles.append(b.moved(left+2,top+2,width,height,texture:texture))
     }
-    return (textureBlock(width,height,format,0,pixels),rectangles)
+    return (textureBlock(width,height,9,0,pixels),rectangles)
 }

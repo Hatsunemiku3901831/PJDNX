@@ -53,6 +53,15 @@ public enum DeviceText {
 
     public static let empty = "还没有导入 MOD。\n点右上角“导入”，选歌曲包、衣装包或者资源包，zip、7z、rar 和文件夹都可以；也可以把它们放进“导入”文件夹。"
 
+    public static let rates = "帧率"
+    public static let gameRate = "音游帧率"
+    public static let stageRate = "3D PV 帧率"
+    public static let rateNote = "重启游戏后生效。3D PV 选 60 更省电、少发热，音符和判定不受影响。音游选 60，画面和判定都变成每秒 60 次。屏幕只有 60 Hz，或者开着低电量模式时，两项都留在 120。"
+
+    public static func rateRow(_ game: Int, _ stage: Int) -> DeviceLine {
+        DeviceLine(title: rates, subtitle: "音游 \(game)，3D PV \(stage)")
+    }
+
     public static func pendingRow(_ item: DevicePending) -> DeviceLine {
         DeviceLine(title: item.name, subtitle: String(format: "%.1f MB", Double(item.bytes) / 1048576))
     }
@@ -108,7 +117,8 @@ public struct DeviceManagement {
         let error = try list["bootError"]
         bootError = try error.truth ? "上次开游戏没带 MOD：\(error.text)\n点“应用更改”重新生成。" : nil
         canApply = try list["pending"].boolean || error.truth
-        let rows = try list["packs"].items, covered = try coveredFiles(rows), pv = try list["pv"]
+        let rows = try list["packs"].items, covered = try coveredFiles(rows)
+        let pv = try Dictionary(uniqueKeysWithValues: list["pv"].pairs)
         let all = try rows.map { row in
             try DevicePack(row, covered: covered[row["id"].text] ?? [:], pv: pv)
         }
@@ -206,7 +216,7 @@ public struct DevicePack {
     public let passedSongs: [String]
     public let groups: [DeviceGroup]
 
-    init(_ pack: JSON, covered: [String: String], pv: JSON) throws {
+    init(_ pack: JSON, covered: [String: String], pv: [String:JSON]) throws {
         id = try pack["id"].text
         title = try displayName(pack)
         enabled = try pack["enabled"].boolean
@@ -259,7 +269,7 @@ public struct DevicePack {
         return try DeviceLine(title: row["title"].text, subtitle: subtitle)
     }
 
-    private static func song(_ row: JSON, backgrounds: JSON) throws -> DeviceLine {
+    private static func song(_ row: JSON, backgrounds: [String:JSON]) throws -> DeviceLine {
         let title = try row["title"].text, pv = try row["original"].integer
         if try row["status"].text == "rejected" {
             return try DeviceLine(title: title, subtitle: "PV\(pv) · 未通过：\(row["reason"].text)")
@@ -269,7 +279,7 @@ public struct DevicePack {
             return try level == "extreme" && chart["edition"].integer == 1 ? "EX EXTREME" : level.uppercased()
         }
         let ordered = ["EASY", "NORMAL", "HARD", "EXTREME", "EX EXTREME"].filter(levels.contains)
-        let names = ["3d": "3D", "movie": "影片", "cover": "封面"], background = try backgrounds.get(row["id"].text)
+        let names = ["3d": "3D", "movie": "影片", "cover": "封面"], background = try backgrounds[row["id"].text]
         let shown = try background.map { try names[$0["shown"].text]! } ?? "", notes = try background?.joinedNotes ?? ""
         let fields = try ["PV\(pv) → PV\(row["slot"].integer)", shown] + ordered + [notes]
         return DeviceLine(title: title, subtitle: fields.filter { !$0.isEmpty }.joined(separator: " · "))

@@ -1,0 +1,18 @@
+{
+  "id": "stage-rate",
+  "name": "Stage Rate",
+  "kind": "function",
+  "version": "3",
+  "target": {
+    "title": "0100F3100DA46000",
+    "versions": ["1.0.8", "1.0.9"]
+  },
+  "provides": {},
+  "replaces": [],
+  "requires": ["high-frame-rate"],
+  "conflicts": [],
+  "params": {},
+  "sources": {"native/PJDStage.h": "dm/host/PJDStage.h"},
+  "gates": [16],
+  "env": {}
+}

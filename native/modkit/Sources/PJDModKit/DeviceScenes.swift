@@ -18,6 +18,8 @@ func isPublic(_ pack: DevicePackFiles) throws -> Bool {
     }
 }
 
+private let noSceneCodes = "带 3D 的歌太多，场景用的短码不够了。删掉一些带 3D 的包再导入"
+
 func convertScenes(_ pack: DevicePackFiles, songs: [SceneSong], facts: SceneFacts, taken: [JSON], out: URL,
                    step: DeviceStep) throws -> (part: JSON, rows: JSON, counts: [(SceneKind, Int)]) {
     let active = songs.filter(\.isScene)
@@ -31,7 +33,8 @@ func convertScenes(_ pack: DevicePackFiles, songs: [SceneSong], facts: SceneFact
         let files = out.appendingPathComponent("files")
         if exists(files) { try FileManager.default.removeItem(at: files) }
         var result = SceneManifest()
-        for song in active { result.refuse(song, "场景素材转不了：" + importReason(error)) }
+        let reason = importReason(error)
+        for song in active { result.refuse(song, reason == noSceneCodes ? reason : "场景素材转不了：" + reason) }
         return try result.save(out)
     }
 }
@@ -553,6 +556,7 @@ private extension SceneConversion {
             if list.isEmpty { return [:] }
             let occupied = try taken.map { try $0[kind].items.map { try $0.integer } }
             let start = firstFit(occupied, from: sceneFirst[kind]!, count: list.count)
+            if kind == "codes" { try require(start + list.count <= 36 * 36, noSceneCodes) }
             ids.ranges[kind] = .array([.int(start), .int(start + list.count)])
             var result = [T: Int]()
             for (i, key) in list.enumerated() { result[key] = start + i }

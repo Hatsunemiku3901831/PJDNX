@@ -25,50 +25,6 @@ package func fontTables(_ raw: Data) throws -> [Int:Glyphs] {
     return tables
 }
 
-package func fontCoverage(_ text: [Int:Glyphs], tables: [Int:Glyphs]) throws -> JSON {
-    let needed = Glyphs(text.values.joined())
-    guard let a = tables[15], let b = tables[17], let c = tables[18] else { throw ModKitError("missing FMH3 table") }
-    var fields: [(String,JSON)] = [("songs", .int(text.count)), ("unique", .int(needed.count))]
-    for (key, chars) in [("15",a), ("17",b), ("18",c), ("15+18",a.union(c)), ("all",Glyphs(tables.values.joined()))] {
-        let missing = needed.subtracting(chars)
-        let affected = text.keys.filter { !text[$0]!.isDisjoint(with: missing) }.sorted()
-        fields.append((key, ["count": .int(missing.count), "missing": .string(String(String.UnicodeScalarView(missing.sorted()))),
-                             "affected": .array(affected.map(JSON.int))]))
-    }
-    return .object(fields)
-}
-
-private func selectedText(_ mod: URL, catalog: [JSON]?, chartURL: ((String) -> URL)?) throws -> [String:[Int:Glyphs]] {
-    let rom = mod.appendingPathComponent("romfs")
-    var slots = [Int:Set<Int>]()
-    for song in try catalog ?? JSON.read(mod.appendingPathComponent("catalog/songs.json").path).items {
-        let key = try song["key"].text
-        var ids = Set<Int>()
-        for (name, chart) in try song["charts"].pairs {
-            let path = try song["resources"][name].text
-            let file = chartURL?(path) ?? rom.appendingPathComponent(path)
-            let data = try Data(contentsOf: file), declared = try chart["declared_format"].integer
-            let info = key.hasPrefix("mods-") ? try inspectImport(data, declared, source: name)
-                : try inspectDSC(data, declared, source: name)
-            ids.formUnion(info.lyrics)
-        }
-        slots[try song["slot"].integer] = ids
-    }
-    var fields: [String:[Int:Glyphs]] = ["song_name": [:], "lyric": [:]]
-    let db = try Data(contentsOf: rom.appendingPathComponent(databasePath)).withoutBOM
-    guard let text = String(data: db, encoding: .utf8) else { throw ModKitError("invalid UTF-8 \(databasePath)") }
-    let separators = CharacterSet.newlines.union(CharacterSet(charactersIn: "\u{1c}\u{1d}\u{1e}"))
-    for line in text.components(separatedBy: separators) where line.hasPrefix("pv_") {
-        guard let match = line.wholeMatch(of: selectedTextPattern),
-              let slot = Int(match.1), let ids = slots[slot] else { continue }
-        if let lyric = match.3, !ids.contains(Int(lyric)!) { continue }
-        let key = match.3 == nil ? "song_name" : "lyric"
-        fields[key]![slot, default: []].formUnion(match.4.unicodeScalars)
-    }
-    try require(Set(slots.keys) == Set(fields["song_name"]!.keys), "missing selected titles")
-    return fields
-}
-
 package struct ChineseFont {
     let raw: Data, tables: [Int:Glyphs]
 
@@ -83,16 +39,12 @@ package struct ChineseFont {
         try self.init(farcInflate(archive.dropFirst(60), archive.word(archive.count - 4)))
     }
 
-    package func plan(_ mod: URL, catalog: [JSON]? = nil, chartURL: ((String) -> URL)? = nil,
-                      lenient: Bool = false, later: Set<Int> = []) throws -> FontPlan {
-        var needed = Glyphs(), first = Glyphs()
-        for (key, rows) in try selectedText(mod, catalog: catalog, chartURL: chartURL) {
-            let coverage = try fontCoverage(rows, tables: tables)
-            needed.formUnion(try coverage["15"]["missing"].text.unicodeScalars)
-            for (slot, chars) in rows where key != "lyric" || !later.contains(slot) { first.formUnion(chars) }
+    func plan() throws -> FontPlan {
+        guard let jp = tables[15], tables[17] != nil, let cn = tables[18] else {
+            throw ModKitError("missing FMH3 table")
         }
-        if needed.isEmpty { return FontPlan(raw: nil, cells: [], extra: []) }
-        let headers = try Dictionary(uniqueKeysWithValues: raw.words(32, 20).map { (try raw.word($0), $0) })
+        let offsets = try raw.words(raw.word(12), raw.word(8))
+        let headers = try Dictionary(uniqueKeysWithValues: offsets.map { (try raw.word($0), $0) })
         let head = headers[18]!
         let count = try raw.word(head + 20), records = try raw.word(head + 24)
         var source = [Unicode.Scalar:Int]()
@@ -101,42 +53,27 @@ package struct ChineseFont {
             source[Unicode.Scalar(try raw.word(pos) & 0xffff)!] = pos
         }
         var slots = [Int](repeating: 0, count: 4), rows = Data(), cells = [[Int]]()
-        var missing = Glyphs()
-        let available = needed.intersection(source.keys)
-        let ordered = available.intersection(first).sorted() + available.subtracting(first).sorted()
-        for char in ordered {
+        let need = cn.subtracting(jp)
+        for char in need.sorted() {
             let pos = source[char]!, sx = Int(raw[pos+4]), sy = Int(raw[pos+5])
-            // Equal cell parity keeps the copied BC3 blocks aligned.
-            let group = sx % 2 + 2 * (sy % 2)
-            let dx = 2 - sx % 2 + slots[group] % 27 * 4, dy = 70 - sy % 2 + slots[group] / 27 * 4
-            if dy >= 107 {
-                try require(lenient, String(format: "font space exhausted at U+%04X", char.value))
-                missing.insert(char)
-                continue
-            }
+            // Match parity so source and destination use the same BC3 block boundaries.
+            let group = sx % 2 + 2 * (sy % 2), columns = 54 - sx % 2
+            let dx = sx % 2 + 2 * (slots[group] % columns)
+            let dy = 68 + sy % 2 + 2 * (slots[group] / columns)
             slots[group] += 1
             rows.append(raw[pos..<(pos+4)])
             rows.append(contentsOf: [UInt8(dx), UInt8(dy), raw[pos+6], raw[pos+7]])
             cells.append(origin(sx, sy) + origin(dx, dy))
         }
-        var fallback = needed.subtracting(source.keys)
-        if lenient {
-            missing.formUnion(fallback.subtracting(fallbackGlyphs))
-            fallback.formIntersection(fallbackGlyphs)
-            needed.subtract(missing)
-        } else {
-            try require(fallback.isSubset(of: fallbackGlyphs), "unreviewed missing glyphs {"
-                        + fallback.sorted().map { repr(String($0)) }.joined(separator: ", ") + "}")
-        }
+        let fallback = fallbackGlyphs.subtracting(jp).subtracting(cn)
         let extra = fallback.subtracting(["\u{200b}"]).sorted()
         for (i, char) in extra.enumerated() {
             rows.append(Data.words([Int(char.value)]))
             rows.append(contentsOf: [UInt8(i*2), 67, 0, 36])
         }
-        if fallback.contains("\u{200b}") {
-            rows.append(Data.words([0x1200b]))
-            rows.append(contentsOf: [UInt8(extra.count*2), 67, 0, 0])
-        }
+        rows.append(Data.words([0x1200b]))
+        rows.append(contentsOf: [UInt8(extra.count*2), 67, 0, 0])
+        let needed = need.union(fallback)
         var output = raw
         for index in [15,17] {
             let header = headers[index]!, n = try raw.word(header+20), offset = try raw.word(header+24)
@@ -150,21 +87,52 @@ package struct ChineseFont {
             let expected = index == 15 || index == 17 ? chars.union(needed) : chars
             try require(expected == after[index], "font map \(index) changed")
         }
-        return FontPlan(raw: output, cells: cells, extra: extra.map(String.init), missing: missing.sorted())
+        return try FontPlan(files: [fontPath: farcPack("fontmap.bin", output)], cells: cells,
+                            extra: extra.map(String.init), tables: after)
     }
 }
 
 private func origin(_ x: Int, _ y: Int) -> [Int] {
-    [x * 38 / 4 * 4, (4096 - (y + 1) * 38) & ~3]
+    let top = 4096 - 38 * (y + 1)
+    return [38 * x - 2 * (x % 2), top + top % 4]
 }
 
-package struct FontPlan {
-    package let raw: Data?, cells: [[Int]], extra: [String]
-    package var missing = [Unicode.Scalar]()
+struct FontPlan {
+    let files: [String:Data], cells: [[Int]], extra: [String], tables: [Int:Glyphs]
+    static let empty = FontPlan(files: [:], cells: [], extra: [], tables: [:])
 
-    package func files() throws -> [String:Data] {
-        guard let raw else { return [:] }
-        return try [fontPath: farcPack("fontmap.bin", raw)]
+    func missing(_ layer: URL, songs: [JSON], imported: Set<String>) throws -> [Unicode.Scalar] {
+        let rom = layer.appendingPathComponent("romfs")
+        var slots = [Int:Set<Int>]()
+        for song in songs {
+            let key = try song["key"].text
+            guard imported.contains(String(key.prefix { $0 != "/" })) else { continue }
+            var ids = Set<Int>()
+            for (name, chart) in try song["charts"].pairs {
+                let file = try rom.appendingPathComponent(song["resources"][name].text)
+                let data = try Data(contentsOf: file), declared = try chart["declared_format"].integer
+                let info = key.hasPrefix("mods-") ? try inspectImport(data, declared, source: name)
+                    : try inspectDSC(data, declared, source: name)
+                ids.formUnion(info.lyrics)
+            }
+            slots[try song["slot"].integer] = ids
+        }
+        let db = try Data(contentsOf: rom.appendingPathComponent(databasePath)).withoutBOM
+        guard let text = String(data: db, encoding: .utf8) else { throw ModKitError("invalid UTF-8 \(databasePath)") }
+        let separators = CharacterSet.newlines.union(CharacterSet(charactersIn: "\u{1c}\u{1d}\u{1e}"))
+        var chars = Glyphs(), titles = Set<Int>()
+        for line in text.components(separatedBy: separators) where line.hasPrefix("pv_") {
+            guard let match = line.wholeMatch(of: selectedTextPattern),
+                  let slot = Int(match.1), let ids = slots[slot] else { continue }
+            if let lyric = match.3 {
+                if !ids.contains(Int(lyric)!) { continue }
+            } else {
+                titles.insert(slot)
+            }
+            chars.formUnion(match.4.unicodeScalars)
+        }
+        try require(titles == Set(slots.keys), "missing selected titles")
+        return chars.subtracting(tables[15]!).sorted()
     }
 }
 

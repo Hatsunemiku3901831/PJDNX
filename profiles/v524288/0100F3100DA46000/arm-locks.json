@@ -1,9 +1,9 @@
 {
   "clang": "Apple clang version 21.0.0 (clang-2100.5.3.3)",
   "combinations": {
-    "288e80656a2224b652de85f68b949c256cfdd7c398bd53ff4354dfc804480def": {
-      "main": "03d3c5de9a86a14cf562511505db15fafbb33ac67f416e020ea1915c9fdb5a64",
-      "object": "4b69fb03e2349f53e528e512a0f14cc63d5691783cb170450887fce3eb4a49e8"
+    "e477eb1606cd2ae2794f54c325f0d489a254e6dcfcb3a4a16a18a34b427519cc": {
+      "main": "f6f5c87681280c412701b76ac01b0b833ec697a6f7ce2a758132cd2b2dfcdc65",
+      "object": "3685ef3dfc3826bbcf99c9dc584740164586fd081a37e081117f4b53d6e21d5e"
     }
   },
   "roles": {

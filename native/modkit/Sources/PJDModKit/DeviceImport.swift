@@ -112,8 +112,7 @@ extension DeviceLibrary {
         for (index, song) in songs.enumerated() {
             progress("转制", index, songs.count, written)
             try require(!cancelled(), "已取消")
-            let row: JSON = ["id": .string(song.id), "original": .int(song.original), "slot": slots[song.id]!,
-                             "title": .string(song.fields["song_name"] ?? "")]
+            let row = song.row(slots[song.id]!)
             do {
                 if let owner = owners[song.id] {
                     throw ModKitError("《\(owner)》里已经有这一首。想换成这一份，先删掉那个包")
@@ -130,20 +129,25 @@ extension DeviceLibrary {
                 written += try conversionBytes(song.id, work: work)
                 let revision = try entry["revision"].text
                 if let other = revisions[revision] { throw ModKitError("\(song.id) 与 \(other) 的谱面完全重复") }
-                progress("试合并", index, songs.count, written)
-                let track = try dress([entry], owner: pack.id, wardrobe: wardrobe)
-                try trial(track, work: work, sources: [song.id:work], written: &written)
-                revisions[revision] = "\(song.id)/pv-\(song.original)"
+                // A batch with duplicates fails the merge. Only a successful individual trial may claim a revision.
                 sources[song.id] = work
                 pack.rows.append(entry)
             } catch {
-                var reason = [importReason(error)]
-                if case .dml(let item) = song.source { reason += item.notes }
-                pack.rows.append(try row.merging(["status": .string("rejected"),
-                                                 "reason": .string(reason.joined(separator: "；"))]))
+                pack.rows.append(try song.rejected(slots[song.id]!, error))
             }
         }
         try require(!cancelled(), "已取消")
+        if !sources.isEmpty {
+            progress("试合并", songs.count, songs.count, written)
+            do {
+                try trialPack()
+            } catch let error as ModKitError where error.message == "已取消" {
+                throw error
+            } catch {
+                try isolateFailures()
+                if !sources.isEmpty { try trialPack() }
+            }
+        }
         if let files = pack.files, !pack.prepared.isEmpty {
             let scenes = try pack.sceneSongs(files)
             if scenes.contains(where: \.isScene) {
@@ -163,20 +167,6 @@ extension DeviceLibrary {
             if pack.files?.costumes == true { throw ModKitError("没有合格的衣装") }
             throw ModKitError(songs.isEmpty ? "没有可以使用的文件" : "没有合格的歌曲")
         }
-        if !sources.isEmpty {
-            progress("试合并", songs.count, songs.count, written)
-            let tracks = try dressedSongs(others, wardrobe: wardrobe)
-                + dress(pack.rows, owner: pack.id, wardrobe: wardrobe)
-            let done = written
-            try trial(tracks, work: work, sources: sources, written: &written,
-                      progress: { progress($0, $1, $2, done) }, cancelled: cancelled) { missing in
-                if !missing.isEmpty {
-                    let chars = String(String.UnicodeScalarView(missing.prefix(30)))
-                    let more = missing.count > 30 ? "…等 \(missing.count) 个" : ""
-                    pack.notes.append(.string("这些字字库里没有或者放不下，会显示成方框：\(chars)\(more)"))
-                }
-            }
-        }
         try require(!cancelled(), "已取消")
         let accepted = try pack.rows.filter { try $0["status"].text == "ok" }
         let retained = try previous.filter { try sources[$0["id"].text] == nil }
@@ -195,6 +185,38 @@ extension DeviceLibrary {
             + pack.scenes.reduce(0) { $0 + $1.1 }
         progress("入库", count, count, written)
         return old == nil ? "imported" : "updated"
+
+        func trialPack() throws {
+            let tracks = try dress(pack.rows, owner: pack.id, wardrobe: wardrobe)
+            let done = written
+            var missing = [Unicode.Scalar]()
+            try trial(tracks, work: work, sources: sources, written: &written,
+                      progress: { progress($0, $1, $2, done) }, cancelled: cancelled) { missing = $0 }
+            if !missing.isEmpty {
+                let chars = String(String.UnicodeScalarView(missing.prefix(30)))
+                let more = missing.count > 30 ? "…等 \(missing.count) 个" : ""
+                pack.notes.append(.string("这些字字库里没有，会显示成方框：\(chars)\(more)"))
+            }
+        }
+
+        func isolateFailures() throws {
+            for (index, song) in songs.enumerated() where sources[song.id] != nil {
+                progress("试合并", index, songs.count, written)
+                try require(!cancelled(), "已取消")
+                do {
+                    let revision = try pack.rows[index]["revision"].text
+                    if let other = revisions[revision] { throw ModKitError("\(song.id) 与 \(other) 的谱面完全重复") }
+                    let track = try dress([pack.rows[index]], owner: pack.id, wardrobe: wardrobe)
+                    try trial(track, work: work, sources: [song.id: work], written: &written, cancelled: cancelled)
+                    revisions[revision] = "\(song.id)/pv-\(song.original)"
+                } catch let error as ModKitError where error.message == "已取消" {
+                    throw error
+                } catch {
+                    sources[song.id] = nil
+                    pack.rows[index] = try song.rejected(slots[song.id]!, error)
+                }
+            }
+        }
 
         func saveScenes(_ files: DevicePackFiles, songs: [SceneSong], facts: DeviceFacts) throws {
             let sceneFacts = try SceneFacts(base.files, facts)
@@ -322,7 +344,7 @@ extension DeviceLibrary {
 
     private func trial(_ songs: [JSON], work: URL, sources: [String:URL], written: inout Int,
                        progress: (String, Int, Int) -> Void = { _,_,_ in }, cancelled: () -> Bool = { false },
-                       missing: ([Unicode.Scalar]) -> Void = { _ in }) throws {
+                       missing: (([Unicode.Scalar]) -> Void)? = nil) throws {
         let output = work.appendingPathComponent("trial")
         defer { try? FileManager.default.removeItem(at: output) }
         try autoreleasepool {
@@ -545,6 +567,16 @@ private struct DeviceTrack {
         case ready(String)
     }
     let id: String, original: Int, fields: SongFields, source: Source
+
+    func row(_ slot: JSON) -> JSON {
+        ["id": .string(id), "original": .int(original), "slot": slot, "title": .string(fields["song_name"] ?? "")]
+    }
+
+    func rejected(_ slot: JSON, _ error: Error) throws -> JSON {
+        var reason = [importReason(error)]
+        if case .dml(let item) = source { reason += item.notes }
+        return try row(slot).merging(["status": .string("rejected"), "reason": .string(reason.joined(separator: "；"))])
+    }
 
     func convert(_ row: JSON, folder: URL, files: DevicePackFiles?, work: URL, media: URL) throws
         -> (JSON, (song: DeviceSong, movie: Bool)?) {

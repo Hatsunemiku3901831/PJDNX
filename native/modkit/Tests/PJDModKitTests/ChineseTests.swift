@@ -92,125 +92,84 @@ struct ChineseArtTests {
 }
 
 struct ChineseFontTests {
-    @Test func coreLyricsYieldLastCellToTitle() throws {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        defer { try? FileManager.default.removeItem(at: root) }
-        let first = (0..<269).map { Unicode.Scalar(0x3400 + $0)! }
-        let chars = first + "乙甲".unicodeScalars
-        var raw = Data(count: 768 + 8 * chars.count)
-        raw.put(0, [0x33484d46, 0, 20, 32])
-        for i in 0..<20 {
-            let header = 128 + 32 * i
-            raw.put(32 + 4 * i, [header])
-            raw.put(header, [i, 0, 0, 0, 0, i == 18 ? chars.count : 0, 768])
-        }
-        for (i, char) in chars.enumerated() { raw.put(768 + 8 * i, [Int(char.value), 0]) }
-        let row: JSON = ["slot": .int(900), "key": .string("fixture/pv-1"),
-                         "charts": ["script": ["declared_format": .int(0x14050921)]],
-                         "resources": ["script": .string("chart.dsc")]]
+    @Test func missingOnlyForImportedPack() throws {
+        let f = try DeviceFixture(), rom = f.root.appendingPathComponent("romfs")
         let chart = Data.words([0x14050921, 1, 0, 25, 24, 1, 0xffffffff, 1, 100000, 32, 0])
-        try chart.writeFile(root.appendingPathComponent("romfs/chart.dsc"))
-        let text = "pv_900.song_name=甲" + String(String.UnicodeScalarView(first)) + "\npv_900.lyric.001=乙"
-        try Data(text.utf8).writeFile(root.appendingPathComponent("romfs/" + databasePath))
-        let plan = try ChineseFont(raw).plan(root, catalog: [row], lenient: true, later: [900])
-        let output = try #require(plan.raw)
-        #expect(try fontTables(output)[15]?.subtracting(first) == ["甲"])
-        #expect(plan.missing == ["乙"])
-    }
-
-    @Test func lenientFontKeepsFillingOtherGroups() throws {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        defer { try? FileManager.default.removeItem(at: root) }
-        let first = (0..<269).map { Unicode.Scalar(0x3400 + $0)! }
-        let chars = first + "甲乙丙雪".unicodeScalars
-        var raw = Data(count: 768 + 8 * chars.count)
-        raw.put(0, [0x33484d46, 0, 20, 32])
-        for i in 0..<20 {
-            let header = 128 + 32 * i
-            raw.put(32 + 4 * i, [header])
-            raw.put(header, [i, 0, 0, 0, 0, i == 18 ? chars.count : 0, 768])
-        }
-        for (i, char) in chars.enumerated() {
-            raw.put(768 + 8 * i, [Int(char.value), char == "雪" ? 1 : 0])
-        }
-        let font = try ChineseFont(raw)
-        let catalog: [JSON] = [["slot": .int(900), "key": .string("fixture/pv-1"), "charts": [:]]]
-        let db = root.appendingPathComponent("romfs/" + databasePath)
-        let text = "pv_900.song_name=甲乙丙雪" + String(String.UnicodeScalarView(first))
-        try Data(text.utf8).writeFile(db)
-        let plan = try font.plan(root, catalog: catalog, lenient: true)
-        let output = try #require(plan.raw)
-        #expect(try fontTables(output)[15]?.subtracting(first) == ["丙", "雪"])
-        #expect(plan.missing == ["乙", "甲"])
-        try expectRejection("font space exhausted at U+4E59") { _ = try font.plan(root, catalog: catalog) }
-        try Data((text + "未").utf8).write(to: db)
-        #expect(try font.plan(root, catalog: catalog, lenient: true).missing == ["乙", "未", "甲"])
-    }
-
-    @Test func perTableCoveragePreservesDistinctCodepoints() throws {
-        var data = Data(count:256)
-        data.put(0, [0x33484d46,0,3,16,32,64,96])
-        for (i, (index, char)) in [(15,"曖"),(17,"曖"),(18,"暧")].enumerated() {
-            data.put(32+i*32, [index,0,0,0,0,1,128+i*8])
-            data.put(128+i*8, [Int(char.unicodeScalars.first!.value)])
-        }
-        let result = try fontCoverage([900:["曖","暧"], 901:["曖","样"]], tables: fontTables(data))
-        #expect(try result["18"]["affected"].items.map { try $0.integer } == [900,901])
-        #expect(try result["15"]["missing"].text == "暧样")
-        #expect(try result["15+18"].matches(["count": .int(1), "missing": .string("样"), "affected": .array([.int(901)])]))
-        #expect(try result["all"].matches(result["15+18"]))
+        try chart.writeFile(rom.appendingPathComponent("chart.dsc"))
+        let text = """
+        pv_900.song_name=旧
+        pv_901.song_name=A甲丙
+        pv_901.lyric.001=乙啰丁
+        pv_901.lyric.002=未
+        """
+        try Data(text.utf8).writeFile(rom.appendingPathComponent(databasePath))
+        let songs: [JSON] = [
+            ["key": .string("old/pv-1"), "slot": .int(900), "charts": [:]],
+            ["key": .string("new/pv-1"), "slot": .int(901),
+             "charts": ["script": ["declared_format": .int(0x14050921)]],
+             "resources": ["script": .string("chart.dsc")]],
+        ]
+        let font = f.library.catalog.font
+        #expect(try font.missing(f.root, songs: songs, imported: ["old"]) == ["旧"])
+        #expect(try font.missing(f.root, songs: songs, imported: ["new"]) == ["丁", "丙"])
     }
 
     @Test func unknownMagic() throws {
         try expectRejection("unknown font map") { _ = try fontTables(Data("test".utf8)) }
     }
 
-    @Test func appendOnlyAndBlockAlignment() throws {
+    @Test func denseFontLayout() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
-        var raw = Data(count:1024)
-        raw.put(0, [0x33484d46,0,20,32])
+        var raw = Data(count: 1024)
+        raw.put(0, [0x33484d46, 0, 20, 32])
         for i in 0..<20 {
-            let header = 128+32*i, offset = 768+i*8
-            raw.put(32+i*4,[header])
-            raw.put(header, [i,0,0,0,0,1,offset])
-            raw.put(offset, [0x10041,18 << 24])
+            let header = 128 + 32*i, offset = 768 + i*8
+            raw.put(32 + i*4, [header])
+            raw.put(header, [i, 0, 0, 0, 0, 1, offset])
+            raw.put(offset, [0x10041, 18 << 24])
         }
-        raw.put(128 + 32*18 + 20, [4,960])
-        for (i, char) in "甲乙丙丁".unicodeScalars.enumerated() {
-            raw.put(960 + i*8, [Int(char.value), i%2 | (i/2 << 8) | (1 << 16) | (34 << 24)])
+        raw.put(128 + 32*18 + 20, [9, 944])
+        raw.put(944, [0x10041, 18 << 24])
+        for i in 0..<8 {
+            raw.put(952 + (7-i)*8, [0x4e00 + i, i%4 | ((i/4) << 8) | (1 << 16) | (34 << 24)])
         }
-        let font = try ChineseFont(raw)
-        let row: JSON = ["slot": .int(900), "key": .string("fixture/pv-1"),
-                         "charts": ["script": ["declared_format": .int(0x14050921)]],
-                         "resources": ["script": .string("chart.dsc")]]
-        try JSON.array([row]).save(root.appendingPathComponent("catalog/songs.json").path)
-        try Data.words([0x14050921,1,0,25,24,1,0xffffffff,1,100000,32,0]).writeFile(root.appendingPathComponent("romfs/chart.dsc"))
-        let db = root.appendingPathComponent("romfs/" + databasePath)
-        let text = "pv_900.song_name=A\npv_900.lyric.001=甲乙丙丁啰\u{200b}"
-        try Data(text.utf8).writeFile(db)
-        let plan = try font.plan(root), result = try #require(plan.raw)
-        #expect(plan.extra == ["啰"])
-        #expect(plan.cells.count == 4)
-        #expect(try fontTables(result)[18] == fontTables(raw)[18])
-        for index in [15,17] {
-            #expect(try fontTables(result)[index] == Glyphs("A甲乙丙丁啰\u{200b}".unicodeScalars))
-            let offset = try result.word(128 + 32*index + 24)
-            #expect(result[offset..<(offset+8)] == raw[(768+8*index)..<(776+8*index)])
-        }
-        var occupied = Set<Int>()
+        let plan = try ChineseFont(raw).plan()
+        #expect(plan.extra == ["↗", "█", "啰", "嚕", "嫲", "樑", "阇"])
+        #expect(plan.cells == [
+            [0, 4060, 0, 1476], [36, 4060, 36, 1476], [76, 4060, 76, 1476], [112, 4060, 112, 1476],
+            [0, 4020, 0, 1436], [36, 4020, 36, 1436], [76, 4020, 76, 1436], [112, 4020, 112, 1436],
+        ])
+        var blocks = Set<Int>()
         for cell in plan.cells {
+            let x = cell[2], y = cell[3], w = x % 76 == 0 ? 36 : 40, h = y % 76 == 32 ? 36 : 40
             #expect(cell.allSatisfy { $0 % 4 == 0 })
-            #expect(cell[3] + 40 <= 1512)
-            for x in 0..<40 {
-                for y in 0..<40 { occupied.insert(cell[2] + x + 4096 * (cell[3] + y)) }
+            #expect(x + w <= 4096 && y >= 0 && y + h <= 1512)
+            for u in stride(from: x, to: x+w, by: 4) {
+                for v in stride(from: y, to: y+h, by: 4) { #expect(blocks.insert(u + 4096*v).inserted) }
             }
         }
-        #expect(occupied.count == 4 * 40 * 40)
-        #expect(try applyFont(plan.files(), to: root) == [fontPath])
-        let packed = try farcUnpack(Data(contentsOf: root.appendingPathComponent(fontPath)))
-        #expect(packed.0 == "fontmap.bin" && packed.1 == result)
-        try Data((text + "未").utf8).write(to: db)
-        try expectRejection("unreviewed") { _ = try font.plan(root).files() }
+        try FileManager.default.createDirectory(at: root.appendingPathComponent("romfs/" + switchRoot),
+                                                withIntermediateDirectories: true)
+        #expect(try applyFont(plan.files, to: root) == [fontPath])
+        let (name, result) = try farcUnpack(Data(contentsOf: root.appendingPathComponent(fontPath)))
+        #expect(name == "fontmap.bin")
+        var expected = raw
+        for index in [15, 17] {
+            let header = 128 + index*32, offset = try result.word(header + 24)
+            expected.put(header + 20, [17, offset])
+            let first = 768 + index*8
+            #expect(result[offset..<(offset+8)] == raw[first..<(first+8)])
+            let rows = Data(result[(offset+8)..<(offset+136)])
+            for i in 0..<8 {
+                #expect(try rows.word(i*8) == 0x4e00 + i)
+                #expect(Array(rows[(i*8+4)..<(i*8+8)]) == [UInt8(i%4), UInt8(68 + i/4), 1, 34])
+            }
+            #expect(try rows.word(120) == 0x1200b)
+            #expect(Array(rows[124..<128]) == [14, 67, 0, 0])
+        }
+        let a = try result.word(128 + 15*32 + 24), b = try result.word(128 + 17*32 + 24)
+        #expect(result[(a+8)..<(a+136)] == result[(b+8)..<(b+136)])
+        #expect(result.prefix(raw.count) == expected)
     }
 }

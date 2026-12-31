@@ -1,6 +1,8 @@
 import Foundation
 import PJDModKit
 
+let pjdGameHz = "PJDGameHz"
+let pjdStageHz = "PJDStageHz"
 let pjdHome = DeviceHome(URL(fileURLWithPath: NSHomeDirectory()))
 // Decided once, before UIApplicationMain. What changes in the data directory later counts at the next start.
 private(set) var pjdBoot: DeviceBoot!
@@ -12,6 +14,13 @@ public func pjdDeviceBoot() -> Bool {
     for (key, value) in pjdBoot.environment {
         setenv(key, value, 1)
     }
+    let rate = { UserDefaults.standard.object(forKey: $0) as? Int ?? 120 }
+    let game = rate(pjdGameHz), stage = min(game, rate(pjdStageHz))
+    if game == 60 {
+        setenv("DM_PRESENT_LINK", "1", 1)
+        setenv("DM_PRESENT_HZ", "60", 1)
+    }
+    if stage == 60 { setenv("PJD_STAGE_HZ", "60", 1) }
     let layers = pjdBoot.mounted.joined(separator: " ")
     let seconds = String(format: "%.2f", ProcessInfo.processInfo.systemUptime - start)
     fputs("PJDIOS: device layers \(layers), boot \(pjdBoot.state.rawValue) in \(seconds) s\n", stderr)

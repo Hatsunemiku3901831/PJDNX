@@ -18,7 +18,7 @@ struct EdenCoreTests {
             additions.media["rom_switch/\(level)"] = (file, "")
             additions.fields[800, default: [:]]["difficulty.\(level).0.script_file_name"] = level
         }
-        let (charts, _) = try core.addLyrics(to: &additions)
+        let charts = try core.addLyrics(to: &additions)
         #expect(charts["rom_switch/extreme"] == Data.words([
             0x14050921, 1, 250, 24, 1, 0xffffffff, 1, 600, 25, 1, 900, 24, 0, 0xffffffff,
             1, 1100, 24, 1, 0xffffffff, 1, 3000, 32, 0,

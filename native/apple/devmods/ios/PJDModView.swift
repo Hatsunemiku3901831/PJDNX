@@ -8,6 +8,8 @@ struct PJDModView: View {
     @Environment(\.verticalSizeClass) private var height
     @State private var deleting: DevicePack?
     @State private var sorting = false
+    @AppStorage(pjdGameHz) private var gameHz = 120
+    @AppStorage(pjdStageHz) private var stageHz = 120
     @AppStorage("PJDSkipMovies") private var skipMovies = false
 
     var body: some View {
@@ -20,6 +22,11 @@ struct PJDModView: View {
                         Text(GameText.title).font(.headline)
                         Text(game.content).font(.subheadline).foregroundStyle(.secondary)
                     }
+                }
+                NavigationLink {
+                    PJDRatesView(manager: game)
+                } label: {
+                    ModLine(line: DeviceText.rateRow(gameHz, min(gameHz, stageHz)))
                 }
             }
             if manager.receiving { ProgressView(DeviceText.receiving) }

@@ -106,8 +106,8 @@ struct EdenCore {
         return result
     }
 
-    func addLyrics(to additions: inout Additions) throws -> (charts: [String: Data], slots: Set<Int>) {
-        var charts = [String: Data](), slots = Set<Int>()
+    func addLyrics(to additions: inout Additions) throws -> [String: Data] {
+        var charts = [String: Data]()
         for (index, song) in additions.identities.enumerated() {
             let key = song.key.split(separator: "/"), slot = song.slot
             guard songs.contains(String(key[0])), let lines = lyrics[Int(key[1].dropFirst(3))!] else { continue }
@@ -127,9 +127,8 @@ struct EdenCore {
                 additions.media[path] = nil
             }
             additions.fields[slot] = fields
-            slots.insert(slot)
         }
-        return (charts, slots)
+        return charts
     }
 }
 

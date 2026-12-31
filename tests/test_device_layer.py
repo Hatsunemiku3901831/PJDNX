@@ -42,9 +42,9 @@ class DeviceLayerTests(unittest.TestCase):
         tables.mkdir()
         roster, font = tables / "roster.tsv", tables / "font.tsv"
         first = f"983\td/pv-1234\t{'d' * 64}\t1\n"
-        roster.write_text(first + f"984\te/pv-4567\t{'e' * 64}\t3\n")
+        roster.write_text(first + f"4095\te/pv-4567\t{'e' * 64}\t3\n")
         expected = ("songs 5\n5 a/pv-1 a 3\n7 b/pv-2 b 0\n9 c/pv-3 c 2\n"
-                    f"983 d/pv-1234 {'d' * 64} 1\n984 e/pv-4567 {'e' * 64} 3\n")
+                    f"983 d/pv-1234 {'d' * 64} 1\n4095 e/pv-4567 {'e' * 64} 3\n")
 
         def check(output):
             self.assertEqual(subprocess.check_output([program, root], text=True), output)
@@ -57,4 +57,6 @@ class DeviceLayerTests(unittest.TestCase):
         check("font error 2\n")
         font.write_bytes(b"")
         roster.write_text(first + "984\tbad\n")
+        check("roster error 2\n")
+        roster.write_text(first + f"4096\te/pv-4567\t{'e' * 64}\t3\n")
         check("roster error 2\n")

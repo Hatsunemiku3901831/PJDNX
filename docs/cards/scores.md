@@ -27,6 +27,7 @@
 - 维持原生 300 槽布局和原曲身份：原曲成绩仍由游戏管理，不重写或扩展 `0x15264c` 原档长度；夹具中原 300 槽逐字节不变。（运行验证：夹具）[EXTENSION](../../PROJECT/scores/history/EXTENSION.md) · [SCORE_CATALOG](../../PROJECT/scores/history/SCORE_CATALOG.md)
 - 新增曲只把目标寄存器改指向宿主记录池，改前确认目标是主数组内对齐的 `-1` 槽，并复制实际空记录的非零默认值；原 STR 与 BL 仍由 guest 执行。[EXTENSION](../../PROJECT/scores/history/EXTENSION.md)
 - `pv_%03d` 推不出 PV 最大 999，`pv_weight` 补丁条目不能证明 300 首的选曲上限；已证实的负 ID 约束只适用于原生成绩路径。（静态观察）[GAMEPLAY](../../PROJECT/scores/history/GAMEPLAY.md)
+- 【实，仅 Mac、仅无窗口】四位号仍按歌曲身份和谱面修订存成绩。1.0.9 的 1000、2500、4095 号均打到未通关结算，各只改自己的成绩。重开仍能看到 4095 号的记录。见本机 `local/memory/songcap/cards/S1.md`。
 - 扩展库表 `extension_jp108` 的主键是稳定歌曲身份、整曲谱面修订、规则指纹和模式。只存 `0x11f0` 字节负载（备份工具按 4592 字节 BLOB 检查），数字 PV 在载入时重新绑定。[EXTENSION](../../PROJECT/scores/history/EXTENSION.md) · [EXTENSION_BACKUP](../../PROJECT/scores/history/EXTENSION_BACKUP.md)
 - 稳定身份用来源包 ID 加包内原 PV，例如 EdenClubMixPack 原 1369、EdenDarkPack 原 1272，试验号 900、901 只是运行号。整曲修订按全部难度、版次和 DSC SHA-256 重新计算。[EXTENSION](../../PROJECT/scores/history/EXTENSION.md) · [JOINT](../../PROJECT/scores/history/JOINT.md)
 - 成绩规则身份只含绑定版本、模式、判定与记录布局，背景变更不会切到另一份成绩，完整产品规则指纹另存。夹具已验证改号与反序、移除后放回、谱面换版隔离、模式与规则不串档。（运行验证：夹具）[JOINT](../../PROJECT/scores/history/JOINT.md) · [SCORE_CATALOG](../../PROJECT/scores/history/SCORE_CATALOG.md)

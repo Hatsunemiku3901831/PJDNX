@@ -8,6 +8,11 @@ cut	high-frame-rate	0x201384		e800003548ffff17	JP: preserve paused tick state, o
 cut	motion-step	0x424320	2076f797	00102e1e	JP: whole-tick motion advances one full frame per tick
 cut	motion-step	0x424354	1376f797	00102e1e	JP: whole-tick motion advances one full frame per tick
 cut	motion-step	0x4243f0	ec75f797	00102e1e	JP: whole-tick motion advances one full frame per tick
+cut	pv-range	0x4c1274	bfa20ff1	bf0640f1	PV database: compare the next ID with 4096 instead of 1000
+cut	pv-range	0x4c1344	bfa20ff1	bf0640f1	PV database: compare the next ID with 4096 instead of 1000 at the other loop exit
+cut	pv-range	0x5d1bd8	29214d39	29008052	Single difficulty: use true instead of reading the PV flag
+cut	pv-range	0x5d1be4	e902088b	35000014	All difficulties: continue with the entry instead of checking the PV flag
+cut	pv-range	0x5d29d4	09214d39	29008052	Cover lookup: use true instead of reading the PV flag
 cut	wide-sprites	0x1dd124	08344079012d0012	081840b9016d0f53	AET: read full info and extract set 15..27
 cut	wide-sprites	0x614e1c	0a410a2a	0a3d0a2a	TXP: cache key uses set << 15
 cut	wide-sprites	0x6150d4	283c0012	28380012	sprite: texture local mask
@@ -46,4 +51,8 @@ observe	song-limit	0xc9aa8	3090	b9400280	load: before reading record PV
 observe	song-limit	0xc9abc	3346	f1000739	load: before decrementing remaining records
 observe	song-limit	0xc9870	3602	aa1303e0	write: primary record count in x0
 observe	song-limit	0xc9cd0	3858	394002c8	commit: nn::fs::Commit result in w0
+observe	stage-rate	0x20c884	784	4a492c2a	heavy handheld flag in w1
+observe	stage-rate	0x20c8d4	1040	4a49302a	heavy docked flag in w1
+observe	stage-rate	0x20c924	1296	4a49342a	light handheld flag in w1
+observe	stage-rate	0x20c974	1552	4a49382a	light docked flag in w1
 data	song-limit	0x4d0f18cc			score record table

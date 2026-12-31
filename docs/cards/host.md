@@ -37,12 +37,14 @@
 
 **配置与改写**
 
+- 【实，仅 Mac】[pv-range](../../features/pv-range) 在两版各等长改写五条指令，支持运行号到 4095，不新增门号。1.0.9 仅无窗口实跑，1.0.8 仅编译。见本机 `local/memory/songcap/cards/S1.md`。
 - 静态观察：[game.tsv](../../profiles/v524288/0100F3100DA46000/game.tsv) 绑定 NPDM、显示版本和 build ID。模块顺序取自 profile_guess，文件注明未经设备验证。rtld 只保留输入校验，由宿主接管动态链接。main BSS 3,184,650,536 B，前置跳转区偏移 −32 MiB。[BASELINE](../../PROJECT/host/history/BASELINE.md)
 - 推测：配置中的内存分区来自上游静态推断，game.tsv 标为暂定。[BASELINE](../../PROJECT/host/history/BASELINE.md)
 - 静态观察：subsdk2 与 sdk 原件哈希相同，仍按两个角色分别改写，各有 5 处上游指令替换，原字节和结果已独立核对。没有 DIVA 行为补丁。[BASELINE](../../PROJECT/host/history/BASELINE.md)
 - 静态观察：`private/nx/embed/modules.o` 是 arm64 iOS 可重定位目标文件，59,770,704 B。已回读 Mach-O 头、平台和每个角色的 x0/img/x1 共 15 段，按 16 KiB 对齐核对内容与补零。[BASELINE](../../PROJECT/host/history/BASELINE.md)
 - 静态观察：另有两份隔离的目标文件。`private/extension/rewrite/modules.o` 带 15 个成绩观察点，`private/lyric-hooks/combined/rewrite/modules.o` 带 15 个成绩与 7 个歌词观察点，后者用于联合测试的来源核验。三份都由 Windows NDK Clang 生成。[BASELINE](../../PROJECT/host/history/BASELINE.md)
 - 运行验证（模拟）：每处只映射 4 字节入口和 44 字节观察段，用合成线程页、栈、数据、寄存器和单条 RET 充当回调。结果只验证单条回放和参数协议，没有执行游戏函数或包内程序。C 回调的真实行为见 [scores](scores.md) 与 [lyrics](lyrics.md)。[ARM_REPLAY](../../PROJECT/host/history/ARM_REPLAY.md)
+- 【静】[stage-rate](../../features/stage-rate) 占观察门 16。两端取音游与 3D PV 设置的较小值，只有结果为 60 才设 `PJD_STAGE_HZ=60` 并挂回调。启动和主菜单背景初始化保留原速，进入 3D 场景后由[四个写入点](../../PROJECT/host/MAC_ARM.md#3d-pv-隔帧渲染)控制重、轻两档在掌机和主机模式的半速位。120/60 强制隔帧，沿用官方混合，60/60 禁止再次减半。默认 120/120 不挂回调，保留官方负载策略。
 
 **镜像与覆盖读取**
 
@@ -58,6 +60,7 @@
 - 规则：应用里没有游戏内容，宿主挂用户在设备上导入的镜像和内核做的底，另挂设备端合成的资源层、衣装层、场景层和歌曲层，来源只有用户在设备上导入的包，启动时核对每层的清单摘要和文件大小，有一层不通过就四层都不挂，只用装着的镜像和底。目录由 `PJD_DEVICE_RESOURCES`、`PJD_DEVICE_COSTUMES`、`PJD_DEVICE_SCENES`、`PJD_DEVICE_LAYER` 传给宿主。数据目录布局见 [catalog](catalog.md#数据目录和镜像)。iOS 两个应用各有独立容器，同一版用同一前缀，两版的前缀不同，不覆盖其他版本的安装或用户存档。[APPLE](../../PROJECT/host/history/APPLE.md)
 - 【静】[无窗口测试](../../Harness.md#日常检查)直接运行 [build_mac.py](../../tools/build_mac.py) 编译的应用。[Mac 入口](../../native/apple/devmods/mac/PJDMain.m) 从 `~/Library/Application Support/<游戏标识>/` 的 `location` 读取数据路径，默认用其下的 `Data/`。`mac_run run` 把 `--home` 作为固定目录传给 `PJD_HOME`，禁网、无声。包内 `pjdmod game-boot` 给出启动计划，需要转管理器时测试进程提示并返回 3。启动输出在命令打印的目录里，游戏日志在数据目录的 `Documents/log.txt`，上次留在 `log.prev.txt`。
 - 【静】[菜单](../../native/apple/devmods/mac/PJDShell.m) 控制本局静音和切走暂停，默认切走暂停并停声。截图写入 `DM_ALBUM_DIR`。存档写失败时主线程异步提示，无窗口时只记日志。MetalFX 放大默认关，在管理器中更改后下局生效。
+- 【静】Mac 左上角的[性能数据](../../native/apple/devmods/mac/PJDOverlay.m)默认关，在管理器“通用”页打开，可选帧数、内存、CPU、GPU，每秒更新一次，下局生效。`settings.json` 的 `overlay` 和 `overlayItems` 由 Mac 入口转成 `PJD_OVERLAY`。这行字是盖在画面上的视图，游戏内截图里没有。【实，仅 Mac、仅无窗口】帧数取运行层送显的次数，内存取 `phys_footprint`，CPU 取 `getrusage`，与游戏日志和 `top` 相符。GPU 取 IO 注册表里本进程的 `accumulatedGPUTime`，键名没有公开文档。标题画面读 42%，同时整机的 `Device Utilization %` 是 34%，另用小程序压满 GPU 时两个都是 100%。`task_info` 的 GPU 时间在 Mac 上总是 0，日志里的 `GPU 0.0 ms/s` 不能当依据。真窗口和全屏里的样子、对延迟的影响都没有测。
 - 【静】Mac [开局加锁](../../native/apple/devmods/mac/PJDSession.m)时先拿固定处的 `library.lock`，再拿数据目录的 `Documents/save.lock`，两把锁都不等待。弹框前放开两把锁，选“照开”后重新拿锁、重算启动计划。换日志时清掉固定处的 `events.ndjson`，运行层在这里写本局开始和结束事件。游戏把包号、数据目录和挂载层号写到固定处的 `running.json` 后放开库锁，存档锁留到退出。只有存档锁被占用时，这份记录才代表当前一局。
 - iOS 开发签名使用自己的团队和与应用标识匹配的描述文件。选项见 [workspace](workspace.md)。编译、签名、真机启动和游戏内验证分别记录。
 - 规则：构建不请求 `increased-memory-limit`，签名核验拒绝带该授权的应用。描述文件可以保留这项能力。这台 iPad 的单进程上限为 5 GiB，启动余量只比 4.81 GB 的切换线高 0.18 GB。若系统下调默认上限，使启动余量低于切换线，游戏内存将改用磁盘文件。这条路径在 DIVA 上尚未经过真机验证。
@@ -88,13 +91,13 @@
 
 | 类别 | 路径 |
 | --- | --- |
-| 构建与扩展 | [high-frame-rate](../../features/high-frame-rate) · [achievement-display](../../features/achievement-display) · [touch-pad](../../features/touch-pad) · [keyboard](../../features/keyboard) · [arm-locks.json](../../profiles/v524288/0100F3100DA46000/arm-locks.json) · [test_registry.py](../../tests/test_registry.py) |
+| 构建与扩展 | [high-frame-rate](../../features/high-frame-rate) · [stage-rate](../../features/stage-rate) · [pv-range](../../features/pv-range) · [achievement-display](../../features/achievement-display) · [touch-pad](../../features/touch-pad) · [keyboard](../../features/keyboard) · [arm-locks.json](../../profiles/v524288/0100F3100DA46000/arm-locks.json) · [test_registry.py](../../tests/test_registry.py) |
 | 代码 | [apple.py](../../pjdios/apple.py) · [embed.py](../../pjdios/embed.py) · [nx.py](../../pjdios/nx.py) |
 | 当前 Apple 构建 | [mac_inputs.py](../../pjdios/mac_inputs.py) · [mac_arm.py](../../pjdios/mac_arm.py) · [mac_app.py](../../pjdios/mac_app.py) · [mac_run.py](../../pjdios/mac_run.py) · [ios.py](../../pjdios/ios.py) · [ios_pad.py](../../pjdios/ios_pad.py) |
 | 运行层 | [native/runtime](../../native/runtime) · [来源清单](../../native/runtime/ORIGIN.json) |
 | 原生 | [apple/](../../native/apple) · [PJDManage](../../native/modkit/Sources/PJDManage) · [PJDManageTests](../../native/modkit/Tests/PJDManageTests) |
 | EDAN 键盘 | [PJDKeysView.swift](../../native/apple/devmods/ios/PJDKeysView.swift) · [Keys.swift](../../native/modkit/Sources/PJDManage/Keys.swift) · [ios_keys.py](../../pjdios/ios_keys.py) · [PJDKeyboard.h](../../features/keyboard/native/PJDKeyboard.h) · [PJDKeyRules.h](../../features/keyboard/native/PJDKeyRules.h) · [PJDMacKeys.m](../../native/apple/devmods/mac/PJDMacKeys.m) · [keyboard.tsv](../../profiles/0100F3100DA46000/keyboard.tsv) · [test_ios_keys.py](../../tests/test_ios_keys.py) · [keyboard/](../../tests/keyboard) |
-| 测试 | [test_device_layer.py](../../tests/test_device_layer.py) · [test_device_names.py](../../tests/test_device_names.py) · [devmods/](../../tests/devmods) · [test_devmods_project.py](../../tests/test_devmods_project.py) · [test_app_contents.py](../../tests/test_app_contents.py) · [test_ios_signing.py](../../tests/test_ios_signing.py) · [test_mac_app.py](../../tests/test_mac_app.py) · [test_mac_run.py](../../tests/test_mac_run.py) · [test_mac_locks.py](../../tests/test_mac_locks.py) · [test_mac_shell.py](../../tests/test_mac_shell.py) · [mac/](../../tests/mac) · [test_ios_zh.py](../../tests/test_ios_zh.py) |
+| 测试 | [test_device_layer.py](../../tests/test_device_layer.py) · [test_device_names.py](../../tests/test_device_names.py) · [test_stage_rate.py](../../tests/test_stage_rate.py) · [devmods/](../../tests/devmods) · [test_devmods_project.py](../../tests/test_devmods_project.py) · [test_app_contents.py](../../tests/test_app_contents.py) · [test_ios_signing.py](../../tests/test_ios_signing.py) · [test_mac_app.py](../../tests/test_mac_app.py) · [test_mac_run.py](../../tests/test_mac_run.py) · [test_mac_locks.py](../../tests/test_mac_locks.py) · [test_mac_shell.py](../../tests/test_mac_shell.py) · [mac/](../../tests/mac) · [test_ios_zh.py](../../tests/test_ios_zh.py) |
 | 配置 | [game.tsv](../../profiles/v524288/0100F3100DA46000/game.tsv) · [images.tsv](../../profiles/v524288/0100F3100DA46000/images.tsv) · [hooks.tsv](../../profiles/v524288/0100F3100DA46000/hooks.tsv) · 1.0.9 的 [game.tsv](../../profiles/v589824/0100F3100DA46000/game.tsv) · [images.tsv](../../profiles/v589824/0100F3100DA46000/images.tsv) · [hooks.tsv](../../profiles/v589824/0100F3100DA46000/hooks.tsv) · [arm-locks.json](../../profiles/v589824/0100F3100DA46000/arm-locks.json) |
 | 工具 | [build_mac.py](../../tools/build_mac.py) · [build_app.py](../../tools/build_app.py) |
 | 证据 | [private/nx](../../private/nx) · [private/arm64](../../private/arm64) · [private/vfs](../../private/vfs) · [private/apple](../../private/apple) · [private/mac/ios](../../private/mac/ios) |

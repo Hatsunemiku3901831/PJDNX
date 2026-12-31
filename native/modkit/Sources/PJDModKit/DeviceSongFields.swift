@@ -65,7 +65,7 @@ struct DeviceSong {
         movieOnly = item.song["movie_pv_type"] == "ONLY"
         charts = picked.charts
         sources = picked.sources
-        notes = picked.notes
+        notes = picked.notes + (art.note.isEmpty ? [] : [art.note])
     }
 }
 

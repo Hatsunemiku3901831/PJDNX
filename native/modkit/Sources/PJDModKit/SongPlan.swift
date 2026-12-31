@@ -1,5 +1,9 @@
 import Foundation
 
+// The five places in features/pv-range let the engine read these numbers. Its flag table still ends at 999,
+// and a row in the menu table writes there, so only the listed ones get a row.
+let songSlots = 1...4095, listedSlots = 1...999
+
 let maxSourcePV = try! featureMods["SongIDPatch"]["maxSourcePV"].integer
 private let reservedSlots = Set(try! featureConfig["reservedSlots"].items.map { try $0.integer })
 
@@ -66,7 +70,7 @@ func allocate(_ songs: [String:JSON], previous: [JSON], occupied: Set<Int>, artS
     throws -> ([JSON], Int, [String]) {
     var used = occupied.union(reservedSlots), prior = [String:JSON]()
     for row in previous { prior[try row["id"].text] = try row["slot"] }
-    let capacity = min(artSpace, Set(1...999).subtracting(used).count)
+    let capacity = min(artSpace, Set(songSlots).subtracting(used).count)
     try require(songs.count <= capacity, "本批有 \(songs.count) 首，仅余 \(capacity) 个可分配的位置，已停止整批导入")
     let ids = songs.keys.sorted { $0.utf8.lexicographicallyPrecedes($1.utf8) }
     var slots = [String:Int](), notices = [String]()
@@ -76,12 +80,13 @@ func allocate(_ songs: [String:JSON], previous: [JSON], occupied: Set<Int>, artS
             notices.append("\(id) 的旧编号 PV\(n) 被原版过滤，将重新分配编号，保留成绩身份。")
             continue
         }
-        guard case .int(let n) = value, (1...999).contains(n), used.insert(n).inserted else {
+        guard case .int(let n) = value, songSlots.contains(n), used.insert(n).inserted else {
             throw ModKitError("已分配的 PV 号冲突：\(id) → \(value.pythonString)")
         }
         slots[id] = n
     }
-    let order = Array(983...999) + (1...982).reversed()
+    let order = Array(983...listedSlots.upperBound) + (1...982).reversed()
+        + Array((listedSlots.upperBound + 1)...songSlots.upperBound)
     var available = order.filter { !used.contains($0) }.makeIterator()
     for id in ids where slots[id] == nil {
         guard let slot = available.next() else { throw ModKitError("没有可用的 JP 曲号分配给 \(id)") }

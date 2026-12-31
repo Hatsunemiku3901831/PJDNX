@@ -22,8 +22,8 @@ struct Additions {
 }
 
 extension MergeInputs {
-    func collect(_ root: URL, product: inout Product, choices: [JSON], bindings: JSON, labels: [String:String],
-                 sources: [String:URL] = [:],
+    func collect(_ root: URL, product: inout Product, choices: [JSON], bindings: [String:JSON], labels: [String:String],
+                 sources: [String:URL], unchanged: Set<Int>,
                  step: (String, Int, Int) throws -> Void = { _,_,_ in }) throws -> Additions {
         var known = [String:String](), additions = Additions()
         for row in product.songs {
@@ -33,13 +33,13 @@ extension MergeInputs {
         var available = try costumes(product.rom)
         for (index, choice) in choices.enumerated() {
             try step(DeviceText.reading, index + 1, choices.count)
-            let pid = try choice["id"].text, refs = bindings.get(pid)
+            let pid = try choice["id"].text, refs = bindings[pid]
             let loaded: LoadedPack
             do {
                 // verifyMedia's AVFoundation objects are autoreleased and keep the movie open; drain them per song.
-                // Songs already in the library had their media verified on import; declarations still hashes every file.
                 loaded = try autoreleasepool {
-                    try loadPack(sources[pid] ?? root, choice: choice, bindings: refs?.costumes ?? [:], checkMedia: sources[pid] != nil)
+                    try loadPack(sources[pid] ?? root, choice: choice, bindings: refs?.costumes ?? [:],
+                                 checkMedia: sources[pid] != nil, unchanged: unchanged.contains(choice["slot"].integer))
                 }
             } catch {
                 let reason = (error as? ModKitError)?.message ?? error.localizedDescription
@@ -49,7 +49,7 @@ extension MergeInputs {
             let identity = try SongIdentity(row)
             if let other = known[identity.revision] { throw ModKitError("\(pid) 与 \(other) 的谱面完全重复") }
             known[identity.revision] = identity.key
-            try require(Set(additions.media.keys).isDisjoint(with: loaded.resources.keys), "\(pid) 资源重名")
+            try require(loaded.resources.keys.allSatisfy { additions.media[$0] == nil }, "\(pid) 资源重名")
             let parsed = try parsePV(loaded.part, pid)
             let song = parsed.songs[identity.slot]!
             if let refs {
@@ -75,7 +75,7 @@ extension MergeInputs {
         return additions
     }
 
-    func mergedTables(_ product: Product, _ additions: Additions,
+    func mergedTables(_ product: Product, _ additions: Additions, write: CoverWriter,
                       step: (String, Int, Int) throws -> Void = { _,_,_ in }) throws -> [String:Data] {
         let rom = product.rom, fields = additions.fields
         let current = try Data(contentsOf: rom.appendingPathComponent(databasePath))
@@ -85,16 +85,20 @@ extension MergeInputs {
             patch[spritePath] = try Data(contentsOf: sprites)
             patch[albumPath] = try farcPack("spr_sel_pvtmb.bin", jpAtlas(jp))
         } else {
-            let images = try mergeArt(sprites, additions.art, jp: jp, step: step)
+            let images = try mergeArt(sprites, additions.art, jp: jp, write: write, step: step)
             for (name, data) in images { patch[name] = data }
         }
         let db = additions.parts.isEmpty ? current : try extendPV(current, additions.parts)
-        let list = fields.isEmpty ? gm : try appendList(gm, fields)
-        let (matched, _) = try checkMenu(gm, list, additions: Set(fields.keys))
         if !fields.isEmpty { try verifyPV(current, db, fields) }
-        for song in product.songs.suffix(additions.identities.count) {
-            let slot = try song["slot"].integer
-            try checkChartRows(fields[slot]!, matched[slot]!, song)
+        let listed = fields.filter { listedSlots.contains($0.key) }
+        var list = gm
+        if !listed.isEmpty {
+            list = try appendList(gm, listed)
+            let (matched, _) = try checkMenu(gm, list, additions: Set(listed.keys))
+            for song in product.songs.suffix(additions.identities.count) {
+                let slot = try song["slot"].integer
+                if let row = listed[slot] { try checkChartRows(row, matched[slot]!, song) }
+            }
         }
         patch[databasePath] = db
         patch[listPath] = list

@@ -37,7 +37,9 @@ static void pjd_font_upload(id encoder, id<MTLTexture> tex, const void *bytes) {
     size_t count = pjd_layer_font ? pjd_layer_font->cell_count : sizeof cells / sizeof cells[0];
     for (unsigned i = 0; i < count; i++) {
         const uint16_t *p = active[i];
-        enc_b_copy_texture(encoder, src, 0, 0, MTLOriginMake(p[0],p[1],0), MTLSizeMake(40,40,1),
+        // The next cell starts inside the last four pixels here, and the glyph never reaches them. Layers made before keep 40 rows.
+        unsigned w = p[2] % 76 ? 40 : 36, h = p[3] % 76 == 32 ? 36 : 40;
+        enc_b_copy_texture(encoder, src, 0, 0, MTLOriginMake(p[0],p[1],0), MTLSizeMake(w, h, 1),
                            dst, 0, 0, MTLOriginMake(p[2],p[3],0));
     }
     MLOG("[PJD font] weight %d added %zu glyphs", weight, count);
